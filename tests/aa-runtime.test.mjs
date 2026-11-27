@@ -31,13 +31,15 @@ beforeEach(async () => {
   autorec = { melee: [{ label: "Sword", menu: "melee", metaData: { default: true } }] };
   modules = new Map([[AA, { active: true }], ["JB2A_DnD5e", { active: true }]]);
   globalThis.Hooks = { on: (name, fn) => { hooks[name] = fn; }, once: () => {} };
+  const settings = new Map();
   globalThis.game = {
     modules,
     settings: {
-      register: () => {},
+      register: (scope, key, definition) => settings.set(`${scope}.${key}`, definition.default),
       get: (scope, key) => {
         if ( (scope === AA) && key.startsWith("aaAutorec-") ) return autorec[key.slice("aaAutorec-".length)] ?? [];
         if ( (scope === AA) && (key === "disableAutoRec") ) return false;
+        if ( settings.has(`${scope}.${key}`) ) return settings.get(`${scope}.${key}`);
         throw new Error("not registered");
       }
     }
@@ -45,7 +47,9 @@ beforeEach(async () => {
   globalThis.AutomatedAnimations = {};
   globalThis.Sequence = class {};
   vi.spyOn(console, "log").mockImplementation(() => {});
+  const { registerAudioSettings } = await import("../module/scripts/runtime/audio-sources.mjs");
   const { registerAA } = await import("../module/scripts/runtime/aa.mjs");
+  registerAudioSettings();
   registerAA();
 });
 

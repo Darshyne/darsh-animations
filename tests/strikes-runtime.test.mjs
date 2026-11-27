@@ -72,11 +72,19 @@ beforeEach(async () => {
   scene.tokens.set("t1", { object: token });
   documents["Token.t1"] = { object: token };
   globalThis.Hooks = { on: (name, fn) => { (hooks[name] ??= []).push(fn); }, once: () => {} };
+  const settings = new Map();
   globalThis.game = {
     users: { activeGM: { isSelf: true } },
     modules: new Map([["JB2A_DnD5e", { active: true }], [ENGINE, { active: true, api: {} }]]),
     messages: new Map(),
-    settings: { register: () => {}, get: () => { throw new Error("not registered"); } }
+    settings: {
+      register: (scope, key, definition) => settings.set(`${scope}.${key}`, definition.default),
+      get: (scope, key) => {
+        const id = `${scope}.${key}`;
+        if ( settings.has(id) ) return settings.get(id);
+        throw new Error("not registered");
+      }
+    }
   };
   globalThis.canvas = { scene };
   globalThis.fromUuid = async uuid => documents[uuid] ?? null;
@@ -84,8 +92,10 @@ beforeEach(async () => {
   globalThis.Sequence = Sequence;
   globalThis.Sequencer = { Database: { entryExists: () => true } };
   vi.spyOn(console, "log").mockImplementation(() => {});
+  const { registerAudioSettings } = await import("../module/scripts/runtime/audio-sources.mjs");
   const { registerStrikes } = await import("../module/scripts/runtime/strikes.mjs");
   const { registerConsumables } = await import("../module/scripts/runtime/consumables.mjs");
+  registerAudioSettings();
   registerStrikes();
   registerConsumables();
 });
