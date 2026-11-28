@@ -22,19 +22,21 @@ const SOURCE_MODULES = Object.freeze({
   native: []
 });
 
+// Colours: the DAS suite's theme tokens (`--das-*`, set by the Core on a `das-themed` window), each with its old value as fallback.
 const STYLE = `
 .das-sources { display: flex; flex-direction: column; gap: 0.75rem; }
-.das-sources h3 { margin: 0.25rem 0 0; border-bottom: 1px solid var(--color-border, #7a7971); font-size: 1.05em; }
+.das-sources h3 { margin: 0.25rem 0 0; border-bottom: 1px solid var(--das-line, var(--color-border, #7a7971)); font-size: 1.05em; }
 .das-sources .hint { font-size: 0.85em; opacity: 0.8; margin: 0; }
 .das-sources .notes { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
 .das-sources .notes li { padding: 0.3rem 0.5rem; border-radius: 4px; font-size: 0.9em; }
-.das-sources .notes .warn { background: rgba(200, 80, 40, 0.18); border-left: 3px solid #c85028; }
-.das-sources .notes .info { background: rgba(80, 130, 200, 0.14); border-left: 3px solid #5082c8; }
+.das-sources .notes .warn { background: color-mix(in srgb, var(--das-warn, #c85028) 18%, transparent); border-left: 3px solid var(--das-warn, #c85028); }
+.das-sources .notes .info { background: color-mix(in srgb, var(--das-client, #5082c8) 14%, transparent); border-left: 3px solid var(--das-client, #5082c8); }
 .das-sources ol.order { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.3rem; }
 .das-sources ol.order li { display: grid; grid-template-columns: 1.5rem 1.5rem 1fr auto auto; align-items: center; gap: 0.5rem;
-  padding: 0.35rem 0.5rem; border: 1px solid var(--color-border-light-2, #8884); border-radius: 5px; background: rgba(0,0,0,0.04); }
+  padding: 0.35rem 0.5rem; border: 1px solid var(--das-line, var(--color-border-light-2, #8884)); border-radius: 5px;
+  background: var(--dnd5e-background-5, rgba(0, 0, 0, 0.04)); }
 .das-sources ol.order li.dragging { opacity: 0.4; }
-.das-sources ol.order li.over { outline: 2px dashed var(--color-warm-2, #ff6400); }
+.das-sources ol.order li.over { outline: 2px dashed var(--das-accent, var(--color-warm-2, #ff6400)); }
 .das-sources ol.order li.unavailable .name { opacity: 0.55; }
 .das-sources .grip { cursor: grab; opacity: 0.6; text-align: center; }
 .das-sources li.pinned .grip { cursor: default; }
@@ -43,14 +45,14 @@ const STYLE = `
 .das-sources .name small { display: block; opacity: 0.8; }
 .das-sources .name small.role { opacity: 0.65; font-style: italic; }
 .das-sources .badge { font-size: 0.75em; padding: 0.05rem 0.4rem; border-radius: 3px; margin-left: 0.3rem; white-space: nowrap; }
-.das-sources .badge.on { background: rgba(60, 160, 80, 0.25); }
-.das-sources .badge.idle { background: rgba(200, 160, 40, 0.25); }
-.das-sources .badge.missing { background: rgba(128, 128, 128, 0.25); }
+.das-sources .badge.on { background: color-mix(in srgb, var(--das-ok, #3ca050) 25%, transparent); }
+.das-sources .badge.idle { background: color-mix(in srgb, var(--das-warn, #c8a028) 25%, transparent); }
+.das-sources .badge.missing { background: color-mix(in srgb, var(--das-muted, #808080) 25%, transparent); }
 .das-sources .arrows { display: flex; gap: 0.15rem; }
 .das-sources .arrows button { width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; }
 .das-sources label.use { display: flex; align-items: center; gap: 0.25rem; font-size: 0.85em; white-space: nowrap; }
 .das-sources table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
-.das-sources th, .das-sources td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--color-border-light-2, #8883); vertical-align: top; }
+.das-sources th, .das-sources td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--das-line, var(--color-border-light-2, #8883)); vertical-align: top; }
 .das-sources td.src { font-weight: bold; white-space: nowrap; }
 .das-sources td.src.none { font-weight: normal; opacity: 0.6; }
 .das-sources td .remark { display: block; font-size: 0.85em; opacity: 0.85; }
@@ -67,7 +69,7 @@ function SourcesApp() {
     static DEFAULT_OPTIONS = {
       id: `${MODULE_ID}-sources`,
       tag: "form",
-      classes: ["das-sources-window"],
+      classes: ["das-sources-window", "das-themed"],
       window: { title: "DARSHANIM.Sources.Title", icon: "fa-solid fa-layer-group", resizable: true },
       position: { width: 680, height: "auto" },
       form: { handler: this.onSubmit, closeOnSubmit: true },
