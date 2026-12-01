@@ -7,7 +7,7 @@
  * - `catalogue({ query?, groups? })`: the « same as… » models whose look is installed here, labelled in the GM's language.
  * - `media({ query, type })`: Sequencer names of the installed libraries (animations or sounds), for the Advanced settings.
  * - `playBearer({ item, token })`: what plays on the creature that carries an object's effect when DAS · Core deals that effect's
- *   damage (Booming Blade's target moving); also played by itself from DAS · Core's moments (see `registerItems`).
+ *   damage (Booming Blade's target moving); played by itself from DAS · Core's moment and marks (see `registerItems`).
  *
  * A choice is never written here: the module that owns it registers it (`register(source, { items })`, runtime/registry.mjs).
  */
@@ -258,7 +258,8 @@ export async function playBearer({ item, token, local=false }={}) {
   if ( silenced(doc) ) return { skipped: "no animation chosen for this object" };
   const look = bearer()[identifierIn(doc, bearer())];
   if ( !look ) return { skipped: "nothing plays on the bearer for this object" };
-  const doc2 = (typeof token === "string") ? fromUuidSync(token, { strict: false }) : token;
+  // A token: a document or placeable, a uuid, or an id / name on the viewed scene.
+  const doc2 = (typeof token === "string") ? (fromUuidSync(token, { strict: false }) ?? tokenByRef(token)) : token;
   const placed = doc2?.object ?? doc2;
   if ( !placed?.document || (placed.scene !== canvas.scene) ) return { skipped: "bearer not on the viewed scene" };
   const result = playPart(look, placed, { local });
@@ -266,16 +267,39 @@ export async function playBearer({ item, token, local=false }={}) {
   return result;
 }
 
+/** The item a DAS · Core moment or a mark names: a document, a uuid, or an activity (its item). */
+function itemFrom(ref) {
+  const doc = (typeof ref === "string") ? fromUuidSync(ref, { strict: false }) : ref;
+  return doc?.documentName === "Item" ? doc : (doc?.item ?? null);
+}
+
 /**
- * Listens to DAS · Core (optional): when it deals the damage an effect carries to its bearer (`dnd5e-combat.effectDamage`, published
- * on the client that applies it), the object's `bearer` look plays on that creature. Only one client plays (the one the hook runs
- * on); Sequencer shows it to everyone.
+ * Listens to DAS · Core (optional), for the bearer look of an object (`bearer`):
+ * - `dnd5e-combat.movesWillingly` — announced once, after the damage, on the active GM's client, with `{ item, targetToken }` (Core
+ *   §594: the bearer moved of its own accord and took the effect's damage): the look plays in full on that creature;
+ * - a mark DAS · Core places on a creature hit (`flags.dnd5e-combat.mark`, its origin the object that declared it): the same look,
+ *   smaller and softer, on the client that created the effect — the charge is set.
+ * One client plays each; Sequencer shows it to everyone.
  */
 export function registerItems() {
-  Hooks.on(`${ENGINE}.effectDamage`, payload => {
-    const item = payload?.item ?? null;
-    const token = payload?.token ?? null;
+  Hooks.on(`${ENGINE}.movesWillingly`, context => {
+    const item = itemFrom(context?.item);
+    const token = context?.targetToken ?? null;
     if ( !item || !token ) return;
     playBearer({ item, token }).catch(err => console.error(`${MODULE_ID} | bearer animation`, err));
+  });
+  Hooks.on("createActiveEffect", (effect, options, userId) => {
+    if ( (userId !== game.user.id) || !effect?.flags?.[ENGINE]?.mark ) return;
+    const item = itemFrom(effect.origin);
+    const actor = effect.parent?.documentName === "Actor" ? effect.parent : null;
+    const token = actor?.getActiveTokens?.(false, false)?.find(t => t.scene === canvas.scene) ?? null;
+    if ( !item || !token || silenced(item) ) return;
+    const look = bearer()[identifierIn(item, bearer())];
+    if ( !look ) return;
+    try {
+      playPart({ ...look, scale: (look.scale ?? 1) * 0.7, volume: (look.volume ?? 1) * 0.6 }, token);
+      log(`mark: ${item.name} on ${token.name}`);
+    }
+    catch(err) { console.error(`${MODULE_ID} | mark animation`, err); }
   });
 }
