@@ -41,6 +41,7 @@ export async function askSummonArt({ entry, variants, current, hasLast=false, it
   const byName = new Map(variants.map(v => [v.name, v]));
   let picked = current;
   const result = await DialogV2.wait({
+    classes: ["das-themed"],
     window: { title: t("Title", { name: itemName }), icon: "fa-solid fa-wand-sparkles" },
     position: { width: 380 },
     modal: false, rejectClose: false,
