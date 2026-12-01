@@ -69,10 +69,13 @@ const setting = key => { try { return game.settings.get(MODULE_ID, key); } catch
 
 /** Les clés anglaises d'un objet et de son activité. */
 function keysOf(item, activity=null) {
-  return englishKeys({
+  // An object that plays as another (per-item choice, journal §34): the identifiers it plays as come first, so a variant reaches its
+  // model's entry in AA (a GM's custom one; shipped entries give way to this module anyway).
+  const playsAs = identifiersOf(item).slice(1).map(normalize).filter(Boolean);
+  return [...new Set([...playsAs, ...englishKeys({
     name: item?.name, activityName: activity?.name, babeleName: item?.flags?.babele?.originalName,
     identifier: item?.system?.identifier, baseItem: item?.system?.type?.baseItem
-  }, names);
+  }, names)])];
 }
 
 /**
