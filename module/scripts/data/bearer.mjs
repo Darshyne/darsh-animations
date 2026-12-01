@@ -1,5 +1,5 @@
 /**
- * What plays on the creature that carries an object's effect when DAS · Core deals that effect's damage to it later (journal §31):
+ * What plays on the creature that carries an object's effect when DAS · Core deals that effect's damage to it later (journal §34):
  * `{ identifier: { animation, sound?, volume?, scale? } }`, free JB2A + PSFX names (checked by tests/items.test.mjs). Other modules add
  * theirs with per-item choices (`bearer`), which win.
  */

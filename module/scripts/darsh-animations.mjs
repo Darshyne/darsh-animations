@@ -41,7 +41,7 @@ Hooks.once("init", () => {
   const api = { sync, preview, previewAll, startRecording, stopRecording, collectItems, signature: currentSignature,
     // Les animations d'autres modules (voir runtime/registry.mjs) : `register(source, { animations, without, sources })`.
     register, registered, table: animations, unregister,
-    // Per-item choices (journal §31): what a GM chose for one object, registered by another module as `register(source, { items })`.
+    // Per-item choices (journal §34): what a GM chose for one object, registered by another module as `register(source, { items })`.
     // `describe({ item, choice })` says what would play, `previewChoice({ item, choice, source, targets, part })` plays it here only,
     // `catalogue({ query, groups })` lists the « same as… » models installed, `media({ query, type })` the installed names for Advanced,
     // `checkItems(items)` validates a table of choices (a pack's `animations`), `itemChoices()` the choices in force,

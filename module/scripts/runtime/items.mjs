@@ -1,5 +1,5 @@
 /**
- * Per-item animation choices (journal §31), the runtime side: what another module (DAS · Homebrew) needs to offer a GM a simple
+ * Per-item animation choices (journal §34), the runtime side: what another module (DAS · Homebrew) needs to offer a GM a simple
  * « Animation and sound » panel without knowing how this module plays anything.
  *
  * - `describe({ item, choice? })`: what would play for this object (or with this choice, not saved), in a few plain facts.

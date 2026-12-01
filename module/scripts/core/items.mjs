@@ -1,5 +1,5 @@
 /**
- * Per-item animation choices (« Homebrew ++ animations », journal §31): what a GM chose for one object, keyed on its dnd5e identifier,
+ * Per-item animation choices (« Homebrew ++ animations », journal §34): what a GM chose for one object, keyed on its dnd5e identifier,
  * as another module (DAS · Homebrew, a pack) hands it over through `register(source, { items })`. Pure functions: validation, and the
  * expansion into the tables this module already reads (identifier aliases, silenced identifiers, `strikes` recipes).
  *

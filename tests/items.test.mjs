@@ -11,7 +11,7 @@ const FREE_NAMES = JSON.parse(readFileSync(new URL("../docs/catalogue-jb2a.json"
 /** A name the free JB2A knows: an entry, or a group of entries (Sequencer picks one). */
 const FREE = { has: n => FREE_NAMES.some(e => (e === n) || e.startsWith(`${n}.`)) };
 
-describe("per-item choices (journal §31)", () => {
+describe("per-item choices (journal §34)", () => {
   it("a choice is exactly one of as, none, play", () => {
     expect(checkChoice({ as: "fire-bolt" })).toEqual([]);
     expect(checkChoice({ none: true })).toEqual([]);
