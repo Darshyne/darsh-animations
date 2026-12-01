@@ -279,7 +279,7 @@ function itemFrom(ref) {
  *   §594: the bearer moved of its own accord and took the effect's damage): the look plays in full on that creature;
  * - a mark DAS · Core places on a creature hit (`flags.dnd5e-combat.mark`, its origin the object that declared it): the same look,
  *   smaller and softer, on the client that created the effect — the charge is set.
- * One client plays each; Sequencer shows it to everyone.
+ * One client plays each; Sequencer shows it to everyone. The Core's own thud for that move is silenced when ours plays.
  */
 export function registerItems() {
   Hooks.on(`${ENGINE}.movesWillingly`, context => {
@@ -287,6 +287,18 @@ export function registerItems() {
     const token = context?.targetToken ?? null;
     if ( !item || !token ) return;
     playBearer({ item, token }).catch(err => console.error(`${MODULE_ID} | bearer animation`, err));
+  });
+  // The Core sounds a thud for a willing move (`dnd5e-combat.feedback`, action `willingMove`, on every client): silenced (return
+  // false) when the bearer carries a mark whose object has a bearer look — ours plays instead, one sound.
+  Hooks.on(`${ENGINE}.feedback`, ({ token, action }={}) => {
+    if ( action !== "willingMove" ) return;
+    const doc = token ? fromUuidSync(token, { strict: false }) : null;
+    const marks = [...(doc?.actor?.effects ?? [])].filter(e => e.flags?.[ENGINE]?.mark);
+    const ours = marks.some(e => {
+      const item = itemFrom(e.origin);
+      return item && !silenced(item) && known(bearer()[identifierIn(item, bearer())]?.animation);
+    });
+    if ( ours ) return false;
   });
   Hooks.on("createActiveEffect", (effect, options, userId) => {
     if ( (userId !== game.user.id) || !effect?.flags?.[ENGINE]?.mark ) return;
