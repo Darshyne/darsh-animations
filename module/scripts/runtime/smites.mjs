@@ -16,6 +16,7 @@ import { ANIMATION_MAP_PATH } from "../core/blfx.mjs";
 import { smiteAnimation } from "../core/smites.mjs";
 import { SMITE_MARK, aaKind, aaOverrideNames, englishKeysOf } from "./aa.mjs";
 import { chain, domainOn } from "./sources.mjs";
+import { silenced } from "./registry.mjs";
 
 const ENGINE = "dnd5e-combat";
 let map = null;
@@ -54,6 +55,7 @@ export async function playSmite(smite, { roll=null }={}) {
   const blfxOn = blfxActive() && blfxAutoRec();
   const item = smite?.item ? await fromUuid(smite.item).catch(() => null) : null;
   if ( !item ) return { skipped: "smite item not found" };
+  if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
   const label = item.system?.identifier || item.name;
   const activity = item.system?.activities?.find?.(a => a.type === "damage") ?? item.system?.activities?.contents?.[0] ?? null;
   const anim = blfxOn

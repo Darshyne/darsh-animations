@@ -16,7 +16,7 @@ import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
 import { addSound, known } from "./sequencer.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays, englishKeysOf } from "./aa.mjs";
-import { strikes as registeredStrikes } from "./registry.mjs";
+import { strikes as registeredStrikes, silenced } from "./registry.mjs";
 import { chain, domainOn, yieldBlfx } from "./sources.mjs";
 import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseAction, chooseRider, hitDelay, judgeAgainstAc, resolutionMoment, spellTimeline,
   strikeTimeline } from "../core/strikes.mjs";
@@ -139,11 +139,11 @@ function playSpell(sequence, choice, source, live, { skipCast=false }={}) {
     if ( file ) {
       const fx = sequence.effect().file(file).delay(start);
       if ( choice.kind === "shot" ) fx.atLocation(source).stretchTo(target).missed(!step.hit);
-      else fx.atLocation(target).scaleToObject(1.5 * scale);
+      else fx.atLocation(target).scaleToObject(1.5 * scale * (choice.scale ?? 1));
     }
     // Le son du sort à chaque projectile (Projectile magique), une fois sinon.
     if ( choice.sound && (first || (choice.kind === "shot")) && addSound(sequence, choice.sound, { delay: start,
-      volume: step.saved ? SAVED_IMPACT.volume : null }) ) sounds.push(choice.sound);
+      volume: step.saved ? SAVED_IMPACT.volume : choice.volume }) ) sounds.push(choice.sound);
     if ( step.impact && impactFile ) {
       const impact = sequence.effect().file(impactFile).atLocation(target).scaleToObject((choice.impact.scale ?? 1) * scale)
         .delay(start + at);
@@ -172,6 +172,7 @@ function gate({ item, activity, source }, force) {
   if ( !force && !domainOn("strikes") ) return { skipped: "strike animations turned off" };
   if ( !(force ? jb2aActive() : ownOn()) ) return { skipped: "JB2A (free or Premium) and Sequencer needed, and not turned off" };
   if ( !source ) return { skipped: "acting token not on the viewed scene" };
+  if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
   // Sort de zone : la zone est jouée ailleurs (BLFX, ou runtime/areas.mjs) ; pas d'impact par cible en plus.
   if ( activity?.target?.template?.type && (activity.type !== "attack") ) return { skipped: "area spell (played with its area)" };
   if ( !force && blfxFirst(item) ) return { skipped: "played by BLFX" };
@@ -202,12 +203,14 @@ export function playCast({ item, activity=null, source }, { force=false }={}) {
  * Joue une action : attaque d'arme, sort ciblé, soin. `targets` : `[{ token: Token, hit, critical, reason, save, times }]`. `skipCast` :
  * l'incantation est déjà jouée (playCast). Rend `{ played, family, … }` ou `{ skipped }`.
  */
-export function playStrike({ item, activity=null, source, targets=[], attackMode=null }, { force=false, skipCast=false }={}) {
+export function playStrike({ item, activity=null, source, targets=[], attackMode=null }, { force=false, skipCast=false, local=false }={}) {
   const stop = gate({ item, activity, source }, force);
   if ( stop ) return stop;
   const choice = chooseAction(strikeSummary(item, activity, { attackMode }));
   if ( !choice ) return { skipped: "nothing to animate for this activity" };
   const live = targets.filter(t => t.token);
+  // A per-item recipe "on the caster": played on the caster, whatever was targeted.
+  if ( choice.self ) live.splice(0, live.length, { token: source });
   // Bienfait, soin ou téléportation sans cible désignée : sur le lanceur.
   if ( !live.length && ["onTarget", "heal", "teleport"].includes(choice.kind)
     && ["utility", "heal", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) live.push({ token: source });
@@ -216,7 +219,8 @@ export function playStrike({ item, activity=null, source, targets=[], attackMode
   const result = (choice.action === "weapon") ? playWeapon(sequence, choice, source, live)
     : playSpell(sequence, choice, source, live, { skipCast });
   if ( result.skipped ) return result;
-  sequence.play();
+  // `local`: on this client only (a preview the GM asks for while building an object: the table does not see it).
+  sequence.play(local ? { local: true } : undefined);
   log(`${choice.action} (${choice.family}): ${item.name} → ${live.map(t => `${t.token.name}${t.hit === false ? " (miss)"
     : t.critical ? " (crit)" : t.save?.success ? " (saved)" : ""}${(t.times > 1) ? ` ×${t.times}` : ""}`).join(", ")}`);
   return { ...result, family: choice.family, action: choice.action, kind: choice.kind, targets: live.map(t => t.token.name) };

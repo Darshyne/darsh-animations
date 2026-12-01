@@ -14,7 +14,9 @@ import { MODULE_ID } from "./runtime/shared.mjs";
 import { collectItems, currentSignature, sync } from "./runtime/sync.mjs";
 import { preview, previewAll } from "./runtime/preview.mjs";
 import { startRecording, stopRecording } from "./runtime/recorder.mjs";
-import { animations, collectRegistrations, register, registered } from "./runtime/registry.mjs";
+import { animations, collectRegistrations, items as itemChoices, register, registered, unregister } from "./runtime/registry.mjs";
+import { catalogue, describe, media, playBearer, previewChoice, registerItems } from "./runtime/items.mjs";
+import { checkItems } from "./core/items.mjs";
 import { playTrap, previewTrap, registerTraps } from "./runtime/traps.mjs";
 import { drawWall, registerWalls } from "./runtime/walls.mjs";
 import { previewConsumable, registerConsumables } from "./runtime/consumables.mjs";
@@ -38,7 +40,14 @@ Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "applied", { scope: "world", config: false, type: String, default: "" });
   const api = { sync, preview, previewAll, startRecording, stopRecording, collectItems, signature: currentSignature,
     // Les animations d'autres modules (voir runtime/registry.mjs) : `register(source, { animations, without, sources })`.
-    register, registered, table: animations,
+    register, registered, table: animations, unregister,
+    // Per-item choices (journal §31): what a GM chose for one object, registered by another module as `register(source, { items })`.
+    // `describe({ item, choice })` says what would play, `previewChoice({ item, choice, source, targets, part })` plays it here only,
+    // `catalogue({ query, groups })` lists the « same as… » models installed, `media({ query, type })` the installed names for Advanced,
+    // `checkItems(items)` validates a table of choices (a pack's `animations`), `itemChoices()` the choices in force,
+    // `playBearer({ item, token })` plays what an object sets for the bearer of its effect.
+    describe, previewChoice, catalogue, media, playBearer, itemChoices: () => itemChoices(),
+    checkItems: data => { const { table, errors } = checkItems(data); return { identifiers: Object.keys(table), errors }; },
     // Pièges : joués par nous au hook `darsh-loot.trapFired` ; `previewTrap({ actor, regionId, targets })` pour vérifier.
     playTrap, previewTrap,
     // Murs de sort posés par points (Mur de feu) : joués par nous tant que leur région est là ; `drawWall(regionId)` pour vérifier.
@@ -91,6 +100,7 @@ Hooks.once("init", () => {
   registerConditions();
   registerSummons((item, activity) => aaPlays(item, { activity }));
   registerSummonArt();
+  registerItems();
 });
 
 // Après tous les `init` : les autres modules donnent leurs tables par le hook `darsh-animations.register`.

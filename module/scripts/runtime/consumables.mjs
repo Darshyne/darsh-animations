@@ -11,7 +11,7 @@ import { classify, filtersDuration, fill, tokenMagicFilters } from "../core/cons
 import { BLFX_BUILTIN, BLFX_RECIPES, BY_IDENTIFIER, COLORS, IMPACT, KINDS, MOODS, SIGNATURES, TOKENMAGIC_RECIPES }
   from "../data/consumables.mjs";
 import * as JB2A from "../data/jb2a.mjs";
-import { animations } from "./registry.mjs";
+import { animations, identifierIn, silenced } from "./registry.mjs";
 import { renderer } from "./renderer.mjs";
 import { playNative } from "./native.mjs";
 import { aaPlays } from "./aa.mjs";
@@ -23,7 +23,7 @@ const isExecutor = () => game.users.activeGM?.isSelf === true;
 function summary(item) {
   const activities = [...(item?.system?.activities ?? [])];
   return {
-    type: item?.type, subtype: item?.system?.type?.value, identifier: item?.system?.identifier ?? "",
+    type: item?.type, subtype: item?.system?.type?.value, identifier: identifierIn(item, BY_IDENTIFIER) ?? "",
     activities: activities.map(a => ({
       type: a.type,
       damageTypes: (a.damage?.parts ?? []).flatMap(p => [...(p.types ?? [])]),
@@ -54,6 +54,7 @@ function targetsOf(message) {
  * @param {{ item: Item, activity?: object, user: Token|null, targets: Token[] }} use
  */
 export function planConsumable({ item, activity=null, user=null, targets=[] }, backend) {
+  if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
   const what = classify(summary(item), { kinds: KINDS, byIdentifier: BY_IDENTIFIER });
   if ( !what ) return { skipped: "not an animated consumable" };
   const identifier = item.system?.identifier;

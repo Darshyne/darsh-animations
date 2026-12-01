@@ -4,7 +4,10 @@
  */
 
 /** Sequencer connaît-il ce nom (entrée ou groupe) ? */
-export const known = name => !!(name && globalThis.Sequencer?.Database?.entryExists?.(name));
+export const known = name => !!name && (MEDIA_FILE.test(name) || !!globalThis.Sequencer?.Database?.entryExists?.(name));
+
+/** A media file path (a GM's own file, chosen under Advanced): Sequencer plays it as is. */
+const MEDIA_FILE = /\.(webm|webp|png|gif|jpg|jpeg|mp4|ogg|oga|mp3|wav|flac|m4a|opus)$/i;
 
 /**
  * Ajoute une animation à la séquence, sur ce token (ou ce point). Options : `scale` (fois la taille du token), `delay`, `duration`

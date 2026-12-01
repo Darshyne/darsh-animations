@@ -9,6 +9,7 @@ import { MODULE_ID, blfxActive } from "./shared.mjs";
 import { chain, yieldBlfx } from "./sources.mjs";
 import { JB2A_SUMMON } from "../data/summons.mjs";
 import { addSound, known } from "./sequencer.mjs";
+import { silenced } from "./registry.mjs";
 
 /**
  * Ce module jouera-t-il l'apparition d'une créature invoquée (pour qu'une entrée livrée d'Automated Animations se taise sur le sort,
@@ -49,7 +50,7 @@ export function playSummon(tokens, { force=false }={}) {
 export function registerSummons(leftToAa=() => false) {
   Hooks.on("dnd5e.postSummon", (activity, profile, tokens) => {
     try {
-      if ( activity?.item && leftToAa(activity.item, activity) ) return;
+      if ( activity?.item && (leftToAa(activity.item, activity) || silenced(activity.item)) ) return;
       playSummon(tokens);
     }
     catch(err) { console.error(`${MODULE_ID} | summon animation`, err); }

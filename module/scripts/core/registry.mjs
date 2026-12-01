@@ -13,6 +13,7 @@
 
 import { TEMPLATES, TRIGGERS } from "./blfx.mjs";
 import { checkStrikes } from "./strikes.mjs";
+import { checkItems, expandItems } from "./items.mjs";
 
 /** Les types d'activité dnd5e 6 qu'une animation peut viser. */
 export const ACTIVITY_TYPES = Object.freeze(["attack", "cast", "check", "damage", "enchant", "forward", "heal", "save", "summon",
@@ -40,11 +41,16 @@ export function checkAnimation(a, at="") {
  */
 export function checkRegistration(data) {
   const errors = [];
-  const table = { animations: {}, without: {}, sources: [], strikes: {} };
-  if ( !data || (typeof data !== "object") ) return { table, errors: ["{ animations, without?, sources?, strikes? } expected"] };
+  const table = { animations: {}, without: {}, sources: [], strikes: {}, items: {}, aliases: {}, none: [], bearer: {} };
+  if ( !data || (typeof data !== "object") ) return { table, errors: ["{ animations, without?, sources?, strikes?, items? } expected"] };
+  // Per-item choices (core/items.mjs): kept as given, and expanded into aliases, silenced identifiers, recipes and bearer parts.
+  const items = checkItems(data.items);
+  errors.push(...items.errors);
+  table.items = items.table;
+  Object.assign(table, expandItems(items.table));
   const strikeErrors = checkStrikes(data.strikes);
   if ( strikeErrors.length ) errors.push(...strikeErrors);
-  else Object.assign(table.strikes, data.strikes ?? {});
+  else table.strikes = { ...(data.strikes ?? {}), ...table.strikes };
   for ( const [id, list] of Object.entries(data.animations ?? {}) ) {
     if ( !Array.isArray(list) ) { errors.push(`${id}: list of animations expected`); continue; }
     const bad = list.flatMap((a, i) => checkAnimation(a, `${id}[${i}]`));
@@ -69,8 +75,17 @@ export function checkRegistration(data) {
  * @param {Iterable<{animations: object, without: object, sources: string[]}>} tables
  */
 export function combine(base, tables) {
-  const out = { animations: { ...base.animations }, without: { ...base.without }, sources: [...base.sources], strikes: { ...(base.strikes ?? {}) } };
+  const out = { animations: { ...base.animations }, without: { ...base.without }, sources: [...base.sources], strikes: { ...(base.strikes ?? {}) },
+    items: {}, aliases: {}, none: new Set(), bearer: { ...(base.bearer ?? {}) } };
   for ( const t of tables ) {
+    // A later table's choice for an identifier replaces an earlier one entirely (alias, silence, recipe).
+    for ( const id of Object.keys(t.items ?? {}) ) {
+      delete out.aliases[id]; delete out.strikes[id]; delete out.bearer[id]; out.none.delete(id);
+    }
+    Object.assign(out.items, t.items ?? {});
+    Object.assign(out.aliases, t.aliases ?? {});
+    for ( const id of t.none ?? [] ) out.none.add(id);
+    Object.assign(out.bearer, t.bearer ?? {});
     Object.assign(out.strikes, t.strikes ?? {});
     Object.assign(out.animations, t.animations);
     Object.assign(out.without, t.without);

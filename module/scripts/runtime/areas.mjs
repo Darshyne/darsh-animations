@@ -23,6 +23,7 @@ import * as JB2A from "../data/jb2a.mjs";
 import { blfxPlays, loadBlfxMap } from "./blfxmap.mjs";
 import { aaPlays } from "./aa.mjs";
 import { wallTable } from "./walls.mjs";
+import { identifierIn, silenced } from "./registry.mjs";
 import { addSound, known } from "./sequencer.mjs";
 
 const isExecutor = () => game.users.activeGM?.isSelf === true;
@@ -57,7 +58,8 @@ export function areaPlan(region) {
   const draw = areaBackend();
   if ( !draw ) return { skipped: `areas: no source (${pick("areas") ?? "turned off"})` };
   // Un mur de sort est dessiné par runtime/walls.mjs.
-  if ( wallTable()[item.system?.identifier] ) return { skipped: "wall drawn by runtime/walls.mjs" };
+  if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
+  if ( wallTable()[identifierIn(item, wallTable())] ) return { skipped: "wall drawn by runtime/walls.mjs" };
   if ( yieldBlfx("areas", draw) && blfxPlays(item) ) return { skipped: "played by BLFX" };
   if ( aaPlays(item, { activity, isTemplate: true, domain: "areas" }) ) return { skipped: "played by Automated Animations" };
   const activities = [activity, ...(item.system?.activities ?? [])].filter(Boolean);
@@ -65,7 +67,7 @@ export function areaPlan(region) {
   const healing = activities.some(a => a.type === "heal");
   const tables = (draw === "jb2a") ? { byIdentifier: JB2A.AREAS_BY_IDENTIFIER, byDamage: JB2A.AREAS_BY_DAMAGE }
     : { byIdentifier: BY_IDENTIFIER, byDamage: BY_DAMAGE };
-  const preset = areaPreset({ identifier: item.system?.identifier, damageTypes, healing }, tables);
+  const preset = areaPreset({ identifier: identifierIn(item, tables.byIdentifier), damageTypes, healing }, tables);
   if ( !preset ) return { skipped: "no effect for this area" };
   return { ...preset, backend: draw, item: item.name, damageTypes };
 }

@@ -375,6 +375,10 @@ export const FEATURES = Object.freeze({
   "enlarge-reduce": { kind: "onTarget", animation: ["jb2a.energy_strands.complete.blue.01"], color: "blue", sound: FEATURE_SOUNDS.boon },
   "levitate": { kind: "onTarget", animation: ["jb2a.energy_strands.complete.blue.01"], color: "blue", sound: FEATURE_SOUNDS.boon },
   "telekinesis": { kind: "onTarget", animation: ["jb2a.energy_strands.complete.blue.01"], color: "blue", sound: FEATURE_SOUNDS.boon },
+  // Booming Blade (Tasha's, DAS · Core §594): cast on the caster's own weapon — a thunder charge crackles on the caster (the
+  // weapon's swing follows with the attack; the burst when the target moves: data/bearer.mjs).
+  "booming-blade": { kind: "onTarget", animation: ["jb2a.static_electricity.01.{color}", "jb2a.static_electricity.01.blue"], color: "blue",
+    sound: "psfx.impacts.magicaleffects.lightning" },
   "heat-metal": { kind: "onTarget", animation: ["jb2a.flames.01.orange"], color: "orange", sound: "psfx.impacts.magicaleffects.fire" },
   "ray-of-enfeeblement": { kind: "shot", animation: ["jb2a.ranged.04.projectile.01.{color}", "jb2a.ranged.04.projectile.01.green"],
     color: "green", sound: SPELL_SOUNDS.projectile },

@@ -19,6 +19,7 @@ import { MODULE_ID } from "./shared.mjs";
 import { chain } from "./sources.mjs";
 import { artEntry, artUpdate, chooseVariant, isCompendiumUuid, isOriginalArt, restoreUpdate, variantsOf } from "../core/summon-art.mjs";
 import { askSummonArt } from "../ui/summon-art-window.mjs";
+import { identifiersOf } from "./registry.mjs";
 
 export const SUMMON_ART_SETTING = "summonArt";
 export const SUMMON_ART_ASK = "summonArtAsk";
@@ -67,7 +68,7 @@ function refusal(token, source) {
 export async function planSummonArt(activity, profile, tokens, { force=false }={}) {
   if ( !force && !on() ) return { skipped: "summon art turned off (world setting)" };
   if ( !chain("summons").includes("jb2a") ) return { skipped: "summons: JB2A not available or turned off" };
-  const entry = artEntry(activity?.item?.system?.identifier);
+  const entry = identifiersOf(activity?.item).map(artEntry).find(Boolean) ?? null;
   if ( !entry ) return { skipped: `no summon art for ${activity?.item?.system?.identifier}` };
   const placed = (tokens ?? []).map(t => t?.document ?? t).filter(t => t?.documentName === "Token");
   if ( !placed.length ) return { skipped: "no summoned token" };

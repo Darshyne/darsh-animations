@@ -189,6 +189,8 @@ export function spellForm(s) {
     return (s.itemType === "spell") ? "utility" : null;
   }
   if ( s.activityType === "attack" ) {
+    // A recipe given by another module (lot 4, per-item choices) plays as given, even on a weapon attack.
+    if ( s.own?.kind ) return s.own.kind;
     // Une attaque « comme une arme » qui porte une exception de sort (lot 4 : Dards radiants → Éclair traçant) se joue comme le sort.
     const spellLike = (s.keys ?? []).map(k => SPELLS_BY_KEY[k]).find(Boolean);
     if ( spellLike && isWeaponAttack(s) && (s.itemType !== "weapon") ) return spellLike.kind;
@@ -243,7 +245,9 @@ export function chooseSpell(s) {
     castSound: own?.noCast ? null : (own?.castSound ?? SPELL_CASTS[castKey].sound),
     sound: own?.sound ?? util?.sound ?? ((kind === "heal") ? HEAL.sound : (kind === "shot") ? SPELL_SOUNDS.projectile : null),
     arrive: own?.arrive ? expand(own.arrive, vars) : [], arriveSound: own?.arriveSound ?? null,
-    impact
+    impact,
+    // Per-item choices (core/items.mjs): the sound's volume, a size factor, and "on the caster only".
+    volume: Number.isFinite(own?.volume) ? own.volume : null, scale: Number.isFinite(own?.scale) ? own.scale : 1, self: !!own?.self
   };
 }
 

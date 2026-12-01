@@ -14,6 +14,7 @@ import { WALLS } from "../data/walls.mjs";
 import * as JB2A from "../data/jb2a.mjs";
 import { pick } from "./sources.mjs";
 import { aaPlays } from "./aa.mjs";
+import { identifierIn, silenced } from "./registry.mjs";
 import { addSound, fileOf, known } from "./sequencer.mjs";
 
 /**
@@ -36,7 +37,8 @@ function entryOf(region) {
   const uuid = region?.flags?.dnd5e?.item;
   if ( !uuid ) return null;
   const item = fromUuidSync(uuid, { strict: false });
-  const entry = wallTable()[item?.system?.identifier] ?? null;
+  if ( silenced(item) ) return null;
+  const entry = wallTable()[identifierIn(item, wallTable())] ?? null;
   if ( !entry ) return null;
   const activity = fromUuidSync(region.flags.dnd5e.activity ?? "", { strict: false });
   return aaPlays(item, { activity, isTemplate: true, domain: "walls" }) ? null : entry;
@@ -132,7 +134,7 @@ export async function drawWall(region) {
 export function hitTargets(message) {
   if ( (message?.type !== "damage") || !globalThis.Sequence ) return { skipped: "not a damage roll, or Sequencer missing" };
   const item = message.getAssociatedActivity?.()?.item ?? message.getAssociatedItem?.() ?? null;
-  const parts = wallTable()[item?.system?.identifier]?.hit;
+  const parts = silenced(item) ? null : wallTable()[identifierIn(item, wallTable())]?.hit;
   if ( !parts?.length ) return { skipped: "no hit for this item" };
   const tokens = (message.system?.targets ?? []).map(t => fromUuidSync(t.token ?? "", { strict: false })?.object).filter(Boolean);
   if ( !tokens.length ) return { skipped: "no target on the viewed scene" };

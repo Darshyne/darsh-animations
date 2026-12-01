@@ -18,6 +18,7 @@ import { MENUS, englishKeys, normalize, resolveLabel, aaWhich } from "../core/aa
 import { renderer } from "./renderer.mjs";
 import { before, chain, domainOf, pick } from "./sources.mjs";
 import { summonsWouldPlay } from "./summons.mjs";
+import { identifiersOf, silenced } from "./registry.mjs";
 
 /**
  * « Le rendu des attaques jouera-t-il cet objet ? » (runtime/strikes.mjs, `strikesWouldPlay`), reçu à `registerAA` : ce rendu
@@ -79,7 +80,9 @@ function keysOf(item, activity=null) {
  * cherche par identifiant, nom d'origine Babele, table de la langue, puis nom.
  */
 export function englishKeysOf(item, activity=null) {
-  return [...new Set([...keysOf(item, activity), normalize(item?.system?.identifier), normalize(item?.name)].filter(Boolean))];
+  // An object that plays as another (per-item choice, alias): the identifiers it plays as come first.
+  const playsAs = identifiersOf(item).slice(1).map(normalize);
+  return [...new Set([...playsAs, ...keysOf(item, activity), normalize(item?.system?.identifier), normalize(item?.name)].filter(Boolean))];
 }
 
 /** Les noms qu'AA essaie de lui-même : l'activité (sauf « heal » / « summon », 108967), puis l'objet. */
@@ -132,6 +135,12 @@ function onWorkflowStart(data, animation) {
   const activity = data.activity ?? null;
   const isTemplate = !!data.isTemplate;
   const kind = aaKind(item, { activity, isTemplate });
+  // A per-item choice « none »: AA's shipped entries stay quiet too (a GM's own custom animation still plays).
+  if ( (kind !== "custom") && silenced(item) ) {
+    data.stopWorkflow = true;
+    log(`Automated Animations: ${item.name} (default entry) silenced by a per-item choice`);
+    return;
+  }
   if ( kind === "custom" ) {
     if ( aaPlays(item, { activity, isTemplate }) ) return;
     const off = !chain(domainOf(item, { isTemplate })).includes("aa");
