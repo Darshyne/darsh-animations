@@ -79,8 +79,10 @@ export function combine(base, tables) {
     items: {}, aliases: {}, none: new Set(), bearer: { ...(base.bearer ?? {}) } };
   for ( const t of tables ) {
     // A later table's choice for an identifier replaces an earlier one entirely (alias, silence, recipe).
-    for ( const id of Object.keys(t.items ?? {}) ) {
-      delete out.aliases[id]; delete out.strikes[id]; delete out.bearer[id]; out.none.delete(id);
+    // (A bearer look already known — shipped, or from an earlier source — stays unless the new choice brings its own.)
+    for ( const [id, choice] of Object.entries(t.items ?? {}) ) {
+      delete out.aliases[id]; delete out.strikes[id]; out.none.delete(id);
+      if ( choice.bearer || choice.none ) delete out.bearer[id];
     }
     Object.assign(out.items, t.items ?? {});
     Object.assign(out.aliases, t.aliases ?? {});

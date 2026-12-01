@@ -125,3 +125,16 @@ describe("shipped bearer looks", async () => {
     }
   });
 });
+
+describe("a shipped bearer look survives a choice that brings none", async () => {
+  const { BEARER } = await import("../module/scripts/data/bearer.mjs");
+  it("as keeps it, none or an own bearer replaces it", () => {
+    const base = { animations: {}, without: {}, sources: [], bearer: BEARER };
+    const as = combine(base, [checkRegistration({ items: { "booming-blade": { as: "booming-blade" } } }).table]);
+    expect(as.bearer["booming-blade"]).toEqual(BEARER["booming-blade"]);
+    const none = combine(base, [checkRegistration({ items: { "booming-blade": { none: true } } }).table]);
+    expect(none.bearer["booming-blade"]).toBeUndefined();
+    const own = combine(base, [checkRegistration({ items: { "booming-blade": { as: "x", bearer: { animation: "jb2a.a.b" } } } }).table]);
+    expect(own.bearer["booming-blade"]).toEqual({ animation: "jb2a.a.b" });
+  });
+});
