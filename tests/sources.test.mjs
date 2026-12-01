@@ -6,17 +6,17 @@ const ALL = { blfx: true, aa: true, jb2a: true, tokenmagic: true };
 const NONE = {};
 
 describe("sources : valeur", () => {
-  it("défaut : BLFX, AA, JB2A, Token Magic, rendu intégré ; tout allumé", () => {
+  it("défaut : BLFX, préréglages, AA, JB2A, Token Magic, rendu intégré ; tout allumé", () => {
     const v = defaultSources();
-    expect(v.order).toEqual(["blfx", "aa", "jb2a", "tokenmagic", "native"]);
+    expect(v.order).toEqual(["blfx", "presets", "aa", "jb2a", "tokenmagic", "native"]);
     expect(v.off).toEqual([]);
     expect(Object.values(v.domains).every(Boolean)).toBe(true);
   });
 
   it("normalise : inconnus et doublons retirés, sources oubliées remises à leur place", () => {
     const v = normalizeSources({ order: ["jb2a", "zzz", "jb2a", "blfx"], off: ["tokenmagic", "bad"], domains: { traps: false, nope: false } });
-    // Une source oubliée suit sa plus proche devancière de l'ordre par défaut (Token Magic suit JB2A, AA suit BLFX) ; BLFX en tête.
-    expect(v.order).toEqual(["blfx", "jb2a", "tokenmagic", "native", "aa"]);
+    // Une source oubliée suit sa plus proche devancière de l'ordre par défaut (Token Magic suit JB2A, AA suit les préréglages) ; BLFX en tête.
+    expect(v.order).toEqual(["blfx", "jb2a", "tokenmagic", "native", "presets", "aa"]);
     expect(new Set(v.order)).toEqual(new Set(SOURCES));
     expect(v.off).toEqual(["tokenmagic"]);
     expect(v.domains.traps).toBe(false);
@@ -26,7 +26,7 @@ describe("sources : valeur", () => {
 
   it("monter, descendre, glisser", () => {
     let v = moveSource(defaultSources(), "jb2a", -1);
-    expect(v.order.slice(0, 3)).toEqual(["blfx", "jb2a", "aa"]);
+    expect(v.order.slice(0, 4)).toEqual(["blfx", "presets", "jb2a", "aa"]);
     // BLFX reste en tête : rien ne passe avant lui, il ne descend pas.
     expect(moveSource(v, "jb2a", -1).order[0]).toBe("blfx");
     expect(moveSource(v, "blfx", 1).order[0]).toBe("blfx");
@@ -34,7 +34,7 @@ describe("sources : valeur", () => {
     expect(v.order.slice(0, 2)).toEqual(["blfx", "native"]);
     expect(placeSource(defaultSources(), "blfx", null).order[0]).toBe("blfx");
     v = placeSource(defaultSources(), "native", "aa");
-    expect(v.order).toEqual(["blfx", "native", "aa", "jb2a", "tokenmagic"]);
+    expect(v.order).toEqual(["blfx", "presets", "native", "aa", "jb2a", "tokenmagic"]);
   });
 });
 

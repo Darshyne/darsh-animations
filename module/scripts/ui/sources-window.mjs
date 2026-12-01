@@ -16,14 +16,15 @@ const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 /** Les modules derrière chaque source, pour la ligne de détection : des groupes de versions (Patreon, gratuite). */
 const SOURCE_MODULES = Object.freeze({
   blfx: [["boss-loot-assets-premium"]],
-  aa: [["autoanimations"]],
+  aa: [["autoanimations"], ["jb2a_patreon", "JB2A_DnD5e"], ["psfx-patreon", "psfx"]],
+  presets: [["jb2a_patreon", "JB2A_DnD5e"], ["psfx-patreon", "psfx"]],
   jb2a: [["jb2a_patreon", "JB2A_DnD5e"], ["psfx-patreon", "psfx"]],
   tokenmagic: [["tokenmagic"]],
   native: []
 });
 
 // Colours: the DAS suite's theme tokens (`--das-*`, set by the Core on a `das-themed` window), each with its old value as fallback.
-const STYLE = `
+export const SOURCES_STYLE = `
 .das-sources { display: flex; flex-direction: column; gap: 0.75rem; }
 .das-sources h3 { margin: 0.25rem 0 0; border-bottom: 1px solid var(--das-line, var(--color-border, #7a7971)); font-size: 1.05em; }
 .das-sources .hint { font-size: 0.85em; opacity: 0.8; margin: 0; }
@@ -197,11 +198,10 @@ function renderBody(value, det) {
       <td>${esc(capable)}${remarks}</td>
     </tr>`;
   }).join("");
-  return `<style>${STYLE}</style>
+  return `<style>${SOURCES_STYLE}</style>
   <div class="das-sources">
     <p class="hint">${esc(t("Intro"))}</p>
-    <h3>${esc(t("Detection"))}</h3>
-    ${noteItems ? `<ul class="notes">${noteItems}</ul>` : `<p class="hint">${esc(t("AllGood"))}</p>`}
+    ${noteItems ? `<h3>${esc(t("Detection"))}</h3><ul class="notes">${noteItems}</ul>` : ""}
     <h3>${esc(t("Order"))}</h3>
     <p class="hint">${esc(t("OrderHint"))}</p>
     <ol class="order">${rows}</ol>
