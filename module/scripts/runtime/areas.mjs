@@ -24,7 +24,7 @@ import { blfxPlays, loadBlfxMap } from "./blfxmap.mjs";
 import { aaPlays } from "./aa.mjs";
 import { wallTable } from "./walls.mjs";
 import { identifierIn, silenced } from "./registry.mjs";
-import { addSound, known } from "./sequencer.mjs";
+import { addSound, known, onRegionLevel } from "./sequencer.mjs";
 
 const isExecutor = () => game.users.activeGM?.isSelf === true;
 const isFx = region => !!region?.flags?.[MODULE_ID]?.areaFx;
@@ -105,6 +105,7 @@ async function playJb2aArea(region, entry, { persist=entry.persist }={}) {
     const box = region.bounds;
     effect.atLocation({ x: box.x + (box.width / 2), y: box.y + (box.height / 2) }).size({ width: box.width, height: box.height });
   }
+  onRegionLevel(effect, region);
   if ( entry.tint ) effect.tint(entry.tint);
   if ( entry.below ) effect.belowTokens();
   if ( persist ) effect.persist().name(fxName(region.id)).fadeIn(500).fadeOut(500);

@@ -15,7 +15,7 @@ import { COLORS } from "../data/consumables.mjs";
 import { trapParts } from "../core/traps.mjs";
 import { BY_DAMAGE, TRAPS } from "../data/traps.mjs";
 import * as JB2A from "../data/jb2a.mjs";
-import { addSound, known } from "./sequencer.mjs";
+import { addSound, known, onRegionLevel } from "./sequencer.mjs";
 
 /** Les tables de chaque rendu Sequencer : BLFX (data/traps.mjs), JB2A + PSFX (data/jb2a.mjs). */
 const TABLES = { blfx: { traps: TRAPS, byDamage: BY_DAMAGE }, jb2a: { traps: JB2A.TRAPS, byDamage: JB2A.TRAPS_BY_DAMAGE } };
@@ -61,6 +61,7 @@ export function playTrap({ actor, activity=null, targets=[], region=null, effect
       if ( part.at === "area" ) {
         const scale = part.scale ?? 1;
         effect.atLocation({ x: place.x, y: place.y }).size({ width: place.width * scale, height: place.height * scale });
+        onRegionLevel(effect, effectRegion ?? region);
       }
       else effect.atLocation(place).scaleToObject(part.scale ?? 1.5);
       if ( part.delay ) effect.delay(part.delay);

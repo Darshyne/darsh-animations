@@ -15,7 +15,7 @@ import * as JB2A from "../data/jb2a.mjs";
 import { pick } from "./sources.mjs";
 import { aaPlays } from "./aa.mjs";
 import { identifierIn, silenced } from "./registry.mjs";
-import { addSound, fileOf, known } from "./sequencer.mjs";
+import { addSound, fileOf, known, onRegionLevel } from "./sequencer.mjs";
 
 /**
  * La table des murs en vigueur : JB2A + PSFX si c'est le rendu choisi ; sinon BLFX s'il est là (les murs lui restaient avant
@@ -101,24 +101,24 @@ export async function drawWall(region) {
     // Un mur épais : la boucle sur chaque case qu'il couvre.
     const size = cell * (entry.tile.scale ?? 1);
     for ( const at of cellCenters(shape, cell) ) {
-      sequence.effect().file(entry.tile.animation).atLocation(at).size({ width: size, height: size }).belowTokens()
-        .persist().name(name).fadeIn(500);
+      onRegionLevel(sequence.effect().file(entry.tile.animation).atLocation(at).size({ width: size, height: size }).belowTokens()
+        .persist().name(name).fadeIn(500), region);
       played.push(entry.tile.animation);
     }
   }
   else if ( ring ) {
     // Le cercle de l'image (`fill` de sa largeur) sur celui du mur.
     const size = (2 * shape.ring.radius) / (ring.fill ?? 1);
-    sequence.effect().file(ring.animation).atLocation({ x: shape.ring.x, y: shape.ring.y }).size({ width: size, height: size })
-      .persist().name(name).fadeIn(500);
+    onRegionLevel(sequence.effect().file(ring.animation).atLocation({ x: shape.ring.x, y: shape.ring.y }).size({ width: size, height: size })
+      .persist().name(name).fadeIn(500), region);
     played.push(ring.animation);
   }
   else {
     for ( const [a, b] of (shape.segments ?? ringSegments(shape.ring, 12)) ) {
       const file = animationFor(entry.animations, Math.hypot(b.x - a.x, b.y - a.y) / perFoot);
       // Étirée en longueur seulement : l'épaisseur reste celle qu'on donne (une case par défaut).
-      sequence.effect().file(file).atLocation(a).stretchTo(b, { onlyX: true }).scale((cell * entry.thickness) / entry.native)
-        .persist().name(name).fadeIn(500);
+      onRegionLevel(sequence.effect().file(file).atLocation(a).stretchTo(b, { onlyX: true }).scale((cell * entry.thickness) / entry.native)
+        .persist().name(name).fadeIn(500), region);
       played.push(file);
     }
   }
