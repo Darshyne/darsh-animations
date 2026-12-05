@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SUMMON_ART, SUMMON_ART_ALIASES } from "../module/scripts/data/summon-art.mjs";
 import { artEntry, artUpdate, chooseVariant, isCompendiumUuid, isOriginalArt, restoreUpdate, variantsOf } from "../module/scripts/core/summon-art.mjs";
+import { onSummoned, planSummonArt } from "../module/scripts/runtime/summon-art.mjs";
+import { register, unregister } from "../module/scripts/runtime/registry.mjs";
+import { askSummonArt } from "../module/scripts/ui/summon-art-window.mjs";
+
+vi.mock("../module/scripts/ui/summon-art-window.mjs", () => ({ askSummonArt: vi.fn().mockResolvedValue(null) }));
 
 // Catalogue de JB2A GRATUIT (publié, docs/) : chaque nom de la table y est, et les variantes se lisent comme Sequencer les donne.
 const free = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../docs/catalogue-jb2a.json"), "utf8")).entries;
@@ -17,6 +22,56 @@ describe("image animée des invocations (SPEC §26)", () => {
     expect(entry.default.startsWith(`${entry.family}.`)).toBe(true);
     expect(entry.scale).toBeGreaterThan(0);
     expect(entry.scale).toBeLessThanOrEqual(3);
+  });
+
+  describe("image animée après invocation", () => {
+    afterEach(() => {
+      unregister("summon-art-test");
+      vi.unstubAllGlobals();
+      vi.clearAllMocks();
+    });
+
+    function summon(identifier) {
+      const scene = { updateEmbeddedDocuments: vi.fn().mockResolvedValue([]) };
+      const token = { id: "hand", documentName: "Token", parent: scene, texture: { src: "original.svg" },
+        canUserModify: () => true };
+      const actor = { isOwner: false, getFlag: () => null };
+      vi.stubGlobal("game", { user: {}, modules: new Map([["jb2a_patreon", { active: true }]]),
+        settings: { get: (namespace, key) => key === "sources" ? { order: ["jb2a"], off: [], domains: { summons: true } } : true } });
+      vi.stubGlobal("Sequence", class {});
+      vi.stubGlobal("Sequencer", { Database: { flattenedEntriesAdvanced: [
+        { path: "jb2a.arcane_hand.green", file: "green.webm" },
+        { path: "jb2a.arcane_hand.blue", file: "blue.webm" }
+      ] } });
+      vi.stubGlobal("CONST", { DEFAULT_TOKEN: "original.svg" });
+      vi.stubGlobal("fromUuid", vi.fn().mockResolvedValue({ prototypeToken: { texture: { src: "original.svg" } } }));
+      return { activity: { item: { system: { identifier }, name: "Main du mage" }, actor },
+        profile: { uuid: "Compendium.dnd5e.actors24.Actor.phbsplMageHand00" }, token, scene };
+    }
+
+    it("pose la main verte et propose ses variantes au lanceur", async () => {
+      const { activity, profile, token, scene } = summon("mage-hand");
+      expect(await onSummoned(activity, profile, [token])).toMatchObject({
+        applied: "jb2a.arcane_hand.green", variants: 2
+      });
+      expect(scene.updateEmbeddedDocuments).toHaveBeenCalledWith("Token", [
+        expect.objectContaining({ _id: "hand", "texture.src": "green.webm" })
+      ]);
+      expect(askSummonArt).toHaveBeenCalledWith(expect.objectContaining({
+        entry: expect.objectContaining({ key: "mage-hand" }), variants: expect.arrayContaining([
+          expect.objectContaining({ name: "jb2a.arcane_hand.blue" }),
+          expect.objectContaining({ name: "jb2a.arcane_hand.green" })
+        ])
+      }));
+    });
+
+    it("reconnaît également un sort configuré comme la main de mage", async () => {
+      register("summon-art-test", { items: { "my-hand": { as: "mage-hand" } } });
+      const { activity, profile, token } = summon("my-hand");
+      expect(await planSummonArt(activity, profile, [token])).toMatchObject({
+        entry: { key: "mage-hand" }, chosen: { name: "jb2a.arcane_hand.green" }
+      });
+    });
   });
 
   it("les identifiants du SRD mènent aux entrées du Manuel des joueurs", () => {
