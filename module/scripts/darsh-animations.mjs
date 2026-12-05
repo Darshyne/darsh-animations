@@ -33,6 +33,8 @@ import { previewSummon, registerSummons } from "./runtime/summons.mjs";
 import { previewSummonArt, registerSummonArt, summonArtVariants } from "./runtime/summon-art.mjs";
 import { registerSources, sourcesSetting, sourcesValue, detection } from "./runtime/sources.mjs";
 import { openSources, registerSourcesMenu } from "./ui/sources-window.mjs";
+import { precastSetting, precastState, previewPrecast, registerPrecast } from "./runtime/precast.mjs";
+import { openPrecast, registerPrecastMenu } from "./ui/precast-window.mjs";
 import { reconcileScene as reconcileConditionScene } from "./runtime/conditions.mjs";
 
 Hooks.once("init", () => {
@@ -62,6 +64,10 @@ Hooks.once("init", () => {
     areaState, drawArea: args => drawArea(canvas.scene?.regions.get(args?.regionId ?? args)),
     // Incantation BLFX d'un sort à zone dont la pose est annulée : arrêtée (runtime/casting.mjs). Pour les scénarios.
     previewCancelledCast, castingEffects, previewCastingSound, castingSounds,
+    // Precast (journal §35): the loop and the sound on a token while its action is being prepared (hook `dnd5e-combat.usage`), by
+    // nature of the action. `openPrecast()` the GM's window; `previewPrecast({ tokenId, category, ms, value, local })` plays one entry;
+    // `precastState()` what is open and plays here; `precastSetting({ value })` for the scenarios (returns the former value).
+    openPrecast, previewPrecast, precastState, precastSetting,
     // Châtiments ajoutés par DAS · Core à une attaque : l'animation BLFX du sort, sinon AA (runtime/smites.mjs). `playSmite({ item, target })`.
     playSmite: smite => playSmite(smite),
     // Serrures de porte de DAS · Core (hooks `noise` et `doorUnlocked`) : `previewDoor({ wallId, moment })` pour vérifier.
@@ -86,6 +92,8 @@ Hooks.once("init", () => {
   // Fenêtre « Sources d'animation » (SPEC §23) : ordre des sources et domaines ; le bouton se range avant les autres réglages.
   registerSources(() => reconcileConditionScene().catch(err => console.error(`${MODULE_ID} | condition animations`, err)));
   registerSourcesMenu();
+  registerPrecast();
+  registerPrecastMenu();
   registerRenderer();
   registerNative();
   registerTraps();
