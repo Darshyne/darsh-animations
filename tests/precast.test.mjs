@@ -92,3 +92,17 @@ describe("precast: setting", () => {
     expect(firstPlayable([], () => true)).toBeNull();
   });
 });
+
+describe("precast: independent of the animation of the action itself", () => {
+  // User's decision, 2026-12-05: the precast plays between the click and the launch whatever library animates the spell afterwards.
+  const runtime = fs.readFileSync(path.resolve(import.meta.dirname, "../module/scripts/runtime/precast.mjs"), "utf8");
+  it("the runtime does not ask whether BLFX animates the spell", () => {
+    expect(runtime).not.toMatch(/blfxmap\.mjs/);
+    expect(runtime).not.toMatch(/blfxPlays|blfxActive/);
+  });
+  it("no reason to skip a use names an animation library", () => {
+    const reasons = [...runtime.matchAll(/skipped:\s*["'`]([^"'`]*)/g)].map(m => m[1]);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.filter(r => /blfx|jb2a|automated animations|casting/i.test(r))).toEqual([]);
+  });
+});

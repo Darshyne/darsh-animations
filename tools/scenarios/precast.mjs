@@ -2,15 +2,17 @@
  * Precast (journal §35): what plays on a token while its action is being prepared, and the window where the GM chooses it.
  * Needs DAS · Core with the `dnd5e-combat.usage` hook. Test arena, the Sorcerer:
  *  1. Fire Bolt used without a target (the engine aims): after the short delay a precast of the evocation school plays on the
- *     Sorcerer — or nothing when BLFX animates this spell itself (its own casting); the same with the Fighter's weapon, which
- *     BLFX never keeps (a pulse);
+ *     Sorcerer, whatever library animates the spell itself afterwards (BLFX included: the precast is independent of it); the
+ *     same with the Fighter's weapon (a pulse);
  *  2. Escape: the precast stops;
  *  3. the GM's choices are followed: the built-in drawing chosen for evocation plays as a drawing; the spell group switched off
  *     plays nothing;
- *  4. a use that leaves at once (target given, confirmed) ends with the card and leaves nothing playing;
- *  5. the window: one row per nature with its test and reset buttons, the dnd5e look, the test button plays on this screen, a
+ *  4. the launch: Fire Bolt aimed again, the target clicked — the precast played during the aiming, ends at the use (`used`) and
+ *     is gone within its fade-out while the spell's own animation plays (the hand-over is measured and logged);
+ *  5. a use that leaves at once (target given, confirmed) ends with the card and leaves nothing playing;
+ *  6. the window: one row per nature with its test and reset buttons, the dnd5e look, the test button plays on this screen, a
  *     change marks its row, « reset all » takes it back, closing without « Save » writes nothing.
- * With `DAS_CAPTURE_DIR` set, pictures of a precast playing and of the window are written there (the bench's GM page, read-only).
+ * With `DAS_CAPTURE_DIR` set, pictures of a precast playing, of the hand-over at the launch and of the window are written there (the bench's GM page, read-only).
  * Put back: the setting, the window closed, the Zombie's hit points.
  */
 import { writeFileSync } from "node:fs";
@@ -85,7 +87,80 @@ const AIM = `
   token.control({ releaseOthers: true });
   if ( args.pan ) canvas.pan({ x: token.center.x, y: token.center.y, scale: 1.6 });
   activity.use({}, { configure: false }).catch(() => {});
-  return { item: item.name, school: item.system.school ?? null };`;
+  return { item: item.name, uuid: item.uuid, school: item.system.school ?? null };`;
+
+/**
+ * The launch: clicks the target of the aiming that is open (as the mouse would: the token under the pointer, a left click on the
+ * board), then watches the hand-over for `ms` — every 50 ms, which Sequencer effects exist — from the `end` of the use. Returns
+ * when the precast was last seen (its fade-out included, `fade`: its opacity over time), when the first other effect appeared,
+ * and what those effects were. `shots`: canvas pictures
+ * taken that many milliseconds after the end, kept on the page for `SHOTS`.
+ */
+const LAUNCH = `
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const round = n => Math.round(n);
+  const target = canvas.tokens.get(args.target);
+  const source = canvas.tokens.get(args.token);
+  // The view on the caster, for the pictures (put back before each: the camera may follow the action).
+  const frame = () => canvas.pan({ x: source.center.x, y: source.center.y, scale: args.scale ?? 1.6 });
+  frame();
+  await wait(300);
+  let endAt = null, reason = null;
+  const hook = Hooks.on("${CORE}.usage", e => { if ( e?.phase === "end" ) { endAt = performance.now(); reason = e.reason; } });
+  const manager = globalThis.Sequencer?.EffectManager;
+  const isPrecast = e => e.data?.name?.startsWith("${MODULE}.precast.");
+  // The precast's effect is kept in hand: Sequencer takes it off its list as soon as it is ended, and destroys it after the fade-out.
+  const held = (manager?.getEffects?.() ?? []).find(isPrecast) ?? null;
+  const before = (held ? 1 : 0) + game.modules.get("${MODULE}").api.precastState().drawings;
+  // The click: the target under the pointer, pressed and released on the board.
+  const at = canvas.clientCoordinatesFromCanvas(target.center);
+  const board = canvas.app.view;
+  const init = { bubbles: true, cancelable: true, button: 0, clientX: at.x, clientY: at.y, pointerType: "mouse", pointerId: 1, isPrimary: true };
+  board.dispatchEvent(new PointerEvent("pointermove", init));
+  canvas.tokens.hover = target;
+  board.dispatchEvent(new PointerEvent("pointerdown", { ...init, buttons: 1 }));
+  board.dispatchEvent(new PointerEvent("pointerup", init));
+  const t0 = performance.now();
+  const marks = [...(args.shots ?? [])];
+  const shots = globalThis.__precastShots = {};
+  const others = new Map();
+  let precastLast = null, firstOther = null;
+  const fade = [];
+  while ( (performance.now() - t0) < (args.ms ?? 4000) ) {
+    const now = performance.now();
+    const t = endAt === null ? null : round(now - endAt);
+    const effects = manager?.getEffects?.() ?? [];
+    const drawings = game.modules.get("${MODULE}").api.precastState().drawings;
+    const alive = !!held && !held.destroyed;
+    if ( (alive || drawings) && (t !== null) ) precastLast = t;
+    if ( alive && (t !== null) && (fade.length < 12) ) fade.push([t, Math.round((held.effectAlpha ?? held.alpha ?? 1) * 100) / 100]);
+    for ( const e of effects ) {
+      if ( isPrecast(e) ) continue;
+      const key = e.id ?? e.data?.id;
+      if ( !others.has(key) ) {
+        const file = String(e.data?.file ?? "");
+        others.set(key, { at: t, sinceClick: round(now - t0), name: e.data?.name ?? null, file: file.split("/").slice(-2).join("/"),
+          by: e.data?.moduleName ?? null, below: !!e.data?.belowTokens });
+        if ( (firstOther === null) && (t !== null) ) firstOther = t;
+      }
+    }
+    if ( (t !== null) && marks.length && (t >= marks[0]) ) {
+      const mark = marks.shift();
+      frame();
+      canvas.app.renderer.render(canvas.app.stage);
+      shots[mark] = canvas.app.renderer.view.toDataURL("image/png");
+    }
+    await wait(40);
+  }
+  Hooks.off("${CORE}.usage", hook);
+  return { before, ended: endAt !== null, reason, endAfterClick: endAt === null ? null : round(endAt - t0), precastLast, fade,
+    firstOther, others: [...others.values()], shots: Object.keys(shots) };`;
+
+/** One of the pictures `LAUNCH` kept. */
+const SHOTS = `
+  const image = globalThis.__precastShots?.[args.mark] ?? null;
+  if ( globalThis.__precastShots ) delete globalThis.__precastShots[args.mark];
+  return { image };`;
 
 const ESCAPE = `
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -144,24 +219,18 @@ export default {
     ctx.restore(() => page(ESCAPE).catch(() => {}));
     await api("precastSetting", { value: null });
 
-    /**
-     * 1–3 for one actor and one kind of action. Returns false when BLFX keeps this action for itself (nothing to check).
-     */
+    /** 1–3 for one actor and one kind of action. Returns the nature that played (null: the item is missing). */
     const prepared = async (token, kind, label) => {
       // 1. The aiming: the precast of this nature plays, and goes on.
       const aimed = await page(AIM, { token: token.id, kind, pan: true });
-      if ( aimed.missing ) { ctx.log(`${label}: no such item on ${token.name}`); return false; }
+      if ( aimed.missing ) { ctx.expect(false, `${label}: no such item on ${token.name}`); return null; }
       await pause(1200);
       let s = await api("precastState");
       ctx.log(`${label} — ${aimed.item}: ${JSON.stringify({ open: s.open, effects: s.effects, drawings: s.drawings, last: s.last })}`);
-      if ( /BLFX/.test(s.last?.skipped ?? "") ) {
-        ctx.log(`${label}: BLFX animates ${aimed.item} itself — its own casting plays, no precast (by design)`);
-        await page(ESCAPE);
-        await pause(1200);
-        s = await api("precastState");
-        ctx.expect(!s.open.length && !s.effects.length && !s.drawings, `${label}: Escape, nothing left`);
-        return false;
-      }
+      // The precast is independent of whatever animates the action itself: BLFX animating this spell changes nothing.
+      const blfx = (kind === "spell") ? !!(await api("aaResolve", { item: aimed.uuid }))?.blfx : false;
+      if ( kind === "spell" ) ctx.log(`${label}: BLFX ${blfx ? "animates" : "does not animate"} ${aimed.item} itself`);
+      ctx.expect(!s.last?.skipped, `${label}: the use is not skipped${blfx ? ", though BLFX animates the spell" : ""} (${s.last?.skipped ?? "waiting"})`);
       const mine = s.open.find(e => e.token === token.id);
       const category = mine?.category ?? "";
       ctx.expect(category.startsWith(`${kind === "spell" ? "spell" : "attack"}.`), `${label}: a precast is open (${category || "none"})`);
@@ -179,7 +248,7 @@ export default {
       s = await api("precastState");
       ctx.expect(!s.open.length && !s.effects.length && !s.drawings, `${label}: Escape, nothing left (${s.effects.length} effect, ${s.drawings} drawing)`);
       ctx.expect((s.last?.phase === "end") && (s.last?.reason === "cancelled") && s.last?.played, `${label}: ended ${s.last?.reason}, after playing`);
-      if ( !category ) return true;
+      if ( !category ) return { category: null, blfx };
 
       // 3. The GM's choices.
       const group = category.split(".")[0];
@@ -203,25 +272,61 @@ export default {
       await page(ESCAPE);
       await pause(500);
       await api("precastSetting", { value: null });
-      return true;
+      return { category, blfx };
     };
 
     const spell = await prepared(sorc, "spell", "spell");
-    const weapon = await prepared(await ctx.token("Guerrier"), "weapon", "weapon attack");
-    ctx.expect(spell || weapon, "at least one action showed its precast");
-    const blfx = !spell;
+    await prepared(await ctx.token("Guerrier"), "weapon", "weapon attack");
     let s;
 
-    // 4. A use that leaves at once.
+    // 4. The launch: the precast plays during the aiming, ends at the use, and hands over to the spell's own animation.
+    const dir = process.env.DAS_CAPTURE_DIR;
+    const launch = async (label, tag) => {
+      const aimed = await page(AIM, { token: sorc.id, kind: "spell" });
+      await pause(1500);
+      s = await api("precastState");
+      const mine = s.open.find(e => e.token === sorc.id);
+      ctx.expect(!!mine?.playing && ((s.effects.length + s.drawings) === 1), `${label}: the precast plays during the aiming (${mine?.playing ?? "nothing"})`);
+      const h = await page(LAUNCH, { token: sorc.id, target: zombi.id, ms: 4500, shots: dir ? [0, 150, 300, 450, 700, 1200] : [] });
+      ctx.log(`${label}: ${JSON.stringify(h)}`);
+      if ( dir ) for ( const mark of h.shots ?? [] ) {
+        const { image } = await page(SHOTS, { mark });
+        if ( !image ) continue;
+        const file = join(dir, `precast-handover-${tag}-${String(mark).padStart(4, "0")}ms.png`);
+        writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
+        ctx.log(`capture: ${file}`);
+      }
+      ctx.expect(h.ended && (h.reason === "used"), `${label}: the click launches ${aimed.item} — the use ends ${h.reason ?? "not at all"}`);
+      s = await api("precastState");
+      ctx.expect((s.last?.phase === "end") && (s.last?.reason === "used") && (s.last?.played === true), `${label}: the precast ended at the use, after playing (${JSON.stringify(s.last)})`);
+      ctx.expect((h.precastLast ?? 0) <= 1000, `${label}: the precast is gone ${h.precastLast ?? 0} ms after the launch (fade-out, at most 1000 ms)`);
+      ctx.expect(!s.open.length && !s.effects.length && !s.drawings, `${label}: nothing of the precast is left`);
+      const own = (h.others ?? []).filter(o => o.at !== null);
+      if ( spell?.blfx ) ctx.expect(own.length > 0, `${label}: the spell's own animation plays after the precast (${own.length} effect${own.length > 1 ? "s" : ""}, first ${h.firstOther} ms after the launch)`);
+      if ( h.firstOther !== null ) ctx.log(`${label}: hand-over — the spell's first effect ${h.firstOther} ms after the launch, the precast `
+        + ((h.precastLast === null) ? "already gone at the launch: one after the other, never together"
+          : `last seen at ${h.precastLast} ms: ${Math.max(0, h.precastLast - h.firstOther)} ms together, the precast fading`));
+      // The attack resolves on its own (the bench rolls without 3D dice): leave it the time to finish before the next use.
+      await pause(2500);
+    };
+    await launch("launch", "library");
+    // The same with the built-in drawing: it fades on every client by the module's socket.
+    if ( spell?.category ) {
+      await api("precastSetting", { value: { categories: { [spell.category]: { animation: "native", sound: "none" } } } });
+      await launch("launch, built-in drawing", "drawing");
+      await api("precastSetting", { value: null });
+    }
+
+    // 5. A use that leaves at once.
     const used = await ctx.use({ tokenId: sorc.id, identifier: "fire-bolt", activityType: "attack", targetTokenIds: [zombi.id] });
     await ctx.settle(used.usageMessageId);
     await pause(1500);
     s = await api("precastState");
     ctx.log(`use on the Zombie: ${JSON.stringify(s.last)}`);
     ctx.expect(!s.open.length && !s.effects.length && !s.drawings, "a use that left: nothing playing, nothing open");
-    if ( !blfx ) ctx.expect((s.last?.phase === "end") && (s.last?.reason === "used"), `ended ${s.last?.reason ?? "?"}`);
+    ctx.expect((s.last?.phase === "end") && (s.last?.reason === "used"), `ended ${s.last?.reason ?? "?"}`);
 
-    // 5. The window.
+    // 6. The window.
     let w = await page(WINDOW, { open: true });
     if ( !ctx.expect(w.open, "the window opens") ) return;
     ctx.expect(w.classes.includes("dnd5e2") && !!w.edge, `dnd5e look: dnd5e2, the system's colours read (${w.edge})`);
@@ -257,7 +362,7 @@ export default {
     s = await api("precastState");
     ctx.expect(!s.effects.length && !s.drawings, "the test stopped by itself");
 
-    // A picture of a school's circle, played as the test button plays it (BLFX keeps the real casts of its spells).
+    // A picture of a school's circle, played as the test button plays it.
     if ( process.env.DAS_CAPTURE_DIR ) {
       await api("previewPrecast", { tokenId: sorc.id, category: "spell.evo", ms: 4000 });
       await pause(1500);

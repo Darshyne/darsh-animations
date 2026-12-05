@@ -9,16 +9,18 @@
  * shipped list (data/precast.mjs), first installed. A source switched off in « Animation sources » is skipped.
  *
  *  - Nothing shows for a use that ends within `PRECAST_TIMING.delay`: an instant action has its own animation.
- *  - A spell BLFX animates keeps BLFX's own casting (never two circles); an item silenced by a per-item choice stays silent.
+ *  - The precast is independent of the animation of the action itself (user's decision, 2026-12-05): it plays whatever library
+ *    animates the spell or the attack afterwards — the aiming is DAS's own moment, no library plays anything during it. At the
+ *    launch the loop fades out (`PRECAST_TIMING.fadeOut`) while the action's own animation starts: one follows the other.
+ *  - An item silenced by a per-item choice (« none ») stays silent.
  *  - The effect is not persistent (nothing written in the world) and has a cap: a forgotten one ends by itself.
  *  - The sound is one shot, never a loop (a late-loaded loop survives its stop: runtime/casting.mjs). It is heard by all, except
  *    for a hidden or invisible token: then only by this client and the GMs (a sound does not follow the token's visibility).
  *  - The built-in drawing (no library) goes through the module's socket; each client draws it only on a token it sees.
  */
 
-import { MODULE_ID, blfxActive, log } from "./shared.mjs";
+import { MODULE_ID, log } from "./shared.mjs";
 import { known } from "./sequencer.mjs";
-import { blfxPlays } from "./blfxmap.mjs";
 import { silenced } from "./registry.mjs";
 import { sourcesValue } from "./sources.mjs";
 import { PRECAST, PRECAST_TIMING } from "../data/precast.mjs";
@@ -228,7 +230,6 @@ export function onUsage(event) {
   if ( !plan?.on ) return { skipped: `${plan?.group ?? category} switched off` };
   if ( !plan.animations.length && !plan.sounds.length ) return { skipped: `nothing set for ${category}` };
   if ( silenced(item) ) return { skipped: "silenced by a per-item choice" };
-  if ( (item.type === "spell") && blfxActive() && blfxPlays(item) ) return { skipped: "BLFX plays its own casting" };
   const entry = { id: event.id, token, category, plan, playing: null, timer: null };
   entry.timer = setTimeout(() => {
     if ( !open.has(entry.id) ) return;
