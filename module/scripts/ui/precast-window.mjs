@@ -8,7 +8,7 @@
 import { MODULE_ID } from "../runtime/shared.mjs";
 import { known } from "../runtime/sequencer.mjs";
 import { precastValue, previewPrecast, resolvePlan, savePrecast } from "../runtime/precast.mjs";
-import { GROUPS, PRECAST, SUGGESTED } from "../data/precast.mjs";
+import { GROUPS, PRECAST, SCHOOL_CIRCLES, SUGGESTED } from "../data/precast.mjs";
 import { defaultPrecast, normalizePrecast, precastPlan, resetPrecastEntry, setPrecastChoice } from "../core/precast.mjs";
 
 const t = (key, data) => data ? game.i18n.format(`DARSHANIM.Precast.${key}`, data) : game.i18n.localize(`DARSHANIM.Precast.${key}`);
@@ -58,7 +58,8 @@ const CUSTOM = "__custom__";
 /** The names offered in a list for an entry: its own shipped ones, then the suggested ones — installed only, no doubles. */
 function offered(key, field) {
   const own = (field === "animation") ? PRECAST[key].animations.map(a => a.name) : PRECAST[key].sounds;
-  const all = [...own, ...((field === "animation") ? SUGGESTED.animations : SUGGESTED.sounds)];
+  // A school's own circle comes right after the defaults of its row.
+  const all = [...own, ...((field === "animation") ? [SCHOOL_CIRCLES[key], ...SUGGESTED.animations] : SUGGESTED.sounds)].filter(Boolean);
   return [...new Set(all)].filter(name => (name !== "native") && known(name));
 }
 

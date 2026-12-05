@@ -11,7 +11,12 @@
  *     is gone within its fade-out while the spell's own animation plays (the hand-over is measured and logged);
  *  5. a use that leaves at once (target given, confirmed) ends with the card and leaves nothing playing;
  *  6. the window: one row per nature with its test and reset buttons, the dnd5e look, the test button plays on this screen, a
- *     change marks its row, « reset all » takes it back, closing without « Save » writes nothing.
+ *     change marks its row, « reset all » takes it back, closing without « Save » writes nothing;
+ *  7. the four shipped defaults (§35.2), each played as the test button plays it: the strands of energy (JB2A) recoloured to the
+ *     school, the flare of light (BLFX), the marker (JB2A) and the wind (BLFX) of weapon attacks — drawn about twice the token
+ *     (2.04), the two files that are not seamless loops doubled by a second copy half a cycle later; and a launch with the
+ *     flare: both copies fade at the use;
+ *  8. an item set to « no animation » by a per-item choice (journal §34: DAS · Homebrew's workshop, a pack) still shows its precast.
  * With `DAS_CAPTURE_DIR` set, pictures of a precast playing, of the hand-over at the launch and of the window are written there (the bench's GM page, read-only).
  * Put back: the setting, the window closed, the Zombie's hit points.
  */
@@ -21,6 +26,16 @@ import { join } from "node:path";
 const MODULE = "darsh-animations";
 const CORE = "dnd5e-combat";
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** The shipped defaults (data/precast.mjs), played one by one in step 7. */
+const DEFAULTS = {
+  "jb2a-strands-evocation": { name: "jb2a.energy_strands.complete.blue.01", category: "spell.evo", recolor: true },
+  "jb2a-strands-necromancy": { name: "jb2a.energy_strands.complete.blue.01", category: "spell.nec", recolor: true },
+  "jb2a-strands-abjuration": { name: "jb2a.energy_strands.complete.blue.01", category: "spell.abj", recolor: true },
+  "blfx-flare": { name: "blfx.spell.cast.light_flare.2.center.color1", category: "spell.evo", recolor: true, overlap: 2000 },
+  "jb2a-marker": { name: "jb2a.markers.01.blueyellow", category: "attack.melee" },
+  "blfx-wind": { name: "blfx.spell.template.circle.emanating.aura9.loop.air_wind2.color8", category: "attack.melee", overlap: 3000 }
+};
 
 /** A PNG of the canvas, and the state of the effect drawn. */
 async function shot(ctx, page, token, name) {
@@ -66,7 +81,11 @@ const SHOT = `
   await wait(args.waitMs ?? 300);
   const effect = (globalThis.Sequencer?.EffectManager?.getEffects?.() ?? []).find(e => e.data?.name?.startsWith("${MODULE}.precast."));
   const bounds = effect?.getBounds?.();
-  const out = { effect: effect ? { visible: effect.visible, worldVisible: effect.worldVisible, worldAlpha: Math.round((effect.worldAlpha ?? 0) * 100) / 100,
+  const all = (globalThis.Sequencer?.EffectManager?.getEffects?.() ?? []).filter(e => e.data?.name?.startsWith("${MODULE}.precast."));
+  const out = { copies: all.length, file: String(effect?.data?.file ?? "").split("/").pop() || null,
+    ratio: (effect && bounds) ? Math.round(bounds.width / (token.w * canvas.stage.scale.x) * 100) / 100 : null,
+    filters: (effect?.data?.filters ?? []).map(f => f.className ?? f.type ?? "?"),
+    effect: effect ? { visible: effect.visible, worldVisible: effect.worldVisible, worldAlpha: Math.round((effect.worldAlpha ?? 0) * 100) / 100,
     width: Math.round(bounds?.width ?? 0), height: Math.round(bounds?.height ?? 0) } : null };
   if ( args.capture ) {
     canvas.app.renderer.render(canvas.app.stage);
@@ -110,8 +129,8 @@ const LAUNCH = `
   const manager = globalThis.Sequencer?.EffectManager;
   const isPrecast = e => e.data?.name?.startsWith("${MODULE}.precast.");
   // The precast's effect is kept in hand: Sequencer takes it off its list as soon as it is ended, and destroys it after the fade-out.
-  const held = (manager?.getEffects?.() ?? []).find(isPrecast) ?? null;
-  const before = (held ? 1 : 0) + game.modules.get("${MODULE}").api.precastState().drawings;
+  const held = (manager?.getEffects?.() ?? []).filter(isPrecast);
+  const before = held.length + game.modules.get("${MODULE}").api.precastState().drawings;
   // The click: the target under the pointer, pressed and released on the board.
   const at = canvas.clientCoordinatesFromCanvas(target.center);
   const board = canvas.app.view;
@@ -131,9 +150,9 @@ const LAUNCH = `
     const t = endAt === null ? null : round(now - endAt);
     const effects = manager?.getEffects?.() ?? [];
     const drawings = game.modules.get("${MODULE}").api.precastState().drawings;
-    const alive = !!held && !held.destroyed;
+    const alive = held.some(e => !e.destroyed);
     if ( (alive || drawings) && (t !== null) ) precastLast = t;
-    if ( alive && (t !== null) && (fade.length < 12) ) fade.push([t, Math.round((held.effectAlpha ?? held.alpha ?? 1) * 100) / 100]);
+    if ( alive && (t !== null) && (fade.length < 12) ) fade.push([t, ...held.map(e => e.destroyed ? null : Math.round((e.effectAlpha ?? e.alpha ?? 1) * 100) / 100)]);
     for ( const e of effects ) {
       if ( isPrecast(e) ) continue;
       const key = e.id ?? e.data?.id;
@@ -362,13 +381,75 @@ export default {
     s = await api("precastState");
     ctx.expect(!s.effects.length && !s.drawings, "the test stopped by itself");
 
-    // A picture of a school's circle, played as the test button plays it.
-    if ( process.env.DAS_CAPTURE_DIR ) {
-      await api("previewPrecast", { tokenId: sorc.id, category: "spell.evo", ms: 4000 });
-      await pause(1500);
-      const circle = await shot(ctx, page, sorc, "circle-evocation");
-      ctx.log(`evocation circle: ${JSON.stringify(circle.effect)}`);
-      await pause(2200);
+    // 7. The shipped defaults, each played as the test button plays it (on this screen only).
+    const names = await page(`
+      const db = globalThis.Sequencer?.Database;
+      return Object.fromEntries(args.names.map(n => [n, !!db?.entryExists?.(n)]));`, { names: Object.values(DEFAULTS).map(d => d.name) });
+    const fighter = await ctx.token("Guerrier");
+    for ( const [tag, d] of Object.entries(DEFAULTS) ) {
+      if ( !names[d.name] ) { ctx.log(`${tag}: ${d.name} is not installed on this bench — not played`); continue; }
+      const token = d.category.startsWith("attack.") ? fighter : sorc;
+      const value = { categories: { [d.category]: { animation: d.name, sound: "none" } } };
+      const played = await api("previewPrecast", { tokenId: token.id, category: d.category, ms: 5200, value });
+      await pause(d.overlap ? (d.overlap / 2) + 900 : 1500);
+      const seen = await shot(ctx, page, token, `default-${tag}`);
+      ctx.log(`${tag}: ${JSON.stringify({ played, ...seen })}`);
+      ctx.expect(played?.animation === d.name, `${tag}: ${d.category} plays ${played?.animation ?? "nothing"}`);
+      ctx.expect(!!seen.effect?.worldVisible && (seen.effect.width > 20), `${tag}: drawn in the scene (${seen.file})`);
+      // A filter widens the bounds read (its padding): the size is only measured on an unfiltered effect.
+      if ( !seen.filters.length ) ctx.expect((seen.ratio ?? 0) > 1.9 && (seen.ratio ?? 9) < 2.2, `${tag}: about 2.04 times the token (${seen.ratio})`);
+      ctx.expect(seen.copies === (d.overlap ? 2 : 1), `${tag}: ${seen.copies} cop${seen.copies > 1 ? "ies" : "y"}${d.overlap ? " (not a seamless loop: a second one half a cycle later)" : ""}`);
+      if ( d.recolor ) ctx.expect(seen.filters.length > 0, `${tag}: recoloured to the nature's colour (${seen.filters.join(", ") || "no filter"})`);
+      else ctx.expect(!seen.filters.length, `${tag}: the file's own colours`);
+      // A second picture a little later: the token is never bare between two cycles.
+      if ( d.overlap ) {
+        await pause(d.overlap / 2);
+        const later = await shot(ctx, page, token, `default-${tag}-later`);
+        ctx.expect(later.copies === 2, `${tag}: still two copies half a cycle later`);
+      }
+      await pause(4200);
+      s = await api("precastState");
+      ctx.expect(!s.effects.length && !s.copies, `${tag}: the test stopped by itself (${s.copies} left)`);
     }
+
+    // A launch with the flare of light (what a world without JB2A plays): both copies fade at the use.
+    if ( names[DEFAULTS["blfx-flare"].name] && spell?.category ) {
+      await api("precastSetting", { value: { categories: { [spell.category]: { animation: DEFAULTS["blfx-flare"].name } } } });
+      await page(AIM, { token: sorc.id, kind: "spell" });
+      await pause(2200);
+      s = await api("precastState");
+      ctx.expect((s.effects.length === 1) && (s.copies === 2), `launch with the flare: ${s.copies} copies during the aiming`);
+      const h = await page(LAUNCH, { token: sorc.id, target: zombi.id, ms: 4500, shots: dir ? [0, 300, 700] : [] });
+      ctx.log(`launch with the flare: ${JSON.stringify(h)}`);
+      if ( dir ) for ( const mark of h.shots ?? [] ) {
+        const { image } = await page(SHOTS, { mark });
+        if ( image ) writeFileSync(join(dir, `precast-handover-flare-${String(mark).padStart(4, "0")}ms.png`), Buffer.from(image.split(",")[1], "base64"));
+      }
+      s = await api("precastState");
+      ctx.expect(h.ended && (h.reason === "used") && ((h.precastLast ?? 0) <= 1000) && !s.copies && !s.effects.length,
+        `launch with the flare: gone ${h.precastLast ?? 0} ms after the launch, nothing left (${s.copies})`);
+      await api("precastSetting", { value: null });
+      await pause(2500);
+    }
+
+    // 8. A per-item choice « no animation » silences the item's own animations, not its precast.
+    const SOURCE = "das-precast-scenario";
+    ctx.restore(() => page(`return game.modules.get("${MODULE}").api.unregister(args.source);`, { source: SOURCE }).catch(() => {}));
+    const muted = await page(`
+      const api = game.modules.get("${MODULE}").api;
+      const r = api.register(args.source, { items: { "fire-bolt": { none: true } } });
+      return { errors: r.errors, choice: api.itemChoices?.()?.["fire-bolt"] ?? null };`, { source: SOURCE });
+    ctx.expect(!muted.errors?.length, `Fire Bolt set to « no animation » by a per-item choice (${JSON.stringify(muted)})`);
+    await page(AIM, { token: sorc.id, kind: "spell" });
+    await pause(1500);
+    s = await api("precastState");
+    const still = s.open.find(e => e.token === sorc.id);
+    ctx.expect(!s.last?.skipped && !!still?.playing && (s.effects.length === 1), `the silenced item still shows its precast (${still?.playing ?? s.last?.skipped ?? "nothing"})`);
+    await shot(ctx, page, sorc, "silenced-item");
+    await page(ESCAPE);
+    await pause(1200);
+    s = await api("precastState");
+    ctx.expect(!s.open.length && !s.effects.length, "Escape, nothing left");
+    await page(`return game.modules.get("${MODULE}").api.unregister(args.source);`, { source: SOURCE });
   }
 };

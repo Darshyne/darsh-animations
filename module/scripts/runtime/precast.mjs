@@ -12,7 +12,8 @@
  *  - The precast is independent of the animation of the action itself (user's decision, 2026-12-05): it plays whatever library
  *    animates the spell or the attack afterwards — the aiming is DAS's own moment, no library plays anything during it. At the
  *    launch the loop fades out (`PRECAST_TIMING.fadeOut`) while the action's own animation starts: one follows the other.
- *  - An item silenced by a per-item choice (« none ») stays silent.
+ *    It shows the nature of the action, not the item: a per-item choice « no animation » (journal §34) silences the item's own
+ *    animations, never its precast (user's decision, 2026-12-05).
  *  - The effect is not persistent (nothing written in the world) and has a cap: a forgotten one ends by itself.
  *  - The sound is one shot, never a loop (a late-loaded loop survives its stop: runtime/casting.mjs). It is heard by all, except
  *    for a hidden or invisible token: then only by this client and the GMs (a sound does not follow the token's visibility).
@@ -21,10 +22,9 @@
 
 import { MODULE_ID, log } from "./shared.mjs";
 import { known } from "./sequencer.mjs";
-import { silenced } from "./registry.mjs";
 import { sourcesValue } from "./sources.mjs";
 import { PRECAST, PRECAST_TIMING } from "../data/precast.mjs";
-import { colorNumber, firstPlayable, normalizePrecast, precastCategory, precastPlan } from "../core/precast.mjs";
+import { colorNumber, firstPlayable, normalizePrecast, precastCategory, precastPlan, recolour } from "../core/precast.mjs";
 
 export const PRECAST_SETTING = "precast";
 const ENGINE_HOOK = "dnd5e-combat.usage";
@@ -75,7 +75,7 @@ function sourceOf(name) {
   return null;
 }
 
-/** What would play for a plan on this client: `{ animation: { name, tint }|null, sound: name|null }`. */
+/** What would play for a plan on this client: `{ animation: { name, recolor?, tint?, overlap? }|null, sound: name|null }`. */
 export function resolvePlan(plan) {
   const off = sourcesValue().off;
   // A choice of the GM plays as chosen; the shipped lists skip a source that is switched off.
@@ -176,15 +176,32 @@ function start(token, plan, { id, local=false, volume }) {
     if ( !local ) game.socket.emit(SOCKET, payload);
     drawNative(payload);
   }
+  let timer = null;
   if ( hasSequencer && ((animation && !native) || sound) ) {
-    const sequence = new Sequence({ moduleName: MODULE_ID });
-    if ( animation && !native ) {
+    const copy = sequence => {
       const effect = sequence.effect().file(animation.name).name(name)
         .attachTo(token.object ?? token, { bindVisibility: true, bindAlpha: true })
-        .scaleToObject(PRECAST_TIMING.scale[plan.shape] ?? 1.5).belowTokens()
+        .scaleToObject(PRECAST_TIMING.scale[plan.shape] ?? 2).belowTokens()
         .fadeIn(PRECAST_TIMING.fadeIn).fadeOut(PRECAST_TIMING.fadeOut).duration(PRECAST_TIMING.cap);
-      if ( animation.tint ) effect.tint(plan.color);
+      if ( animation.recolor ) {
+        // Only what changes: a zero left in the filter is not neutral for every Sequencer version.
+        const turn = Object.fromEntries(Object.entries(recolour(animation.recolor, plan.color)).filter(([, v]) => v));
+        if ( Object.keys(turn).length ) effect.filter("ColorMatrix", turn);
+      }
+      else if ( animation.tone ) effect.filter("ColorMatrix", { saturate: -1 }).tint(plan.color);
+      else if ( animation.tint ) effect.tint(plan.color);
       if ( local ) effect.locally();
+    };
+    const sequence = new Sequence({ moduleName: MODULE_ID });
+    if ( animation && !native ) {
+      copy(sequence);
+      // A file that is not a seamless loop (it fades in and out) gets a second copy half a cycle later: one is bright while the
+      // other fades, the token is never bare. Our own timer, cancelled by `stop` — a delayed effect would outlive a short aiming.
+      if ( animation.overlap ) timer = setTimeout(() => {
+        const second = new Sequence({ moduleName: MODULE_ID });
+        copy(second);
+        second.play();
+      }, Math.round(animation.overlap / 2));
     }
     if ( sound && (volume > 0) ) {
       const section = sequence.sound().file(sound).volume(volume);
@@ -194,12 +211,13 @@ function start(token, plan, { id, local=false, volume }) {
     }
     sequence.play();
   }
-  return { animation: (animation && (native || hasSequencer)) ? animation.name : null, sound: (hasSequencer && (volume > 0)) ? sound : null, native, name };
+  return { animation: (animation && (native || hasSequencer)) ? animation.name : null, sound: (hasSequencer && (volume > 0)) ? sound : null, native, name, timer };
 }
 
 /** Stops what `start` began. */
 async function stop(token, playing, { id, local=false }) {
   if ( !playing ) return;
+  clearTimeout(playing.timer);
   if ( playing.native ) {
     if ( !local ) game.socket.emit(SOCKET, { action: "precastEnd", id });
     endNative(id);
@@ -229,7 +247,6 @@ export function onUsage(event) {
   const plan = precastPlan(value, category);
   if ( !plan?.on ) return { skipped: `${plan?.group ?? category} switched off` };
   if ( !plan.animations.length && !plan.sounds.length ) return { skipped: `nothing set for ${category}` };
-  if ( silenced(item) ) return { skipped: "silenced by a per-item choice" };
   const entry = { id: event.id, token, category, plan, playing: null, timer: null };
   entry.timer = setTimeout(() => {
     if ( !open.has(entry.id) ) return;
@@ -262,7 +279,8 @@ export async function previewPrecast({ tokenId=null, category, ms=3000, value=nu
   await globalThis.Sequencer?.EffectManager?.endEffects?.({ name: effectName(token.id) }, !local);
   const playing = start(token, plan, { id, local, volume: v.volume });
   setTimeout(() => stop(token, playing, { id, local }).catch(() => {}), ms);
-  return { token: token.id, category, ...playing };
+  const { timer, ...played } = playing;
+  return { token: token.id, category, ...played };
 }
 
 /** For the scenarios: what is open and what plays on this client. */
@@ -271,7 +289,8 @@ export function precastState() {
   return {
     open: [...open.values()].map(e => ({ id: e.id, token: e.token.id, category: e.category, playing: e.playing?.animation ?? null,
       sound: e.playing?.sound ?? null, native: !!e.playing?.native })),
-    effects: (manager?.getEffects?.() ?? []).map(e => e.data?.name).filter(n => n?.startsWith(`${MODULE_ID}.precast.`)),
+    effects: [...new Set((manager?.getEffects?.() ?? []).map(e => e.data?.name).filter(n => n?.startsWith(`${MODULE_ID}.precast.`)))],
+    copies: (manager?.getEffects?.() ?? []).filter(e => e.data?.name?.startsWith(`${MODULE_ID}.precast.`)).length,
     drawings: drawings.size,
     last,
     categories: Object.keys(PRECAST)
