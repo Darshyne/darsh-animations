@@ -32,9 +32,6 @@ export const DOMAINS = Object.freeze({
 /** Les domaines où BLFX joue de lui-même (son Auto-Rec), sans que ce module le lui demande. */
 export const BLFX_OWN = Object.freeze(["strikes", "conditions", "areas", "summons"]);
 
-/** Les domaines où une animation personnalisée d'Automated Animations compte. */
-export const AA_DOMAINS = Object.freeze(Object.keys(DOMAINS).filter(d => DOMAINS[d].includes("aa")));
-
 /** Les ordres de l'ancien réglage « renderer » (« à partir de… »). */
 const LEGACY_CHAIN = Object.freeze(["blfx", "jb2a", "tokenmagic", "native"]);
 

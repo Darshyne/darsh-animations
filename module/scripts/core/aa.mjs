@@ -127,25 +127,6 @@ export function resolveLabel(settings, { keys=[], nativeNames=[], itemName="", i
 }
 
 /**
- * AA jouera-t-il quelque chose pour cette utilisation ? Ses drapeaux d'abord (activité, puis objet : `killAnim` ou `isEnabled:
- * false` l'éteignent, `isCustomized` l'allume), puis son Auto-Rec — avec ses propres noms, ou, si la reconnaissance multilingue est
- * allumée, avec nos clés anglaises.
- * @param {{ itemFlags?: object, activityFlags?: object, autorecDisabled?: boolean, settings: object,
- *   keys?: string[], nativeNames?: string[], itemName?: string, isTemplate?: boolean, translate?: boolean }} use
- */
-export function aaWillPlay({ itemFlags=null, activityFlags=null, autorecDisabled=false, settings={}, keys=[], nativeNames=[],
-  itemName="", isTemplate=false, translate=true }) {
-  for ( const flags of [activityFlags, itemFlags] ) {
-    if ( !flags ) continue;
-    if ( flags.killAnim || (flags.isEnabled === false) ) return false;
-  }
-  if ( activityFlags?.isCustomized || itemFlags?.isCustomized ) return true;
-  if ( autorecDisabled ) return false;
-  if ( aaNative(settings, { names: nativeNames, itemName, isTemplate }) ) return true;
-  return !!(translate && resolveLabel(settings, { keys, nativeNames: [], itemName, isTemplate }));
-}
-
-/**
  * SPEC §21.2 et §21.5 D1–D2 (lot 5) : une entrée livrée par AA porte `metaData: { default: true }` ; son menu retire `metaData` d'une
  * entrée qu'il enregistre (dist/autoanimations.js, `delete $animation.metaData`), donc une entrée ajoutée ou modifiée par le MJ ne l'a
  * plus. AA n'est plus nécessaire : seules ses animations **personnalisées** passent avant BLFX et ce module.
@@ -153,8 +134,10 @@ export function aaWillPlay({ itemFlags=null, activityFlags=null, autorecDisabled
 export const isDefaultEntry = entry => entry?.metaData?.default === true;
 
 /**
- * Ce qu'AA jouera pour cette utilisation : "custom" (drapeaux `isCustomized` de l'objet ou de l'activité, ou entrée d'Auto-Rec sans la
- * marque des entrées livrées), "default" (une entrée livrée), ou null (rien). Mêmes règles que `aaWillPlay`.
+ * What AA will play for this use: "custom" (`isCustomized` flags on the item or activity, or an Auto-Rec entry without the mark of
+ * shipped entries), "default" (a shipped entry), or null (nothing). Its flags come first (activity, then item: `killAnim` or
+ * `isEnabled: false` turn it off, `isCustomized` turns it on), then its Auto-Rec, with its own names or, when multilingual matching
+ * is on, with our English keys.
  */
 export function aaWhich({ itemFlags=null, activityFlags=null, autorecDisabled=false, settings={}, keys=[], nativeNames=[],
   itemName="", isTemplate=false, translate=true }) {

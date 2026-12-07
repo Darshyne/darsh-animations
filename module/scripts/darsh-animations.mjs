@@ -28,14 +28,14 @@ import { aaPlays, aaResolve, addNames, registerAA } from "./runtime/aa.mjs";
 import { playSmite, registerSmites } from "./runtime/smites.mjs";
 import { playDoor, previewDoor, registerDoors } from "./runtime/doors.mjs";
 import { playStrike, previewStrike, registerStrikes, strikesWouldPlay } from "./runtime/strikes.mjs";
-import { previewCondition, reconcile as reconcileConditions, registerConditions } from "./runtime/conditions.mjs";
+import { previewCondition, reconcile as reconcileConditions, reconcileScene as reconcileConditionScene, registerConditions }
+  from "./runtime/conditions.mjs";
 import { previewSummon, registerSummons } from "./runtime/summons.mjs";
 import { previewSummonArt, registerSummonArt, summonArtVariants } from "./runtime/summon-art.mjs";
 import { registerSources, sourcesSetting, sourcesValue, detection } from "./runtime/sources.mjs";
 import { openSources, registerSourcesMenu } from "./ui/sources-window.mjs";
 import { precastSetting, precastState, previewPrecast, registerPrecast } from "./runtime/precast.mjs";
 import { openPrecast, registerPrecastMenu } from "./ui/precast-window.mjs";
-import { reconcileScene as reconcileConditionScene } from "./runtime/conditions.mjs";
 
 Hooks.once("init", () => {
   // La dernière table versée (empreinte) : on ne revient vers BLFX que si elle a changé.

@@ -2,8 +2,6 @@
  * Choisir l'effet d'un consommable (data/consumables.mjs) : pur, testable hors du jeu.
  */
 
-export const BACKENDS = Object.freeze(["auto", "blfx", "jb2a", "tokenmagic", "native", "none"]);
-
 /** L'ordre des rendus (décisions utilisateur, 2026-10-13 puis 2026-10-18) : BLFX > JB2A + PSFX > Token Magic FX > autonome. */
 export const ORDER = Object.freeze(["blfx", "jb2a", "tokenmagic", "native"]);
 

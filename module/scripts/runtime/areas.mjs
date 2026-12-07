@@ -14,7 +14,7 @@
  * La zone du moteur et de dnd5e n'est jamais modifiée. L'effet disparaît avec elle — pas avant `MIN_VISIBLE_MS` après son
  * apparition : une zone instantanée est retirée vite par le moteur.
  */
-import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
+import { MODULE_ID, log } from "./shared.mjs";
 import { chain, pick, yieldBlfx } from "./sources.mjs";
 import { areaPreset } from "../core/areas.mjs";
 import { lineEnds } from "../core/walls.mjs";

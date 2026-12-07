@@ -17,7 +17,6 @@ export const blfxActive = () => !!(game.modules.get(BLFX)?.active && globalThis.
 
 /** JB2A (gratuit ou Patreon) actif, et Sequencer chargé. Les sons PSFX sont un plus : sans eux, les animations jouent sans son. */
 export const jb2aActive = () => !!(JB2A.some(id => game.modules.get(id)?.active) && globalThis.Sequence);
-export const psfxActive = () => !!(PSFX.some(id => game.modules.get(id)?.active) && globalThis.Sequence);
 
 /** Automated Animations actif. */
 export const aaActive = () => !!(game.modules.get(AA)?.active && globalThis.AutomatedAnimations);

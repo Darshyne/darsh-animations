@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { aaNative, aaSearch, aaWhich, aaWillPlay, englishKeys, keySearch, normalize, resolveLabel, sortedEntries }
+import { aaNative, aaSearch, aaWhich, englishKeys, keySearch, normalize, resolveLabel, sortedEntries }
   from "../module/scripts/core/aa.mjs";
 
 const here = import.meta.dirname;
@@ -70,12 +70,12 @@ describe("le libellé donné à AA", () => {
   });
   it("les drapeaux d'AA sur l'objet ou l'activité passent avant", () => {
     const base = { settings: menus, keys: ["fireball"], nativeNames: ["Boule de feu"], itemName: "Boule de feu" };
-    expect(aaWillPlay(base)).toBe(true);
-    expect(aaWillPlay({ ...base, translate: false })).toBe(false);
-    expect(aaWillPlay({ ...base, itemFlags: { killAnim: true } })).toBe(false);
-    expect(aaWillPlay({ ...base, activityFlags: { isEnabled: false } })).toBe(false);
-    expect(aaWillPlay({ ...base, keys: [], itemFlags: { isCustomized: true } })).toBe(true);
-    expect(aaWillPlay({ ...base, autorecDisabled: true })).toBe(false);
+    expect(aaWhich(base)).not.toBeNull();
+    expect(aaWhich({ ...base, translate: false })).toBeNull();
+    expect(aaWhich({ ...base, itemFlags: { killAnim: true } })).toBeNull();
+    expect(aaWhich({ ...base, activityFlags: { isEnabled: false } })).toBeNull();
+    expect(aaWhich({ ...base, keys: [], itemFlags: { isCustomized: true } })).not.toBeNull();
+    expect(aaWhich({ ...base, autorecDisabled: true })).toBeNull();
   });
   it("lot 5 : personnalisé contre livré (marque metaData.default des entrées livrées)", () => {
     const livre = { ...menus, preset: menus.preset.map(e => ({ ...e, metaData: { default: true } })) };
@@ -105,7 +105,8 @@ describe("table française (module/names/fr.json, tirée de dnd5e_fr-FR)", () =>
         const french = Object.entries(fr).filter(([, en]) => normalize(en).includes(normalize(label))).map(([k]) => k);
         for ( const name of french ) {
           const isTemplate = ["templatefx", "aura"].includes(menu);
-          const ok = aaWillPlay({ settings: menus, keys: englishKeys({ name }, fr), nativeNames: [name], itemName: name, isTemplate });
+          const use = { settings: menus, keys: englishKeys({ name }, fr), nativeNames: [name], itemName: name, isTemplate };
+          const ok = aaWhich(use) !== null;
           if ( !ok ) missing.push(`${name} (${label})`);
         }
       }

@@ -52,7 +52,6 @@ export function collectRegistrations() {
 
 /** La table en vigueur : livrée + enregistrée. */
 export const animations = () => current.animations;
-export const without = () => current.without;
 export const sources = () => current.sources;
 /** Les exceptions du rendu propre (SPEC §21, lot 4) enregistrées par d'autres modules : `{ identifiant: like | recette }`. */
 export const strikes = () => current.strikes;

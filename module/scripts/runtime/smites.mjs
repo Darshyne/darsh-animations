@@ -9,7 +9,7 @@
  * publique, s'il a une entrée pour le sort (issue GitHub #5, SPEC §18 bis). Jamais les deux.
  * Sans l'un ni l'autre : notre rendu JB2A + PSFX (SPEC §21, lot 3 : `SMITES` de data/strikes.mjs, sinon l'impact du type de dégâts).
  */
-import { BLFX, MODULE_ID, aaActive, blfxActive, jb2aActive, log } from "./shared.mjs";
+import { BLFX, MODULE_ID, aaActive, blfxActive, log } from "./shared.mjs";
 import { addSound, known } from "./sequencer.mjs";
 import { chooseSmite } from "../core/strikes.mjs";
 import { ANIMATION_MAP_PATH } from "../core/blfx.mjs";

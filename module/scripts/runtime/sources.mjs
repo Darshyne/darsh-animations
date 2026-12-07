@@ -5,7 +5,7 @@
  */
 
 import { AA, BLFX, JB2A, MODULE_ID, PSFX, aaActive, blfxActive, jb2aActive } from "./shared.mjs";
-import { DOMAINS, migrateSources, normalizeSources, pickSource, ranksBefore, sourceChain, yieldsToBlfx }
+import { migrateSources, normalizeSources, pickSource, ranksBefore, sourceChain, yieldsToBlfx }
   from "../core/sources.mjs";
 
 export const SOURCES_SETTING = "sources";
@@ -82,5 +82,3 @@ export function registerSources(onChange=() => {}) {
     scope: "world", config: false, type: Object, default: null, onChange: () => onChange()
   });
 }
-
-export { DOMAINS };

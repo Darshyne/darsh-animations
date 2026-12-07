@@ -7,7 +7,7 @@
 
 import { MODULE_ID } from "../runtime/shared.mjs";
 import { detection, saveSources, sourcesValue } from "../runtime/sources.mjs";
-import { DOMAINS, PINNED, defaultSources, detectionNotes, moveSource, normalizeSources, placeSource, shownModules, sourceTable }
+import { PINNED, defaultSources, detectionNotes, moveSource, normalizeSources, placeSource, shownModules, sourceTable }
   from "../core/sources.mjs";
 
 const t = (key, data) => data ? game.i18n.format(`DARSHANIM.Sources.${key}`, data) : game.i18n.localize(`DARSHANIM.Sources.${key}`);
@@ -234,5 +234,3 @@ export function registerSourcesMenu() {
     }
   });
 }
-
-export { DOMAINS };
