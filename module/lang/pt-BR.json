@@ -19,10 +19,6 @@
         "Name": "Automated Animations em qualquer idioma",
         "Hint": "O Automated Animations reconhece itens pelo nome em inglês. Quando não encontra o nome traduzido, este módulo procura a entrada correspondente pelo nome original do item (Babele), seu identificador do dnd5e, sua arma base ou a tabela de tradução do idioma do mundo (inclusive francês). Substitui o módulo \"Automated Animation for Babele\". Suas entradas personalizadas em outros idiomas continuam tendo prioridade."
       },
-      "AaYield": {
-        "Name": "Automated Animations: apenas personalizadas, dando prioridade ao BLFX",
-        "Hint": "O Automated Animations é opcional: somente as animações que você personalizou nele (em um item ou em uma entrada adicionada ou editada no Auto-Rec) continuam sendo executadas, antes deste módulo; as entradas integradas dele não são executadas quando este módulo ou o Boss Loot (BLFX) anima o item. Quando o BLFX também está ativo, suas animações personalizadas dão prioridade ao BLFX para os itens que ele anima (não é possível silenciar o BLFX item a item), evitando animações duplicadas. A animação de acerto crítico não está incluída nessa regra (desative-a nas configurações do próprio módulo, se necessário)."
-      },
       "Strikes": {
         "Name": "Animações de ataques, magias e cura",
         "Hint": "Este módulo anima ataques com armas (corpo a corpo, à distância, arremessadas e ataques naturais), magias direcionadas (com jogada de ataque ou salvaguarda) e cura com JB2A (gratuito ou Premium) e sons PSFX: um golpe, um projétil ou um efeito de magia em direção a cada alvo, um ataque que erra passando pelo alvo, um impacto maior em um acerto crítico e menor em uma salvaguarda bem-sucedida. Com o DAS · Core, a animação segue o resultado determinado por ele (após Escudo Arcano e após as salvaguardas). As magias de área ficam a cargo dos efeitos da própria área. O que Boss Loot (BLFX) ou Automated Animations já anima permanece a cargo deles. O Automated Animations não é necessário."

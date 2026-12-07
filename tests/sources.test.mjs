@@ -53,8 +53,8 @@ describe("sources : anciens réglages", () => {
     expect(v.domains.walls).toBe(false);
     expect(v.domains.strikes).toBe(true);
   });
-  it("attaques et états éteints ; « AA devant BLFX » pas repris, BLFX reste en tête", () => {
-    const v = migrateSources({ strikes: false, conditions: false, aaYieldToBlfx: false, conditionsWithBlfx: true });
+  it("strikes and conditions turned off; BLFX stays first", () => {
+    const v = migrateSources({ strikes: false, conditions: false, conditionsWithBlfx: true });
     expect(v.domains.strikes).toBe(false);
     expect(v.domains.conditions).toBe(false);
     expect(ranksBefore(v, "blfx", "aa")).toBe(true);

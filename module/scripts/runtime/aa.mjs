@@ -6,8 +6,9 @@
  *   recherche), si AA ne trouve rien avec ses propres noms, on retrouve son entrée par les clés anglaises de l'objet (nom d'origine
  *   de Babele, table de la langue `module/names/<langue>.json`, identifiant dnd5e, arme de base — core/aa.mjs) et on met son
  *   libellé exact en tête de `overrideNames`. Remplace le module « Automated Animation for Babele ».
- * - **Ordre des sources** (fenêtre « Sources d'animation », SPEC §23 ; l'ancien réglage `aaYieldToBlfx` n'en donne que la valeur de
- *   départ) : au hook `AutomatedAnimations-WorkflowStart` (15848), AA s'arrête (`stopWorkflow`, lu en 15850) devant ce qui passe avant lui. Ne couvre pas l'animation de critique d'AA, jouée plus tôt (108966).
+ * - **Source order** (the « Animation sources » window, SPEC §23): at the hook `AutomatedAnimations-WorkflowStart` (15848), AA
+ *   stops (`stopWorkflow`, read at 15850) before whatever comes first. Does not cover AA's critical-hit animation, played earlier
+ *   (108966).
  * - **`aaPlays`** : les consommables, zones et murs que ce module joue lui-même se taisent quand AA les joue (même calcul, mêmes
  *   réglages du monde, chez le MJ).
  */
@@ -255,10 +256,6 @@ export function registerAA({ strikesWouldPlay: wouldPlay=null }={}) {
   game.settings.register(MODULE_ID, "aaNames", {
     name: "DARSHANIM.Settings.AaNames.Name", hint: "DARSHANIM.Settings.AaNames.Hint",
     scope: "world", config: true, type: Boolean, default: true
-  });
-  game.settings.register(MODULE_ID, "aaYieldToBlfx", {
-    name: "DARSHANIM.Settings.AaYield.Name", hint: "DARSHANIM.Settings.AaYield.Hint",
-    scope: "world", config: false, type: Boolean, default: true
   });
   Hooks.on("aa.getRequiredData", data => {
     try { onRequiredData(data); } catch(err) { console.error(`${MODULE_ID} | Automated Animations names`, err); }

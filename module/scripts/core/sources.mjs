@@ -64,10 +64,10 @@ export function normalizeSources(value) {
 }
 
 /**
- * La valeur tirée des anciens réglages (avant la fenêtre) : `renderer` (« auto » ou « à partir de… », « none »), `strikes`,
- * `conditions`, `aaYieldToBlfx`, `conditionsWithBlfx`.
+ * The value drawn from the old settings (before the window): `renderer` (« auto », « from… » or « none »), `strikes`,
+ * `conditions`, `conditionsWithBlfx`.
  */
-export function migrateSources({ renderer="auto", strikes=true, conditions=true, aaYieldToBlfx=true, conditionsWithBlfx=false }={}) {
+export function migrateSources({ renderer="auto", strikes=true, conditions=true, conditionsWithBlfx=false }={}) {
   const value = defaultSources();
   // « À partir de JB2A » : les sources avant lui sont coupées ; « aucun » : les domaines qu'il réglait sont coupés.
   if ( renderer === "none" ) {

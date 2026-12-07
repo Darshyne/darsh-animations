@@ -1,7 +1,7 @@
 /**
- * Les sources d'animation dans le jeu (SPEC §23) : le réglage de monde `sources` (ordre, sources coupées, domaines), ce qui est
- * installé, et la source de chaque domaine. Les choix sont purs (core/sources.mjs). Tant que le MJ n'a pas enregistré la fenêtre, la
- * valeur est tirée des anciens réglages (`renderer`, `strikes`, `conditions`, `aaYieldToBlfx`), gardés cachés pour cette lecture.
+ * Animation sources in the game (SPEC §23): the world setting `sources` (order, sources turned off, domains), what is installed,
+ * and the source of each domain. The choices are pure (core/sources.mjs). Until the GM saves the window, the value is drawn from the
+ * old settings (`renderer`, `strikes`, `conditions`), kept hidden for that reading.
  */
 
 import { AA, BLFX, JB2A, MODULE_ID, PSFX, aaActive, blfxActive, jb2aActive } from "./shared.mjs";
@@ -23,8 +23,7 @@ export function available() {
 export function sourcesValue() {
   const stored = read(SOURCES_SETTING);
   if ( stored && (typeof stored === "object") && Array.isArray(stored.order) ) return normalizeSources(stored);
-  return normalizeSources(migrateSources({ renderer: read("renderer"), strikes: read("strikes"), conditions: read("conditions"),
-    aaYieldToBlfx: read("aaYieldToBlfx") }));
+  return normalizeSources(migrateSources({ renderer: read("renderer"), strikes: read("strikes"), conditions: read("conditions") }));
 }
 
 /** Les sources utilisables d'un domaine, dans l'ordre. */
