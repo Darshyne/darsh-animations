@@ -27,10 +27,6 @@
         "Name": "Animações de condições",
         "Hint": "Enquanto uma criatura estiver Amedrontada, Enfeitiçada, Envenenada, Atordoada, Incapacitada, Paralisada, Contida, Agarrada, Cega, Surda, Silenciada, Petrificada ou Amaldiçoada, uma animação JB2A em repetição é exibida em seu token e para quando a condição termina. Aplicada pelo mestre ativo e vista por todos (respeitando a visão)."
       },
-      "ConditionsWithBlfx": {
-        "Name": "Animações de condições mesmo com BLFX",
-        "Hint": "Boss Loot (BLFX) reproduz sua própria animação em repetição para a maioria dessas condições quando uma de suas magias as aplica. Desativado: essas condições ficam a cargo do BLFX. Ativado: este módulo também as reproduz (elas podem aparecer duplicadas)."
-      },
       "SummonArt": {
         "Name": "Token animado para invocações (JB2A)",
         "Hint": "Quando uma magia invoca sua criatura (Arma Espiritual, Esfera Flamejante, Mão de Bigby, Mãos Mágicas, Espada de Mordenkainen e Luzes Dançantes), o novo token recebe a imagem animada do JB2A em vez da imagem do compêndio. Somente a imagem desse token é alterada, nunca a de um ator. A imagem é mantida quando foi escolhida pelo mestre: se o perfil de invocação aponta para um ator do mundo ou se a imagem do token é diferente da imagem do compêndio. Requer JB2A (gratuito ou Premium) e o domínio \"Invocações\" ativado na janela Fontes de animação."

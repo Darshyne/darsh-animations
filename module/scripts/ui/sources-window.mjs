@@ -165,7 +165,7 @@ function sourceDetail(source, det) {
 function renderBody(value, det) {
   const v = normalizeSources(value);
   const notes = detectionNotes({ modules: det.modules, sequencer: det.sequencer, blfxCustomUpdates: det.blfxCustomUpdates,
-    blfxAutoRec: det.blfxAutoRec });
+    blfxAutoRec: det.blfxAutoRec, blfxConditions: det.blfxConditions });
   const noteItems = notes.map(n => `<li class="${n.level}">${esc(t(`Notes.${n.key}`, n.data?.id ? { id: det.modules[n.data.id]?.title ?? n.data.id } : n.data))}</li>`).join("");
   const rows = v.order.map((source, i) => {
     const usable = det.available[source];

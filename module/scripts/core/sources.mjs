@@ -65,9 +65,9 @@ export function normalizeSources(value) {
 
 /**
  * The value drawn from the old settings (before the window): `renderer` (« auto », « from… » or « none »), `strikes`,
- * `conditions`, `conditionsWithBlfx`.
+ * `conditions`.
  */
-export function migrateSources({ renderer="auto", strikes=true, conditions=true, conditionsWithBlfx=false }={}) {
+export function migrateSources({ renderer="auto", strikes=true, conditions=true }={}) {
   const value = defaultSources();
   // « À partir de JB2A » : les sources avant lui sont coupées ; « aucun » : les domaines qu'il réglait sont coupés.
   if ( renderer === "none" ) {
@@ -77,7 +77,7 @@ export function migrateSources({ renderer="auto", strikes=true, conditions=true,
   }
   if ( strikes === false ) value.domains.strikes = false;
   if ( conditions === false ) value.domains.conditions = false;
-  // Les anciens « AA personnalisé laisse la place à BLFX » et « états aussi devant BLFX » ne sont pas repris : BLFX reste en tête.
+  // BLFX stays first: the old « AA custom yields to BLFX » and « conditions even with BLFX » settings are gone (2026-12-07).
   return value;
 }
 
@@ -112,7 +112,7 @@ export function pickSource(domain, value, available={}) {
  * La source `own` de ce module se tait-elle devant BLFX, pour un objet que l'Auto-Rec de BLFX reconnaît ? Oui dans les domaines où BLFX
  * joue de lui-même : BLFX est toujours en tête, même décoché (sa case ne règle que ce que ce module lui demande).
  */
-export function yieldsToBlfx(domain, value, own) {
+export function yieldsToBlfx(domain, own) {
   return BLFX_OWN.includes(domain) && (own !== PINNED);
 }
 
@@ -130,7 +130,7 @@ export function sourceTable(value, available={}) {
     const source = chain.find(s => s !== "aa") ?? null;
     const notes = [];
     if ( !source ) notes.push("nothing");
-    if ( available.blfx && source && (source !== PINNED) && yieldsToBlfx(domain, v, source) ) notes.push("blfxFirst");
+    if ( available.blfx && source && (source !== PINNED) && yieldsToBlfx(domain, source) ) notes.push("blfxFirst");
     if ( chain.includes("aa") && source && ranksBefore(v, "aa", source) ) notes.push("aaFirst");
     return { domain, on: true, source, capable, notes };
   });
@@ -175,8 +175,9 @@ export function shownModules(groups=[], modules={}) {
 /**
  * Les remarques de la détection (pures, à partir de l'état des modules) : `modules` par id → `{ installed, active }`, plus les
  * réglages lus de BLFX. Rend une liste de `{ level: "warn"|"info", key, data? }` (clés de langue `DARSHANIM.Sources.Notes.<key>`).
+ * `blfxConditions`: BLFX's setting « BLFX Status Condition Animation » (the conditions it animates follow it, runtime/conditions.mjs).
  */
-export function detectionNotes({ modules={}, sequencer=false, blfxCustomUpdates=true, blfxAutoRec=true }={}) {
+export function detectionNotes({ modules={}, sequencer=false, blfxCustomUpdates=true, blfxAutoRec=true, blfxConditions=true }={}) {
   const on = id => !!modules[id]?.active;
   const installedOff = id => !!modules[id]?.installed && !modules[id]?.active;
   const notes = [];
@@ -188,6 +189,7 @@ export function detectionNotes({ modules={}, sequencer=false, blfxCustomUpdates=
   if ( (on("JB2A_DnD5e") || on("jb2a_patreon")) && !psfx.some(on) ) notes.push({ level: "info", key: "NoPsfx" });
   if ( on("boss-loot-assets-premium") && !blfxCustomUpdates ) notes.push({ level: "warn", key: "BlfxUpdates" });
   if ( on("boss-loot-assets-premium") && !blfxAutoRec ) notes.push({ level: "info", key: "BlfxAutoRecOff" });
+  if ( on("boss-loot-assets-premium") ) notes.push({ level: "info", key: blfxConditions ? "BlfxConditionsOn" : "BlfxConditionsOff" });
   if ( !["boss-loot-assets-premium", "JB2A_DnD5e", "jb2a_patreon", "tokenmagic"].some(on) ) notes.push({ level: "info", key: "OnlyNative" });
   for ( const id of ["boss-loot-assets-premium", "JB2A_DnD5e", "jb2a_patreon", ...psfx, "tokenmagic", "sequencer"] ) {
     if ( installedOff(id) ) notes.push({ level: "info", key: "InstalledOff", data: { id } });

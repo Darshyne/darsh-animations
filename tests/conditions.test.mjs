@@ -21,9 +21,11 @@ describe("états : choix", () => {
   it("les états animés, dans l'ordre de la table ; les statuts inconnus ignorés", () => {
     expect(wantedConditions(["poisoned", "prone", "frightened"]).map(w => w.status)).toEqual(["frightened", "poisoned"]);
   });
-  it("avec BLFX : ses états lui sont laissés, sauf réglage ; Maudit reste à nous", () => {
+  it("BLFX plays its condition loops: its conditions are left to it; Cursed stays ours", () => {
     expect(wantedConditions(["frightened", "cursed"], { blfx: true }).map(w => w.status)).toEqual(["cursed"]);
-    expect(wantedConditions(["frightened", "cursed"], { blfx: true, withBlfx: true }).map(w => w.status)).toEqual(["frightened", "cursed"]);
+  });
+  it("BLFX absent, or its setting « BLFX Status Condition Animation » off: this module plays them all", () => {
+    expect(wantedConditions(["frightened", "cursed"], { blfx: false }).map(w => w.status)).toEqual(["frightened", "cursed"]);
   });
   it("ce qu'il faut poser et arrêter", () => {
     expect(conditionDiff([{ status: "charmed" }, { status: "stunned" }], ["stunned", "poisoned"])).toEqual({ add: ["charmed"], remove: ["poisoned"] });

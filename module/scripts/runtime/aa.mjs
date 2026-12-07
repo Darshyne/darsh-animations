@@ -127,7 +127,7 @@ function dasPlays(item, activity, isTemplate) {
 /**
  * `AutomatedAnimations-WorkflowStart` : AA ne joue que ses animations **personnalisées** (lot 5). Une entrée livrée se tait dès que
  * DAS · Animations ou BLFX joue l'objet. Une animation personnalisée suit sa place dans l'ordre de la fenêtre « Sources d'animation »
- * (SPEC §23) : elle se tait devant BLFX placé avant elle (pour un objet que BLFX reconnaît), devant une source de ce module placée avant
+ * (SPEC §23) : elle se tait devant BLFX, toujours en tête (pour un objet que BLFX reconnaît), devant une source de ce module placée avant
  * elle (qui a quelque chose pour l'objet), et toujours quand AA est coupé dans la fenêtre.
  */
 function onWorkflowStart(data, animation) {
@@ -199,7 +199,7 @@ export function aaKind(item, { activity=null, isTemplate=false }={}) {
 /**
  * AA jouera-t-il cette utilisation **avec une animation personnalisée** ? Alors ce module se tait (attaques, sorts, consommables,
  * zones, murs, châtiments). Une entrée livrée d'AA ne compte pas : c'est elle qui se tait (lot 5). Selon l'ordre de la fenêtre
- * « Sources d'animation » (SPEC §23) : faux quand AA y est coupé, quand BLFX est placé avant AA et reconnaît l'objet, ou quand la source
+ * « Sources d'animation » (SPEC §23) : faux quand AA y est coupé, quand BLFX (toujours en tête) reconnaît l'objet, ou quand la source
  * de ce module pour ce domaine (sauf BLFX, compté par son Auto-Rec) est placée avant AA.
  * @param {Item} item
  * @param {{ activity?: object, isTemplate?: boolean, ignoreBlfx?: boolean, domain?: string }} [options]   `ignoreBlfx` : ne pas se
@@ -210,7 +210,7 @@ export function aaPlays(item, { activity=null, isTemplate=false, ignoreBlfx=fals
   if ( !aaActive() || (item?.documentName !== "Item") ) return false;
   const d = domain ?? domainOf(item, { isTemplate });
   if ( !chain(d).includes("aa") ) return false;
-  if ( !ignoreBlfx && blfxActive() && before("blfx", "aa") && blfxPlays(item) ) return false;
+  if ( !ignoreBlfx && blfxActive() && blfxPlays(item) ) return false;
   if ( aaKind(item, { activity, isTemplate }) !== "custom" ) return false;
   const own = pick(d);
   return !(own && (own !== "blfx") && before(own, "aa"));

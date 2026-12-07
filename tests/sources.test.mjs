@@ -54,7 +54,7 @@ describe("sources : anciens réglages", () => {
     expect(v.domains.strikes).toBe(true);
   });
   it("strikes and conditions turned off; BLFX stays first", () => {
-    const v = migrateSources({ strikes: false, conditions: false, conditionsWithBlfx: true });
+    const v = migrateSources({ strikes: false, conditions: false });
     expect(v.domains.strikes).toBe(false);
     expect(v.domains.conditions).toBe(false);
     expect(ranksBefore(v, "blfx", "aa")).toBe(true);
@@ -93,21 +93,21 @@ describe("sources : choix par domaine", () => {
 describe("sources : BLFX de lui-même", () => {
   it("JB2A après BLFX se tait devant lui là où BLFX joue de lui-même", () => {
     const v = defaultSources();
-    expect(yieldsToBlfx("strikes", v, "jb2a")).toBe(true);
-    expect(yieldsToBlfx("summons", v, "jb2a")).toBe(true);
+    expect(yieldsToBlfx("strikes", "jb2a")).toBe(true);
+    expect(yieldsToBlfx("summons", "jb2a")).toBe(true);
     // Les consommables, BLFX ne les joue que si ce module le lui demande.
-    expect(yieldsToBlfx("consumables", v, "jb2a")).toBe(false);
+    expect(yieldsToBlfx("consumables", "jb2a")).toBe(false);
   });
   it("BLFX décoché : JB2A prend le domaine, mais se tait encore devant l'Auto-Rec de BLFX (signalé)", () => {
     const v = normalizeSources({ off: ["blfx"] });
-    expect(yieldsToBlfx("strikes", v, "jb2a")).toBe(true);
+    expect(yieldsToBlfx("strikes", "jb2a")).toBe(true);
     const row = sourceTable(v, ALL).find(r => r.domain === "strikes");
     expect(row.source).toBe("jb2a");
     expect(row.notes).toContain("blfxFirst");
   });
   it("BLFX décoché ne change pas sa place pour son Auto-Rec", () => {
     const v = normalizeSources({ ...defaultSources(), off: ["blfx"] });
-    expect(yieldsToBlfx("strikes", v, "jb2a")).toBe(true);
+    expect(yieldsToBlfx("strikes", "jb2a")).toBe(true);
   });
 });
 
@@ -138,6 +138,13 @@ describe("sources : détection", () => {
     const keys = detectionNotes({ modules: { "JB2A_DnD5e": mod(), "jb2a_patreon": mod(), "boss-loot-assets-premium": mod() },
       sequencer: false, blfxCustomUpdates: false }).map(n => n.key);
     expect(keys).toEqual(expect.arrayContaining(["NoSequencer", "BothJb2a", "NoPsfx", "BlfxUpdates"]));
+  });
+  it("BLFX active: one line says the conditions follow its setting « BLFX Status Condition Animation »", () => {
+    const blfx = { "boss-loot-assets-premium": mod() };
+    expect(detectionNotes({ modules: blfx, sequencer: true }).map(n => n.key)).toContain("BlfxConditionsOn");
+    expect(detectionNotes({ modules: blfx, sequencer: true, blfxConditions: false }).map(n => n.key)).toContain("BlfxConditionsOff");
+    expect(detectionNotes({ modules: { "boss-loot-assets-premium": mod(false) }, sequencer: true }).map(n => n.key))
+      .not.toEqual(expect.arrayContaining([expect.stringMatching(/^BlfxConditions/)]));
   });
   it("rien d'installé : seul le rendu intégré", () => {
     expect(detectionNotes({}).map(n => n.key)).toEqual(["OnlyNative"]);

@@ -5,17 +5,18 @@
  * Le MJ actif pose et arrête les boucles : des effets Sequencer **persistants** (`persist()`), attachés au token et nommés
  * `darsh-condition-<statut>` — Sequencer les diffuse à tous les clients et les garde au rechargement. À chaque changement d'effet
  * actif d'un acteur, et à chaque affichage de scène, on compare les statuts de l'acteur aux boucles qui tournent sur ses tokens.
- * Avec BLFX actif, ses états à lui (sa boucle, posée par ses sorts) lui sont laissés, sauf réglage `conditionsWithBlfx`.
+ * BLFX's own setting decides for the conditions it animates (`blfx: true`): with BLFX active and « BLFX Status Condition Animation » on,
+ * they are left to it; off, this module plays them (runtime/blfxmap.mjs, `blfxPlaysConditions`).
  * Sequencer masque un effet selon la vision du spectateur, comme le reste.
  */
-import { MODULE_ID, blfxActive, jb2aActive, log } from "./shared.mjs";
+import { BLFX, MODULE_ID, jb2aActive, log } from "./shared.mjs";
 import { known } from "./sequencer.mjs";
-import { chain, domainOn, yieldBlfx } from "./sources.mjs";
+import { chain, domainOn } from "./sources.mjs";
+import { BLFX_CONDITION_SETTING, blfxPlaysConditions } from "./blfxmap.mjs";
 import { CONDITIONS, CONDITION_OPACITY } from "../data/conditions.mjs";
 import { conditionDiff, conditionName, wantedConditions } from "../core/conditions.mjs";
 
 const isExecutor = () => game.users.activeGM?.isSelf === true;
-const setting = key => { try { return game.settings.get(MODULE_ID, key); } catch { return false; } };
 const pending = new Map();
 
 /** Les états dont la boucle tourne déjà sur ce token. */
@@ -28,11 +29,10 @@ function playingOn(token) {
 /** Met les boucles d'un token d'accord avec les statuts de son acteur. Rend `{ add, remove }` (ce qui a changé). */
 export async function reconcile(token, { force=false }={}) {
   if ( !token?.actor || (token.scene !== canvas.scene) ) return { add: [], remove: [] };
-  // Fenêtre « Sources d'animation » : domaine « conditions » allumé et JB2A utilisable ; JB2A placé avant BLFX joue aussi les états que
-  // BLFX anime de lui-même (ancien réglage `conditionsWithBlfx`).
+  // « Animation sources » window: domain « conditions » on and JB2A usable. The conditions BLFX animates follow its own setting.
   const on = force || domainOn("conditions");
   const jb2a = force ? jb2aActive() : chain("conditions").includes("jb2a");
-  const wanted = (on && jb2a) ? wantedConditions(token.actor.statuses, { blfx: blfxActive(), withBlfx: !yieldBlfx("conditions", "jb2a") }) : [];
+  const wanted = (on && jb2a) ? wantedConditions(token.actor.statuses, { blfx: blfxPlaysConditions() }) : [];
   const diff = conditionDiff(wanted, playingOn(token));
   for ( const status of diff.remove ) await Sequencer.EffectManager.endEffects({ object: token, name: conditionName(status) });
   const added = [];
@@ -84,10 +84,11 @@ export function registerConditions() {
     name: "DARSHANIM.Settings.Conditions.Name", hint: "DARSHANIM.Settings.Conditions.Hint",
     scope: "world", config: false, type: Boolean, default: true, onChange: () => reconcileScene()
   });
-  game.settings.register(MODULE_ID, "conditionsWithBlfx", {
-    name: "DARSHANIM.Settings.ConditionsWithBlfx.Name", hint: "DARSHANIM.Settings.ConditionsWithBlfx.Hint",
-    scope: "world", config: false, type: Boolean, default: false, onChange: () => reconcileScene()
-  });
+  // BLFX's condition setting changed: who plays those conditions changed too.
+  const blfxKey = `${BLFX}.${BLFX_CONDITION_SETTING}`;
+  for ( const hook of ["createSetting", "updateSetting"] ) {
+    Hooks.on(hook, s => { if ( s?.key === blfxKey ) reconcileScene().catch(err => console.error(`${MODULE_ID} | condition animations`, err)); });
+  }
   for ( const hook of ["createActiveEffect", "deleteActiveEffect", "updateActiveEffect"] ) {
     Hooks.on(hook, effect => schedule(actorOf(effect)));
   }

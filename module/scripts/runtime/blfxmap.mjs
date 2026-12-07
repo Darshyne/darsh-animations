@@ -16,6 +16,19 @@ export async function loadBlfxMap() {
   return blfxMap;
 }
 
+/** BLFX's world setting « BLFX Status Condition Animation » (scripts/settings.js, visible, default on). */
+export const BLFX_CONDITION_SETTING = "blfxConditionAnimation";
+
+/**
+ * Does BLFX play its own condition loops? With the setting on, its `createActiveEffect` hook (`_afterActiveEffect` →
+ * `BlfxMacroExecutor.callConditionMacro`) puts a loop on a status set without an item (by hand, by DAS · Core…); with it off,
+ * `callConditionMacro` returns at once (checked in BLFX 3.6.2). Read carefully: a missing setting counts as on, so nothing plays twice.
+ */
+export function blfxPlaysConditions() {
+  if ( !blfxActive() ) return false;
+  try { return game.settings.get(BLFX, BLFX_CONDITION_SETTING) !== false; } catch { return true; }
+}
+
 /** BLFX jouera-t-il cet objet (son Auto-Rec allumée, l'objet dans sa table ou dans l'Auto-Rec personnalisée) ? */
 export function blfxPlays(item) {
   if ( !blfxActive() || (item?.documentName !== "Item") ) return false;

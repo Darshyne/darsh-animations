@@ -5,6 +5,7 @@
  */
 
 import { AA, BLFX, JB2A, MODULE_ID, PSFX, aaActive, blfxActive, jb2aActive } from "./shared.mjs";
+import { BLFX_CONDITION_SETTING } from "./blfxmap.mjs";
 import { migrateSources, normalizeSources, pickSource, ranksBefore, sourceChain, yieldsToBlfx }
   from "../core/sources.mjs";
 
@@ -35,7 +36,7 @@ export const domainOn = domain => sourcesValue().domains[domain] !== false;
 /** `a` avant `b` dans l'ordre réglé ? */
 export const before = (a, b) => ranksBefore(sourcesValue(), a, b);
 /** Notre source `own` se tait-elle devant BLFX dans ce domaine (pour un objet que BLFX reconnaît) ? */
-export const yieldBlfx = (domain, own) => yieldsToBlfx(domain, sourcesValue(), own);
+export const yieldBlfx = (domain, own) => yieldsToBlfx(domain, own);
 
 /** Le domaine d'une utilisation vue par Automated Animations. */
 export function domainOf(item, { isTemplate=false }={}) {
@@ -54,9 +55,12 @@ export function detection() {
   const ids = ["sequencer", BLFX, ...JB2A, ...PSFX, TOKENMAGIC, AA];
   const modules = Object.fromEntries(ids.map(id => [id, moduleState(id)]));
   let blfxCustomUpdates = true, blfxAutoRec = true;
+  // Read as the game reads it (runtime/blfxmap.mjs), without asking whether BLFX is active: the note shows only when it is.
   try { blfxCustomUpdates = !!game.settings.get(BLFX, "blfxCustomAutoRecUpdates"); } catch {}
   try { blfxAutoRec = game.settings.get(BLFX, "blfxAutoRecognition") !== false; } catch {}
-  return { modules, sequencer: !!globalThis.Sequence, blfxCustomUpdates, blfxAutoRec, available: available() };
+  let blfxConditions = true;
+  try { blfxConditions = game.settings.get(BLFX, BLFX_CONDITION_SETTING) !== false; } catch {}
+  return { modules, sequencer: !!globalThis.Sequence, blfxCustomUpdates, blfxAutoRec, blfxConditions, available: available() };
 }
 
 /** Enregistre une valeur (MJ). */

@@ -7,15 +7,16 @@ import { CONDITIONS, CONDITION_PREFIX } from "../data/conditions.mjs";
 export const conditionName = status => `${CONDITION_PREFIX}${status}`;
 
 /**
- * Les états à animer pour ces statuts : `[{ status, animation[], scale }]`, dans l'ordre de la table. Avec BLFX actif, sans le réglage
- * `withBlfx`, les états que BLFX joue lui-même sont laissés.
+ * The conditions to animate for these statuses: `[{ status, animation[], scale }]`, in table order. `blfx`: BLFX plays its own
+ * condition loops (active, its setting « BLFX Status Condition Animation » on); the conditions it animates (`blfx: true`) are then
+ * left to it, so nothing plays twice.
  * @param {Iterable<string>} statuses
- * @param {{ blfx?: boolean, withBlfx?: boolean }} [options]
+ * @param {{ blfx?: boolean }} [options]
  */
-export function wantedConditions(statuses, { blfx=false, withBlfx=false }={}) {
+export function wantedConditions(statuses, { blfx=false }={}) {
   const set = new Set(statuses ?? []);
   return Object.entries(CONDITIONS)
-    .filter(([status, c]) => set.has(status) && !(blfx && c.blfx && !withBlfx))
+    .filter(([status, c]) => set.has(status) && !(blfx && c.blfx))
     .map(([status, c]) => ({ status, animation: c.animation, scale: c.scale ?? 1.5 }));
 }
 

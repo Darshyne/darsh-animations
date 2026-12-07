@@ -4,8 +4,10 @@
  * est joué (Premium puis gratuit), comme data/strikes.mjs. Prone, Unconscious, Dead, Invisible et Concentrating ne sont pas animés : le
  * cœur, dnd5e ou DAS · Core les montrent déjà (icône, token couché ou estompé).
  *
- * `blfx: true` : BLFX a une boucle pour cet état (scripts/macros/spell/spellMacro.js, `CONDITION_ANIMATIONS`) qu'il joue quand un sort
- * qu'il reconnaît pose l'état ; avec BLFX actif, on lui laisse ces états-là pour ne pas doubler (réglage `conditionsWithBlfx`).
+ * `blfx: true`: BLFX has a loop for this condition (scripts/macros/spell/spellMacro.js, `addConditionAnimation`). It plays it when one
+ * of its spells sets the condition, and also, since 3.6.x, for a condition set without an item (by hand, by DAS · Core…), under its
+ * world setting « BLFX Status Condition Animation » (`blfxConditionAnimation`, default on). With BLFX active and that setting on,
+ * these conditions are left to it; with the setting off, this module plays them (runtime/conditions.mjs).
  */
 export const CONDITIONS = Object.freeze({
   frightened: { animation: ["jb2a.markers.fear.dark_purple.03"], scale: 1.6, blfx: true },
