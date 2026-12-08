@@ -8,14 +8,12 @@
  */
 
 import { MODULE_ID } from "./shared.mjs";
+import { DOOR_UNLOCKED_HOOK, FEEDBACK_HOOK, NOISE_HOOK } from "../adapter/engine.mjs";
 import { pick } from "./sources.mjs";
 import { doorMoment } from "../core/doors.mjs";
 import { BLFX_DOORS, JB2A_DOORS } from "../data/doors.mjs";
 import { addSound, known } from "./sequencer.mjs";
 
-export const NOISE_HOOK = "dnd5e-combat.noise";
-export const DOOR_UNLOCKED_HOOK = "dnd5e-combat.doorUnlocked";
-export const FEEDBACK_HOOK = "dnd5e-combat.feedback";
 
 const TABLES = { blfx: BLFX_DOORS, jb2a: JB2A_DOORS };
 

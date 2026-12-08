@@ -10,6 +10,7 @@
  * Sans l'un ni l'autre : notre rendu JB2A + PSFX (SPEC §21, lot 3 : `SMITES` de data/strikes.mjs, sinon l'impact du type de dégâts).
  */
 import { BLFX, MODULE_ID, aaActive, blfxActive, log } from "./shared.mjs";
+import { smiteFlag } from "../adapter/engine.mjs";
 import { addSound, known } from "./sequencer.mjs";
 import { chooseSmite } from "../core/strikes.mjs";
 import { ANIMATION_MAP_PATH } from "../core/blfx.mjs";
@@ -18,7 +19,6 @@ import { SMITE_MARK, aaKind, aaOverrideNames, englishKeysOf } from "./aa.mjs";
 import { chain, domainOn } from "./sources.mjs";
 import { silenced } from "./registry.mjs";
 
-const ENGINE = "dnd5e-combat";
 let map = null;
 
 async function animationMap() {
@@ -91,7 +91,7 @@ export async function playSmite(smite, { roll=null }={}) {
 }
 
 function onCreateMessage(message) {
-  const smite = message.getFlag?.(ENGINE, "smite");
+  const smite = smiteFlag(message);
   if ( !smite?.item || !message.isAuthor ) return;
   playSmite(smite, { roll: message.rolls?.[0] ?? null }).catch(err => console.error(`${MODULE_ID} | smite animation`, err));
 }

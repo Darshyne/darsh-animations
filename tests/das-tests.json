@@ -7,9 +7,11 @@
   },
   "layers": {
     "imports": {
-      "core": [".", "runtime", "ui"],
-      "data": [".", "core", "runtime", "ui"]
+      "core": [".", "adapter", "runtime", "ui"],
+      "data": [".", "adapter", "core", "runtime", "ui"],
+      "adapter": [".", "core", "data", "runtime", "ui"]
     },
-    "pure": { "folders": ["core", "data"], "ignoreTemplates": true }
+    "pure": { "folders": ["core", "data"], "ignoreTemplates": true },
+    "names": [{ "name": "dnd5e-combat", "only": ["adapter/engine.mjs"], "why": "only adapter/engine.mjs knows DAS · Core: its API, setting, hooks and flags" }]
   }
 }

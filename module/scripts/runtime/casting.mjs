@@ -23,8 +23,8 @@
  * est arrêté chez soi dès qu'il est chargé, et chaque client arrête aussi le sien à `LOCAL_ENDS_MS`.
  */
 import { MODULE_ID, blfxActive, log } from "./shared.mjs";
+import { engineTargeting } from "../adapter/engine.mjs";
 
-const ENGINE = "dnd5e-combat";
 /** Après la fin de la visée, le temps laissé à la région pour apparaître. */
 const GRACE_MS = 1500;
 /** Au-delà, on cesse de surveiller (une visée oubliée ouverte). */
@@ -47,8 +47,7 @@ const placed = new Map();
 
 /** Le moteur vise-t-il une zone pour cette activité en ce moment ? */
 function engineAiming(activity) {
-  const engine = game.modules.get(ENGINE);
-  const state = engine?.active ? engine.api?.ui?.targeting?.() : null;
+  const state = engineTargeting();
   if ( !state ) return false;
   return (state.activity === activity.uuid) || (state.kind === "area");
 }

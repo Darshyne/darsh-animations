@@ -15,6 +15,7 @@
  * apparition : une zone instantanée est retirée vite par le moteur.
  */
 import { MODULE_ID, log } from "./shared.mjs";
+import { areaBurning } from "../adapter/engine.mjs";
 import { chain, pick, yieldBlfx } from "./sources.mjs";
 import { areaPreset } from "../core/areas.mjs";
 import { lineEnds } from "../core/walls.mjs";
@@ -221,7 +222,7 @@ export function registerAreas() {
   });
   Hooks.on("updateRegion", (region, changes) => {
     if ( !isExecutor() || isFx(region) ) return;
-    if ( foundry.utils.getProperty(changes, "flags.dnd5e-combat.area.burning") ) {
+    if ( areaBurning(changes) ) {
       drawBurning(region).catch(err => console.error(`${MODULE_ID} | burning area effect failed`, err));
       return;
     }

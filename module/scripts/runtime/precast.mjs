@@ -21,13 +21,13 @@
  */
 
 import { MODULE_ID, log } from "./shared.mjs";
+import { USAGE_HOOK } from "../adapter/engine.mjs";
 import { known } from "./sequencer.mjs";
 import { sourcesValue } from "./sources.mjs";
 import { PRECAST, PRECAST_TIMING } from "../data/precast.mjs";
 import { colorNumber, firstPlayable, normalizePrecast, precastCategory, precastPlan, recolour } from "../core/precast.mjs";
 
 export const PRECAST_SETTING = "precast";
-const ENGINE_HOOK = "dnd5e-combat.usage";
 const SOCKET = `module.${MODULE_ID}`;
 const effectName = tokenId => `${MODULE_ID}.precast.${tokenId}`;
 
@@ -299,7 +299,7 @@ export function precastState() {
 
 export function registerPrecast() {
   game.settings.register(MODULE_ID, PRECAST_SETTING, { scope: "world", config: false, type: Object, default: null });
-  Hooks.on(ENGINE_HOOK, event => { last = { phase: event?.phase ?? null, ...onUsage(event) }; });
+  Hooks.on(USAGE_HOOK, event => { last = { phase: event?.phase ?? null, ...onUsage(event) }; });
   game.socket.on(SOCKET, payload => {
     if ( payload?.action === "precast" ) drawNative(payload);
     else if ( payload?.action === "precastEnd" ) endNative(payload.id);

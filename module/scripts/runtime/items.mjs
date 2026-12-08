@@ -12,6 +12,7 @@
  * A choice is never written here: the module that owns it registers it (`register(source, { items })`, runtime/registry.mjs).
  */
 import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
+import { FEEDBACK_HOOK, MOVES_WILLINGLY_HOOK, isEngineMark } from "../adapter/engine.mjs";
 import { addSound, known } from "./sequencer.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays } from "./aa.mjs";
@@ -26,7 +27,6 @@ import * as JB2A from "../data/jb2a.mjs";
 
 /** The source a choice under test is registered under, for the time of one call. */
 const PREVIEW = `${MODULE_ID}:preview`;
-const ENGINE = "dnd5e-combat";
 
 const firstKnown = names => (names ?? []).find(known) ?? null;
 
@@ -282,7 +282,7 @@ function itemFrom(ref) {
  * One client plays each; Sequencer shows it to everyone. The Core's own thud for that move is silenced when ours plays.
  */
 export function registerItems() {
-  Hooks.on(`${ENGINE}.movesWillingly`, context => {
+  Hooks.on(MOVES_WILLINGLY_HOOK, context => {
     const item = itemFrom(context?.item);
     const token = context?.targetToken ?? null;
     if ( !item || !token ) return;
@@ -290,10 +290,10 @@ export function registerItems() {
   });
   // The Core sounds a thud for a willing move (`dnd5e-combat.feedback`, action `willingMove`, on every client): silenced (return
   // false) when the bearer carries a mark whose object has a bearer look — ours plays instead, one sound.
-  Hooks.on(`${ENGINE}.feedback`, ({ token, action }={}) => {
+  Hooks.on(FEEDBACK_HOOK, ({ token, action }={}) => {
     if ( action !== "willingMove" ) return;
     const doc = token ? fromUuidSync(token, { strict: false }) : null;
-    const marks = [...(doc?.actor?.effects ?? [])].filter(e => e.flags?.[ENGINE]?.mark);
+    const marks = [...(doc?.actor?.effects ?? [])].filter(e => isEngineMark(e));
     const ours = marks.some(e => {
       const item = itemFrom(e.origin);
       return item && !silenced(item) && known(bearer()[identifierIn(item, bearer())]?.animation);
@@ -301,7 +301,7 @@ export function registerItems() {
     if ( ours ) return false;
   });
   Hooks.on("createActiveEffect", (effect, options, userId) => {
-    if ( (userId !== game.user.id) || !effect?.flags?.[ENGINE]?.mark ) return;
+    if ( (userId !== game.user.id) || !isEngineMark(effect) ) return;
     const item = itemFrom(effect.origin);
     const actor = effect.parent?.documentName === "Actor" ? effect.parent : null;
     const token = actor?.getActiveTokens?.(false, false)?.find(t => t.scene === canvas.scene) ?? null;

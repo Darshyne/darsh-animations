@@ -13,6 +13,7 @@
  * - Sequencer masque un effet selon la vision du spectateur : dans le noir, il ne voit que ce que voient ses tokens (voulu).
  */
 import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
+import { RESOLUTION_HOOK, engineMessageFlags, engineResolves } from "../adapter/engine.mjs";
 import { addSound, known } from "./sequencer.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays, englishKeysOf } from "./aa.mjs";
@@ -21,7 +22,6 @@ import { chain, domainOn, yieldBlfx } from "./sources.mjs";
 import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseAction, chooseRider, hitDelay, judgeAgainstAc, resolutionMoment, spellTimeline,
   strikeTimeline } from "../core/strikes.mjs";
 
-const ENGINE = "dnd5e-combat";
 const played = new Set();
 /** Les utilisations (id du message d'utilisation) dont l'incantation a déjà été jouée, avant les dés. */
 const casts = new Set();
@@ -34,15 +34,6 @@ const UTILITY_FALLBACK_MS = 1200;
 
 const setting = key => { try { return game.settings.get(MODULE_ID, key); } catch { return true; } };
 
-/** DAS · Core résout-il les actions (et donc nous annonce le verdict) ? */
-export function engineResolves() {
-  const engine = game.modules.get(ENGINE);
-  if ( !engine?.active ) return false;
-  try { if ( engine.api?.theater?.active?.() ) return false; } catch {}
-  let level = "full";
-  try { level = game.settings.get(ENGINE, "automationLevel"); } catch {}
-  return level !== "essentials";
-}
 
 /** Le résumé que core/strikes.mjs lit. */
 export function strikeSummary(item, activity=null, { attackMode=null }={}) {
@@ -337,7 +328,7 @@ function playUsage(message, activity) {
 
 /** Dégâts ajoutés au jet d'une arme par DAS · Core (Attaque sournoise : `flags.dnd5e-combat.sneak`), sur la cible. */
 function onRiders(message) {
-  const flags = message.flags?.[ENGINE] ?? {};
+  const flags = engineMessageFlags(message);
   for ( const key of ["sneak"] ) {
     const rider = flags[key];
     if ( !rider?.target ) continue;
@@ -404,7 +395,7 @@ export function registerStrikes() {
     name: "DARSHANIM.Settings.Strikes.Name", hint: "DARSHANIM.Settings.Strikes.Hint",
     scope: "world", config: false, type: Boolean, default: true
   });
-  Hooks.on(`${ENGINE}.resolution`, (resolution, event) => {
+  Hooks.on(RESOLUTION_HOOK, (resolution, event) => {
     onResolution(resolution, event).catch(err => console.error(`${MODULE_ID} | strike animation`, err));
   });
   Hooks.on("createChatMessage", message => {
