@@ -91,6 +91,8 @@
         "NoPsfx": "O PSFX não está ativo: as animações JB2A serão reproduzidas sem som.",
         "BlfxUpdates": "A opção “BLFX Custom Auto-Rec Updates” do BLFX não está marcada: a tabela do DAS · Animations não é adicionada ao Auto-Rec do BLFX.",
         "BlfxAutoRecOff": "O Auto-Rec do BLFX está desativado: o BLFX não reproduz nada por conta própria.",
+        "BlfxConditionsOn": "As condições seguem a configuração “BLFX Status Condition Animation” do BLFX: ela está marcada, então o BLFX reproduz sua própria animação em repetição para as condições que reconhece (Amedrontado, Enfeitiçado, Envenenado…) e este módulo as deixa a cargo dele. Desmarque a opção para que este módulo as reproduza.",
+        "BlfxConditionsOff": "As condições seguem a configuração “BLFX Status Condition Animation” do BLFX: ela está desmarcada, então este módulo reproduz por conta própria, com o JB2A, as condições reconhecidas pelo BLFX (Amedrontado, Enfeitiçado, Envenenado…).",
         "OnlyNative": "Sem BLFX, JB2A ou Token Magic FX: somente a renderização integrada funciona (consumíveis e armadilhas).",
         "InstalledOff": "{id} está instalado, mas não está ativado neste mundo."
       },
