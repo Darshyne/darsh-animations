@@ -68,7 +68,7 @@ function refusal(token, source) {
 export async function planSummonArt(activity, profile, tokens, { force=false }={}) {
   if ( !force && !on() ) return { skipped: "summon art turned off (world setting)" };
   if ( !chain("summons").includes("jb2a") ) return { skipped: "summons: JB2A not available or turned off" };
-  const entry = identifiersOf(activity?.item).map(artEntry).find(Boolean) ?? null;
+  const entry = identifiersOf(activity?.item).map(id => artEntry(id)).find(Boolean) ?? null;
   if ( !entry ) return { skipped: `no summon art for ${activity?.item?.system?.identifier}` };
   const placed = (tokens ?? []).map(t => t?.document ?? t).filter(t => t?.documentName === "Token");
   if ( !placed.length ) return { skipped: "no summoned token" };
