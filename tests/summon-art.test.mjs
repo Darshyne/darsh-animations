@@ -24,7 +24,7 @@ describe("image animée des invocations (SPEC §26)", () => {
     expect(entry.scale).toBeLessThanOrEqual(3);
   });
 
-  describe("image animée après invocation", () => {
+  describe("animated art after a summon", () => {
     afterEach(() => {
       unregister("summon-art-test");
       vi.unstubAllGlobals();
@@ -49,7 +49,7 @@ describe("image animée des invocations (SPEC §26)", () => {
         profile: { uuid: "Compendium.dnd5e.actors24.Actor.phbsplMageHand00" }, token, scene };
     }
 
-    it("pose la main verte et propose ses variantes au lanceur", async () => {
+    it("applies the green hand and offers its variants to the caster", async () => {
       const { activity, profile, token, scene } = summon("mage-hand");
       expect(await onSummoned(activity, profile, [token])).toMatchObject({
         applied: "jb2a.arcane_hand.green", variants: 2
@@ -65,7 +65,7 @@ describe("image animée des invocations (SPEC §26)", () => {
       }));
     });
 
-    it("reconnaît également un sort configuré comme la main de mage", async () => {
+    it("also recognises a spell registered as Mage Hand", async () => {
       register("summon-art-test", { items: { "my-hand": { as: "mage-hand" } } });
       const { activity, profile, token } = summon("my-hand");
       expect(await planSummonArt(activity, profile, [token])).toMatchObject({
