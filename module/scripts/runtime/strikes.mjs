@@ -15,6 +15,7 @@
 import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
 import { RESOLUTION_HOOK, engineMessageFlags, engineResolves } from "../adapter/engine.mjs";
 import { addSound, known } from "./sequencer.mjs";
+import { itemSound } from "./psfx-presets.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays, englishKeysOf } from "./aa.mjs";
 import { strikes as registeredStrikes, silenced } from "./registry.mjs";
@@ -66,12 +67,13 @@ function sourceTokenOf(actor, speaker=null) {
 /* -------------------------------------------- */
 
 /** Un coup, un tir ou un lancer d'arme (lot 1). */
-function playWeapon(sequence, choice, source, live) {
+function playWeapon(sequence, choice, source, live, { swooshSound=null, impactSound=null }={}) {
   const file = firstKnown(choice.animation);
   if ( !file ) return { skipped: `no known animation for ${choice.family}`, tried: choice.animation };
   const back = firstKnown(choice.back);
   const sounds = [];
-  if ( addSound(sequence, choice.swoosh) ) sounds.push(choice.swoosh);
+  const swoosh = swooshSound ?? choice.swoosh;
+  if ( addSound(sequence, swoosh) ) sounds.push(swoosh);
   const impactFile = firstKnown(choice.impact?.animation);
   const at = hitDelay(choice.kind);
   for ( const step of strikeTimeline(live) ) {
@@ -93,9 +95,8 @@ function playWeapon(sequence, choice, source, live) {
       const impact = sequence.effect().file(impactFile).atLocation(target).scaleToObject((choice.impact.scale ?? 1) * scale)
         .delay(step.delay + at);
       if ( step.critical ) impact.repeats(2, 180);
-      if ( addSound(sequence, choice.impact.sound, { delay: step.delay + at, volume: step.critical ? 1 : 0.7 }) ) {
-        sounds.push(choice.impact.sound);
-      }
+      const sound = impactSound ?? choice.impact.sound;
+      if ( addSound(sequence, sound, { delay: step.delay + at, volume: step.critical ? 1 : 0.7 }) ) sounds.push(sound);
     }
   }
   return { played: file, back, sounds };
@@ -197,6 +198,13 @@ export function playCast({ item, activity=null, source }, { force=false }={}) {
 export function playStrike({ item, activity=null, source, targets=[], attackMode=null }, { force=false, skipCast=false, local=false }={}) {
   const stop = gate({ item, activity, source }, force);
   if ( stop ) return stop;
+  const dedicated = itemSound(item);
+  if ( dedicated?.alone && ["check", "utility"].includes(activity?.type) ) {
+    const alone = new Sequence({ moduleName: MODULE_ID });
+    alone.sound().file(dedicated.sound).atLocation(source).globalSound();
+    alone.play(local ? { local: true } : undefined);
+    return { played: true, action: "sound", sounds: [dedicated.sound] };
+  }
   const choice = chooseAction(strikeSummary(item, activity, { attackMode }));
   if ( !choice ) return { skipped: "nothing to animate for this activity" };
   const live = targets.filter(t => t.token);
@@ -207,8 +215,12 @@ export function playStrike({ item, activity=null, source, targets=[], attackMode
     && ["utility", "heal", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) live.push({ token: source });
   if ( !live.length ) return { skipped: "no target on the viewed scene" };
   const sequence = new Sequence({ moduleName: MODULE_ID });
-  const result = (choice.action === "weapon") ? playWeapon(sequence, choice, source, live)
-    : playSpell(sequence, choice, source, live, { skipCast });
+  const weapon = (choice.action === "weapon") && !dedicated?.alone ? dedicated?.sound : null;
+  const ranged = weapon?.startsWith("psfx.ranged-weapons.");
+  const spoken = (choice.action === "spell") && !dedicated?.alone ? dedicated?.sound : null;
+  const result = (choice.action === "weapon")
+    ? playWeapon(sequence, choice, source, live, { swooshSound: ranged ? weapon : null, impactSound: ranged ? null : weapon })
+    : playSpell(sequence, spoken ? { ...choice, sound: spoken } : choice, source, live, { skipCast });
   if ( result.skipped ) return result;
   // `local`: on this client only (a preview the GM asks for while building an object: the table does not see it).
   sequence.play(local ? { local: true } : undefined);

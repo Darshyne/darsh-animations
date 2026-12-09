@@ -16,6 +16,7 @@ import { renderer } from "./renderer.mjs";
 import { playNative } from "./native.mjs";
 import { aaPlays } from "./aa.mjs";
 import { addEffect, addSound, known } from "./sequencer.mjs";
+import { variantOf } from "./psfx-presets.mjs";
 
 const isExecutor = () => game.users.activeGM?.isSelf === true;
 
@@ -133,7 +134,8 @@ function playSequencer(plan, library) {
       const animation = part.animation ? fill(part.animation, { color, damage: plan.damage }) : null;
       if ( animation && known(animation) ) { addEffect(sequence, animation, place, { ...part, tint }); played.push(animation); }
     }
-    if ( part.sound && addSound(sequence, part.sound, { delay: (part.delay && !part.throw) ? part.delay : 0 }) ) played.push(part.sound);
+    const sound = (library === "jb2a") ? variantOf(part.sound) : part.sound;
+    if ( sound && addSound(sequence, sound, { delay: (part.delay && !part.throw) ? part.delay : 0 }) ) played.push(sound);
   }
   const signature = lib.signature(plan);
   if ( signature && known(signature.animation) ) {
