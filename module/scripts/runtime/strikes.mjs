@@ -18,6 +18,7 @@ import { addSound, known } from "./sequencer.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays, englishKeysOf } from "./aa.mjs";
 import { strikes as registeredStrikes, silenced } from "./registry.mjs";
+import { PORTAL_ARRIVAL } from "../data/animations.mjs";
 import { chain, domainOn, yieldBlfx } from "./sources.mjs";
 import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseAction, chooseRider, hitDelay, judgeAgainstAc, resolutionMoment, spellTimeline,
   strikeTimeline } from "../core/strikes.mjs";
@@ -282,6 +283,7 @@ function onMessage(message) {
   if ( !message.isAuthor || played.has(message.id) ) return;
   if ( message.type === "damage" ) return onRiders(message);
   if ( !carriesActivity(message) ) return;   // carte de tour, de repos… : pas d'activité à lire (et dnd5e 6.1 lève sur une carte de tour)
+  awaitPortalArrival(message);
   // DAS · Core ne résout pas un utilitaire sans cible : la carte le joue, sauf si le Core l'a fait entre-temps.
   if ( engineResolves() ) {
     const activity = message.getAssociatedActivity?.() ?? null;
@@ -348,6 +350,21 @@ function onRiders(message) {
   }
 }
 
+/**
+ * A travel spell BLFX plays from our portal entry (departure only): the same portal where the caster arrives, if its token moves within
+ * the teleport window. Set before the JB2A path, which replaces it when it plays its own teleport (BLFX placed after JB2A).
+ */
+function awaitPortalArrival(message) {
+  if ( message.type !== "usage" ) return;
+  const item = message.getAssociatedActivity?.()?.item ?? message.getAssociatedItem?.() ?? null;
+  if ( !PORTAL_ARRIVAL.spells.includes(item?.system?.identifier) || !blfxPlays(item) ) return;
+  const source = sourceTokenOf(item.actor, message.speaker);
+  const arrive = firstKnown(PORTAL_ARRIVAL.files);
+  if ( !source || !arrive ) return;
+  teleports.set(source.document.id, { arrive, sound: PORTAL_ARRIVAL.sound, scale: PORTAL_ARRIVAL.scale, below: true,
+    until: Date.now() + 20000 });
+}
+
 /** Arrivée d'une téléportation : la réapparition sur la nouvelle case. */
 function onTokenMoved(doc, changes) {
   const pending = teleports.get(doc.id);
@@ -357,7 +374,8 @@ function onTokenMoved(doc, changes) {
   const size = canvas.grid.size;
   const at = { x: doc._source.x + (doc._source.width * size / 2), y: doc._source.y + (doc._source.height * size / 2) };
   const sequence = new Sequence({ moduleName: MODULE_ID });
-  sequence.effect().file(pending.arrive).atLocation(at).size(doc._source.width * 1.6 * size).delay(150);
+  const effect = sequence.effect().file(pending.arrive).atLocation(at).size(doc._source.width * (pending.scale ?? 1.6) * size).delay(150);
+  if ( pending.below ) effect.belowTokens();
   addSound(sequence, pending.sound, { delay: 150 });
   sequence.play();
   log(`teleport: ${doc.name} arrives`);

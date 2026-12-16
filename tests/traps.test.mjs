@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { checkTrapPart, trapKeys, trapParts } from "../module/scripts/core/traps.mjs";
 import { BY_DAMAGE, TRAPS } from "../module/scripts/data/traps.mjs";
@@ -7,6 +8,20 @@ import { BY_DAMAGE, TRAPS } from "../module/scripts/data/traps.mjs";
 const file = path.resolve(import.meta.dirname, "../prive/docs/catalogue-blfx.json");
 const names = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).map(c => c.name) : null;
 const inCatalogue = name => names.includes(name) || names.some(n => n.startsWith(`${name}.`));
+// Pack 02 names (`blfx02.*`) are not in the catalogue: read from BLFX's installed assets pack 02 (premium, never copied), if any.
+const PACK02 = path.join(process.env.FOUNDRY_DATA ?? "F:/Foundry V14/Data", "modules/blfx-assets-pack02/scripts/resources.js");
+const pack02 = await (async () => {
+  if ( !fs.existsSync(PACK02) ) return null;
+  const { database, createDatabase } = await import(pathToFileURL(PACK02).href);
+  await createDatabase("modules");
+  const out = [];
+  const walk = (node, keys) => {
+    if ( (typeof node === "string") || Array.isArray(node) ) return out.push(["blfx02", ...keys].join("."));
+    for ( const [k, v] of Object.entries(node ?? {}) ) if ( !k.startsWith("_") ) walk(v, [...keys, k]);
+  };
+  walk(database, []);
+  return out;
+})();
 
 const all = [...Object.entries(TRAPS), ...Object.entries(BY_DAMAGE)]
   .flatMap(([key, parts]) => parts.map((p, i) => [`${key}[${i}]`, p]));
@@ -22,6 +37,16 @@ describe("table des pièges", () => {
   it.skipIf(!names).each(all)("%s : animation et son au catalogue (prive/docs)", (_, part) => {
     expect(inCatalogue(part.animation), part.animation).toBe(true);
     if ( part.sound ) expect(inCatalogue(part.sound), part.sound).toBe(true);
+  });
+});
+
+describe("force traps: the pack 02 shockwave, the plain impact without it", () => {
+  it("prefers the shockwave and keeps today's impact", () => {
+    expect(BY_DAMAGE.force[0]).toMatchObject({ prefer: "blfx02.impact.shockwave.01.color01", animation: "blfx.spell.impact.damage.force.1.color1" });
+    expect(all.filter(([, p]) => p.prefer).map(([l]) => l)).toEqual(["force[0]"]);
+  });
+  it.skipIf(!pack02)("the preferred name is in the installed pack 02", () => {
+    for ( const [, p] of all.filter(([, part]) => part.prefer) ) expect(pack02, p.prefer).toContain(p.prefer);
   });
 });
 

@@ -9,18 +9,38 @@
  * Fin de l'import : son hook `boss-loot-assets-premium.customAutoRecChanged`.
  */
 
-import { buildEntries, fingerprint, mergeInto, TEMPLATES } from "../core/blfx.mjs";
+import { buildEntries, fingerprint, mergeInto, tableForBlfx, TEMPLATES } from "../core/blfx.mjs";
 import { animations, sources } from "./registry.mjs";
+import { loadBlfxMap } from "./blfxmap.mjs";
 import { BLFX, MODULE_ID, loc, log } from "./shared.mjs";
 
-/** L'empreinte de ce qu'on verserait : la table (livrée et enregistrée, runtime/registry.mjs) et la version du module. */
-export function currentSignature() {
-  return `${game.modules.get(MODULE_ID)?.version}+${fingerprint({ animations: animations(), sources: sources() })}`;
+/** BLFX's assets pack 02 and the version that brought the names our table uses (portal, transmutation circle). */
+const PACK02 = { id: "blfx-assets-pack02", prefix: "blfx02.", minimum: "1.0.4" };
+
+/** Is this Sequencer name from pack 02 while that pack is missing, off or older? Its entry then takes its `fallback`. */
+function missingAsset(name) {
+  if ( !name.startsWith(PACK02.prefix) ) return false;
+  const pack = game.modules.get(PACK02.id);
+  return !pack?.active || foundry.utils.isNewerVersion(PACK02.minimum, pack.version ?? "0");
+}
+
+/**
+ * The table sent to BLFX (core/blfx.mjs, `tableForBlfx`): without what BLFX now animates itself, with the fallbacks of a missing
+ * pack. Read from BLFX's map and the installed pack, so a world where BLFX or its pack is updated later gets a new signature.
+ */
+export async function blfxTable() {
+  return tableForBlfx(animations(), { map: await loadBlfxMap(), missing: missingAsset });
+}
+
+/** The fingerprint of what would be sent: the table as BLFX gets it (shipped and registered, runtime/registry.mjs) and our version. */
+export async function currentSignature() {
+  const { table } = await blfxTable();
+  return `${game.modules.get(MODULE_ID)?.version}+${fingerprint({ animations: table, sources: sources() })}`;
 }
 
 /** Les items qui portent un identifiant de la table : ceux du monde, des acteurs du monde et des compendiums sources. */
-export async function collectItems() {
-  const wanted = new Set(Object.keys(animations()));
+export async function collectItems(table=animations()) {
+  const wanted = new Set(Object.keys(table));
   const found = new Map();
   const take = item => {
     const identifier = item?.system?.identifier;
@@ -78,18 +98,19 @@ export async function loadTemplates() {
 export async function sync({ force=false }={}) {
   if ( !game.user.isActiveGM ) return { skipped: "not the active GM" };
   if ( !game.modules.get(BLFX)?.active ) return { skipped: "BLFX inactive" };
-  const signature = currentSignature();
+  const signature = await currentSignature();
   if ( !force && (game.settings.get(MODULE_ID, "applied") === signature) ) return { skipped: "up to date", signature };
   if ( !game.settings.get(BLFX, "blfxCustomAutoRecUpdates") ) {
     ui.notifications.warn(loc("Sync.Interdit"), { permanent: true });
     return { skipped: "BLFX setting \"Custom Auto-Rec Updates\" is off" };
   }
 
-  const items = await collectItems();
+  const { table, yielded } = await blfxTable();
+  const items = await collectItems(table);
   const templates = await loadTemplates();
   const version = game.modules.get(MODULE_ID).version;
   const titles = await activityTitles();
-  const { entries, problems } = buildEntries({ items, table: animations(), templates, version, titles });
+  const { entries, problems } = buildEntries({ items, table, templates, version, titles });
   const existing = game.settings.get(BLFX, "blfxCustomAutoRecognition") ?? {};
   const { merged, added, removed, kept } = mergeInto(existing, entries, game.system.id);
 
@@ -103,7 +124,7 @@ export async function sync({ force=false }={}) {
     MODULE_ID, stamp);
   const changed = await done;
 
-  const report = { items: items.length, added, removed, kept, problems, imported: !!changed };
+  const report = { items: items.length, added, removed, kept, yielded, problems, imported: !!changed };
   if ( changed ) await game.settings.set(MODULE_ID, "applied", signature);
   log("BLFX sync", report);
   if ( problems.length ) ui.notifications.warn(loc("Sync.Problemes", { n: problems.length }));

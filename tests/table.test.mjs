@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TEMPLATES, TRIGGERS } from "../module/scripts/core/blfx.mjs";
 import { ACTIVITY_TYPES, checkAnimation } from "../module/scripts/core/registry.mjs";
@@ -16,7 +17,23 @@ const catalogueList = readDoc("catalogue-blfx.json");
 const autorec = readDoc("blfx-autorec.json");
 const names = (catalogueList ?? []).map(c => c.name);
 // Un nom de groupe vaut aussi : pour un rayon, Sequencer choisit la longueur (`…05ft`, `…30ft`) selon la distance.
-const catalogue = { has: name => names.includes(name) || names.some(n => n.startsWith(`${name}.`)) };
+// Pack 02 names (`blfx02.*`) are not in the catalogue: read from BLFX's installed assets pack 02 (premium, never copied), if any.
+const PACK02 = path.join(process.env.FOUNDRY_DATA ?? "F:/Foundry V14/Data", "modules/blfx-assets-pack02/scripts/resources.js");
+const pack02 = await (async () => {
+  if ( !fs.existsSync(PACK02) ) return null;
+  const { database, createDatabase } = await import(pathToFileURL(PACK02).href);
+  await createDatabase("modules");
+  const out = [];
+  const walk = (node, keys) => {
+    if ( (typeof node === "string") || Array.isArray(node) ) return out.push(["blfx02", ...keys].join("."));
+    for ( const [k, v] of Object.entries(node ?? {}) ) if ( !k.startsWith("_") ) walk(v, [...keys, k]);
+  };
+  walk(database, []);
+  return out;
+})();
+const inList = (list, name) => list.includes(name) || list.some(n => n.startsWith(`${name}.`));
+// A pack 02 name counts as present when that pack is not installed here (CI); its pack 01 `fallback` is checked as well.
+const catalogue = { has: name => name.startsWith("blfx02.") ? (!pack02 || inList(pack02, name)) : inList(names, name) };
 if ( !catalogueList || !autorec ) {
   console.warn("table.test : prive/docs/catalogue-blfx.json ou blfx-autorec.json absent (npm run catalogue, BLFX installé) — "
     + "alias et noms d'animation non vérifiés");
@@ -42,7 +59,7 @@ describe("table des animations", () => {
 
   it.skipIf(!catalogueList).each(all.filter(([, a]) => a.template))("%s : modèle connu, animations et sons au catalogue (prive/docs)", (_, a) => {
     expect(Object.keys(TEMPLATES)).toContain(a.template);
-    for ( const [key, value] of Object.entries(a.params ?? {}) ) {
+    for ( const [key, value] of Object.entries({ ...(a.params ?? {}), ...(a.fallback ?? {}) }) ) {
       expect(key).toMatch(/^[A-Z_]+\d$/);
       if ( /^(ANIMATION|SOUND)\d$/.test(key) ) expect(catalogue.has(value), `${key} = ${value}`).toBe(true);
     }
