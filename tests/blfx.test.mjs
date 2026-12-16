@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activityNames, aliasCommand, applyParams, buildEntries, fingerprint, isOurs, mergeInto, slugify, tableForBlfx, TAG } from "../module/scripts/core/blfx.mjs";
-import { ANIMATIONS } from "../module/scripts/data/animations.mjs";
+import { ANIMATIONS, PORTAL_ARRIVAL } from "../module/scripts/data/animations.mjs";
 
 // Un en-tête de modèle à la manière de ceux de BLFX (pas une copie : le leur est sous licence).
 const TEMPLATE = [
@@ -217,5 +217,17 @@ describe("tableForBlfx: entries that yield to BLFX's own Auto-Rec (BLFX 3.6.3)",
     for ( const a of tableForBlfx({ x: uses02 }, { missing }).table.x ) {
       expect(Object.values(a.params).some(v => String(v).startsWith("blfx02."))).toBe(false);
     }
+  });
+});
+
+describe("PORTAL_ARRIVAL: the arrival of a travel spell BLFX plays from our portal entry", () => {
+  it("names only spells of the table that open the portal under the caster, with the same files", () => {
+    for ( const id of PORTAL_ARRIVAL.spells ) {
+      const [entry] = ANIMATIONS[id];
+      expect(entry.yieldTo, id).toBeUndefined();
+      expect(entry.params.ANIMATION1, id).toBe(PORTAL_ARRIVAL.files[0]);
+      expect(entry.fallback.ANIMATION1, id).toBe(PORTAL_ARRIVAL.files[1]);
+    }
+    expect(PORTAL_ARRIVAL.spells).not.toContain("misty-step");
   });
 });

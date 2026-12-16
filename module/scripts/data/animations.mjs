@@ -117,9 +117,19 @@ const untilBlfx = list => list.map(a => ({ ...a, yieldTo: "spell" }));
 const PORTAL = "blfx02.area.circle.portal.teleportation.01.internal_loop.color01";
 const TRANSMUTATION = "blfx02.area.circle.sigil.school.custom.transmutation.01.internal_loop.color01";
 
+const PORTAL_SOUND = "blfx.sound.misc.teleport1.conjure1.summon1.7";
+const PORTAL_FALLBACK = "blfx.spell.misc.portal.1.magic.below.color1";
+
 /** A portal opening under the caster (travel spells). */
-const portal = extra => ({ ...onSelf(PORTAL, "blfx.sound.misc.teleport1.conjure1.summon1.7", 2.5, { BELOW_TOKENS1: true }),
-  fallback: { ANIMATION1: "blfx.spell.misc.portal.1.magic.below.color1" }, ...extra });
+const portal = extra => ({ ...onSelf(PORTAL, PORTAL_SOUND, 2.5, { BELOW_TOKENS1: true }),
+  fallback: { ANIMATION1: PORTAL_FALLBACK }, ...extra });
+
+/**
+ * Travel spells whose departure portal BLFX plays from our entry and that move the caster on the scene: the same portal opens where
+ * the token arrives (runtime/strikes.mjs, the arrival path of a teleport). First known file wins.
+ */
+export const PORTAL_ARRIVAL = Object.freeze({ spells: Object.freeze(["teleport", "word-of-recall", "tree-stride"]),
+  files: Object.freeze([PORTAL, PORTAL_FALLBACK]), sound: PORTAL_SOUND, scale: 2.5 });
 
 /** The transmutation circle under the caster (spells on oneself). */
 const sigilOnSelf = extra => ({ ...onSelf(TRANSMUTATION, "blfx.sound.spell.magic_light1.1", 2.5, { BELOW_TOKENS1: true }),
