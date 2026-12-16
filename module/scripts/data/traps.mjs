@@ -15,6 +15,8 @@
  *   delay       facultatif, en ms depuis le déclenchement
  *   duration    facultatif, en ms : pour une animation en boucle
  *   below       facultatif : sous les tokens
+ *   prefer      optional: a better animation played instead of `animation` when it is installed (a newer assets pack);
+ *               `animation` stays the one checked and played without it
  *
  * Sans entrée pour son acteur, un piège reçoit l'impact du premier type de dégâts de son activité sur chaque cible
  * (BY_DAMAGE) ; sans dégâts, rien.
@@ -86,7 +88,11 @@ export const TRAPS = Object.freeze({
   ]
 });
 
-/** Sans entrée : l'impact du type de dégâts sur chaque cible. */
+/** Pack 02 (1.0.4): a force shockwave, preferred over the plain force impact. */
+const FORCE_SHOCKWAVE = "blfx02.impact.shockwave.01.color01";
+
+/** Sans entrée : l'impact du type de dégâts sur chaque cible (force : the shockwave when pack 02 has it). */
 export const BY_DAMAGE = Object.freeze(Object.fromEntries(
   ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing",
-    "thunder"].map(type => [type, [impact(type, { sound: "blfx.sound.misc.impact" })]])));
+    "thunder"].map(type => [type, [impact(type, { sound: "blfx.sound.misc.impact",
+    ...(type === "force" ? { prefer: FORCE_SHOCKWAVE, sound: "blfx.sound.misc.shock_wave" } : {}) })]])));

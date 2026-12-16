@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activityNames, aliasCommand, applyParams, buildEntries, fingerprint, isOurs, mergeInto, slugify, TAG } from "../module/scripts/core/blfx.mjs";
+import { activityNames, aliasCommand, applyParams, buildEntries, fingerprint, isOurs, mergeInto, slugify, tableForBlfx, TAG } from "../module/scripts/core/blfx.mjs";
+import { ANIMATIONS } from "../module/scripts/data/animations.mjs";
 
 // Un en-tête de modèle à la manière de ceux de BLFX (pas une copie : le leur est sous licence).
 const TEMPLATE = [
@@ -125,7 +126,7 @@ describe("buildEntries : une activité désignée par son id", () => {
   });
 
   it("Calcination des morts-vivants : l'activité de l'item (SRD 6.0, Manuel) comme celle du Conduit divin (SRD de dnd5e 6.1)", async () => {
-    const { ANIMATIONS } = await import("../module/scripts/data/animations.mjs");
+
     const keys = new Set(ANIMATIONS["channel-divinity-cleric"].flatMap(a => Object.keys(a.params)));
     const templates = { target: [...keys].map(k => `const ${k} = "";`).join("\n") };
     const channel61 = [{ name: "Channel Divinity", identifier: "channel-divinity-cleric", activities: [
@@ -157,5 +158,64 @@ describe("activityNames : une activité sans nom, dans chaque langue installée 
     const { entries } = buildEntries({ items: [{ name: "Convocation de céleste", identifier: "x", activities: [{ name: "Summon", type: "summon" }] }],
       table: { x: [{ trigger: "afterSummon", activity: "summon", alias: "spell.find-steed" }] }, templates: {}, version: "0.1.0", titles });
     expect(Object.keys(entries["convocation-de-cleste"]).sort()).toEqual(["invocar", "invoquer", "summon"]);
+  });
+});
+
+describe("tableForBlfx: entries that yield to BLFX's own Auto-Rec (BLFX 3.6.3)", () => {
+  const ours = { trigger: "afterSummon", template: "summon", params: { ANIMATION3: "blfx.a" }, yieldTo: "spell" };
+  const table = { "summon-x": [ours], "wall-x": [{ trigger: "createTemplate", template: "target", params: {} }] };
+  const withSpell = { dnd5e: { spell: { "summon-x": { afterSummon: {} }, "wall-x": { createTemplate: {} } } } };
+
+  it("leaves a marked entry out when BLFX's map has the spell with the same trigger", () => {
+    const { table: sent, yielded } = tableForBlfx(table, { map: withSpell });
+    expect(sent["summon-x"]).toBeUndefined();
+    expect(yielded).toEqual(["summon-x.afterSummon"]);
+  });
+  it("keeps it with an older BLFX (spell absent, other trigger, or map unreadable)", () => {
+    expect(tableForBlfx(table, { map: { dnd5e: { spell: {} } } }).table["summon-x"]).toEqual([ours]);
+    expect(tableForBlfx(table, { map: { dnd5e: { spell: { "summon-x": { afterItemUse: {} } } } } }).table["summon-x"]).toEqual([ours]);
+    expect(tableForBlfx(table, { map: null }).yielded).toEqual([]);
+  });
+  it("never yields an unmarked entry (a deliberate replacement such as a wall)", () => {
+    expect(tableForBlfx(table, { map: withSpell }).table["wall-x"]).toHaveLength(1);
+  });
+  it("the sync then removes our stored entry and keeps the GM's own", () => {
+    const { table: sent } = tableForBlfx(table, { map: withSpell });
+    const items = [{ name: "Summon X", identifier: "summon-x", activities: [{ name: "Summon", type: "summon" }] }];
+    const { entries } = buildEntries({ items, table: sent, templates: { summon: "const ANIMATION3 = '';" }, version: "0.20.0" });
+    const existing = { dnd5e: {
+      "summon-x": { summon: { afterSummon: { note: `${TAG} 0.19.0 · summon-x`, animationData: { command: "old" } } } },
+      "my-spell": { cast: { afterItemUse: { note: "GM", animationData: { command: "gm" } } } } } };
+    const { merged, removed } = mergeInto(existing, entries);
+    expect(merged.dnd5e["summon-x"]).toBeUndefined();
+    expect(removed).toBe(1);
+    expect(merged.dnd5e["my-spell"].cast.afterItemUse.animationData.command).toBe("gm");
+  });
+  it("changes the sync signature when BLFX is updated, our table unchanged", () => {
+    const before = fingerprint(tableForBlfx(table, { map: { dnd5e: { spell: {} } } }).table);
+    const after = fingerprint(tableForBlfx(table, { map: withSpell }).table);
+    expect(after).not.toBe(before);
+  });
+  it("takes the fallback constants when an asset is missing, and only then", () => {
+    const entry = { trigger: "afterItemUse", template: "target", params: { ANIMATION1: "blfx02.new", SCALE1: 2 }, fallback: { ANIMATION1: "blfx.old" } };
+    const missing = name => name.startsWith("blfx02.");
+    expect(tableForBlfx({ x: [entry] }, { missing }).table.x[0].params).toEqual({ ANIMATION1: "blfx.old", SCALE1: 2 });
+    expect(tableForBlfx({ x: [entry] }).table.x[0].params.ANIMATION1).toBe("blfx02.new");
+  });
+  it("the shipped table: the five spells BLFX 3.6.3 animates yield, the deliberate replacements do not", () => {
+    for ( const id of ["summon-celestial", "summon-dragon", "conjure-elemental", "animate-objects", "commune"] ) {
+      expect(ANIMATIONS[id].every(a => a.yieldTo === "spell"), id).toBe(true);
+    }
+    for ( const id of ["wind-wall", "wall-of-fire", "lantern-hooded", "lantern-bullseye", "bullseye-lantern"] ) {
+      expect(ANIMATIONS[id].some(a => a.yieldTo), id).toBe(false);
+    }
+  });
+  it("every pack 02 animation of the shipped table has a pack 01 fallback", () => {
+    const uses02 = Object.values(ANIMATIONS).flat().filter(a => Object.values(a.params ?? {}).some(v => String(v).startsWith("blfx02.")));
+    expect(uses02.length).toBe(14);
+    const missing = name => name.startsWith("blfx02.");
+    for ( const a of tableForBlfx({ x: uses02 }, { missing }).table.x ) {
+      expect(Object.values(a.params).some(v => String(v).startsWith("blfx02."))).toBe(false);
+    }
   });
 });

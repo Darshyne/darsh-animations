@@ -103,6 +103,39 @@ const summon = (cast, castSound, appear, appearSound, { scale=2, note }={}) => e
 /** Une animation d'attaque que BLFX a déjà (arme, attaque naturelle). */
 const strike = (alias, extra={}) => ({ trigger: "afterAttack", activity: "attack", alias, ...extra });
 
+/**
+ * An entry written before BLFX animated this spell itself: `yieldTo: "spell"` leaves it out of the sync once BLFX's own Auto-Rec
+ * (`ANIMATION_MAP.dnd5e.spell[identifier][trigger]`) has it, since a custom entry would win over BLFX's built-in one (core/blfx.mjs,
+ * `tableForBlfx`). An older BLFX without it keeps ours. Never on an entry meant to replace BLFX's (walls, lanterns).
+ */
+const untilBlfx = list => list.map(a => ({ ...a, yieldTo: "spell" }));
+
+/*
+ * High-level spells BLFX does not animate, with two internal loops of BLFX's assets pack 02 (1.0.4). Played once, never persisted:
+ * the file runs through its intro, loop and end, then is gone. `fallback`: the pack 01 look when pack 02 is missing or older.
+ */
+const PORTAL = "blfx02.area.circle.portal.teleportation.01.internal_loop.color01";
+const TRANSMUTATION = "blfx02.area.circle.sigil.school.custom.transmutation.01.internal_loop.color01";
+
+/** A portal opening under the caster (travel spells). */
+const portal = extra => ({ ...onSelf(PORTAL, "blfx.sound.misc.teleport1.conjure1.summon1.7", 2.5, { BELOW_TOKENS1: true }),
+  fallback: { ANIMATION1: "blfx.spell.misc.portal.1.magic.below.color1" }, ...extra });
+
+/** The transmutation circle under the caster (spells on oneself). */
+const sigilOnSelf = extra => ({ ...onSelf(TRANSMUTATION, "blfx.sound.spell.magic_light1.1", 2.5, { BELOW_TOKENS1: true }),
+  fallback: { ANIMATION1: "blfx.spell.template.circle.school.generic1.loop.color1" }, ...extra });
+
+/**
+ * The transmutation circle under each target, after a short swirl on the caster (`intro`). Without intro for a spell used again
+ * while it lasts (Telekinesis): BLFX plays the entry at every use, and its template cannot tell a new cast from a repeat.
+ */
+const sigilOnTargets = ({ intro=true, ...extra }={}) => {
+  const base = onTargets(TRANSMUTATION, "blfx.sound.spell.magic_light1.1", { scale: 2 });
+  const params = { ...base.params, BELOW_TOKENS3: true, ...(intro ? { ENABLED1: true,
+    ANIMATION1: "blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", SCALE1: 1.5, ...sound(1, "blfx.sound.spell.cast.buff2.4") } : {}) };
+  return { ...base, params, fallback: { ANIMATION3: "blfx.spell.template.circle.school.generic1.loop.color1" }, ...extra };
+};
+
 /* -------------------------------------------- */
 /*  La table                                    */
 /* -------------------------------------------- */
@@ -158,16 +191,17 @@ export const ANIMATIONS = Object.freeze({
   /* ---- Invocations sans animation BLFX (issue dnd5e-combat#38) ---- */
   // BLFX 3.5.4 anime à la pose (« After Summon ») Bête, Fée, Mort-vivant, Aberration, Élémentaire, Construct, Animation des morts…
   // (animationMap.js), pas ces sorts-ci : la créature apparaissait sans rien. Le profil choisi (Vengeur / Défenseur…) ne change rien.
-  "summon-celestial": [summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.spell.cast.bless.1",
-    "blfx.spell.cast.impact.holy_light2.color1", "blfx.sound.misc.impact.radiant1.1", { note: "celestial spirit: holy light" })],
+  // BLFX 3.6.3 animates Summon Celestial, Summon Dragon, Conjure Elemental, Animate Objects and Commune itself: ours yield to it.
+  "summon-celestial": untilBlfx([summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.spell.cast.bless.1",
+    "blfx.spell.cast.impact.holy_light2.color1", "blfx.sound.misc.impact.radiant1.1", { note: "celestial spirit: holy light" })]),
   "summon-fiend": [summon("blfx.spell.cast.swirl1.fire1.orange", "blfx.sound.spell.cast.fire.1",
     "blfx.misc.spell.bubble1.explosion1.fire.above.orange", "blfx.sound.misc.impact.fire1.2", { note: "fiendish spirit: hellfire" })],
-  "summon-dragon": [summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.3",
-    "blfx.spell.impact.thunderous_smite.1.color1", "blfx.sound.ability.roar.dragon.4", { scale: 2.5, note: "draconic spirit: roar" })],
-  "conjure-elemental": [summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.3",
-    "blfx.spell.template.circle.school.conjuration1.loop.color1", "blfx.sound.misc.teleport1.conjure1.summon1.2")],
-  "animate-objects": [summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.1",
-    "blfx.spell.template.circle.school.conjuration1.loop.color1", "blfx.sound.misc.teleport1.conjure1.summon1.4", { scale: 1.5 })],
+  "summon-dragon": untilBlfx([summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.3",
+    "blfx.spell.impact.thunderous_smite.1.color1", "blfx.sound.ability.roar.dragon.4", { scale: 2.5, note: "draconic spirit: roar" })]),
+  "conjure-elemental": untilBlfx([summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.3",
+    "blfx.spell.template.circle.school.conjuration1.loop.color1", "blfx.sound.misc.teleport1.conjure1.summon1.2")]),
+  "animate-objects": untilBlfx([summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.misc.impact.summon1.1",
+    "blfx.spell.template.circle.school.conjuration1.loop.color1", "blfx.sound.misc.teleport1.conjure1.summon1.4", { scale: 1.5 })]),
   "create-undead": [summon("blfx.spell.template.circle.school.necromancy1.loop.color1", "blfx.sound.spell.summon_undead1.complete.1",
     "blfx.spell.impact.damage.necrotic.1.color1", null, { note: "undead rising" })],
 
@@ -175,10 +209,30 @@ export const ANIMATIONS = Object.freeze({
   "absorb-elements": [onSelf("blfx.spell.misc.shield5.magic.protection.energy.fire1.loop.color1", "blfx.sound.spell.resistance.1", 1.5)],
   "cause-fear": [onTargets("blfx.condition.frightened1.dread.fear.skull.loop.red", "blfx.sound.spell.cast.bane.1")],
   "eyebite": [onSelf("blfx.spell.cast.eye1.color1", "blfx.sound.spell.cast.charm_person.3", 1.5)],
-  "commune": [onSelf("blfx.spell.cast.divination.1.color1", "blfx.sound.spell.magic_light1.3")],
+  "commune": untilBlfx([onSelf("blfx.spell.cast.divination.1.color1", "blfx.sound.spell.magic_light1.3")]),
   "raise-dead": [onTargets("blfx.spell.cast.revivify1.color1", "blfx.sound.spell.cast.heal.2")],
   "finger-of-death": [{ ...onTargets("blfx.spell.impact.damage.necrotic.1.color1", "blfx.sound.spell.cast.inflict_wounds.3",
-    { beam: "blfx.spell.range.ray.burst5.missile.sinusoidal.impact.intro.black" }), activity: "save" }]
+    { beam: "blfx.spell.range.ray.burst5.missile.sinusoidal.impact.intro.black" }), activity: "save" }],
+
+  /* ---- Travel spells (level 5 and up): a portal under the caster ---- */
+  "teleport": [portal()],
+  // Its second activity only designates the sanctuary.
+  "word-of-recall": [portal({ activityId: "fErYiqUpSCDHfV61" })],
+  "plane-shift": [portal()],
+  "transport-via-plants": [portal()],
+  "tree-stride": [portal()],
+
+  /* ---- Transmutation spells (level 5 and up): the transmutation circle ---- */
+  "telekinesis": [sigilOnTargets({ intro: false, activity: "save" })],
+  "awaken": [sigilOnTargets()],
+  "flesh-to-stone": [sigilOnTargets({ activity: "save" })],
+  "regenerate": [sigilOnTargets({ activity: "heal" })],
+  // The first transformation only, not the follow-up ones.
+  "animal-shapes": [sigilOnTargets({ activityId: "sFpkfZbsgXmgIQFL" })],
+  "true-polymorph": [sigilOnTargets({ activity: "save" })],
+  "shapechange": [sigilOnSelf({ activityId: "4wdOr9lSUcfNLbuQ" })],
+  "control-weather": [sigilOnSelf({ activityId: "VFttNSDq3q1qOwDJ" })],
+  "time-stop": [sigilOnSelf()]
 });
 
 /**

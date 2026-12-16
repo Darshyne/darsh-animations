@@ -202,6 +202,34 @@ export function mergeInto(existing, ours, system="dnd5e") {
   return { merged, added, removed, kept };
 }
 
+/**
+ * The table as it is sent to BLFX. An animation marked `yieldTo: "<type>"` is left out once BLFX's own Auto-Rec has it
+ * (`map.dnd5e[type][identifier][trigger]`): a custom entry wins over BLFX's built-in one, so ours would hide it. BLFX still plays
+ * the spell (its built-in entry), so readers that ask whether BLFX plays an object keep the full table. An animation with
+ * `fallback` (template constants) takes them when one of its animations or sounds is `missing` (an older assets pack).
+ * @param {Record<string, object[]>} table
+ * @param {{ map?: object|null, missing?: (name: string) => boolean }} [options]
+ * @returns {{ table: Record<string, object[]>, yielded: string[] }}   `yielded`: "identifier.trigger" left to BLFX.
+ */
+export function tableForBlfx(table, { map=null, missing=() => false }={}) {
+  const out = {};
+  const yielded = [];
+  for ( const [identifier, list] of Object.entries(table ?? {}) ) {
+    const kept = [];
+    for ( const animation of list ?? [] ) {
+      if ( animation.yieldTo && map?.dnd5e?.[animation.yieldTo]?.[identifier]?.[animation.trigger] ) {
+        yielded.push(`${identifier}.${animation.trigger}`);
+        continue;
+      }
+      const names = Object.entries(animation.params ?? {}).filter(([k]) => /^(ANIMATION|SOUND)\d$/.test(k)).map(([, v]) => v);
+      const fallback = animation.fallback && names.some(n => (typeof n === "string") && missing(n));
+      kept.push(fallback ? { ...animation, params: { ...animation.params, ...animation.fallback } } : animation);
+    }
+    if ( kept.length ) out[identifier] = kept;
+  }
+  return { table: out, yielded };
+}
+
 /** Une empreinte courte et stable d'une valeur JSON (pour savoir si la table a changé depuis la dernière synchronisation). */
 export function fingerprint(value) {
   const text = JSON.stringify(value);

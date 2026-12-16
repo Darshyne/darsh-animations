@@ -55,9 +55,11 @@ export function playTrap({ actor, activity=null, targets=[], region=null, effect
   const played = [];
   for ( const part of parts ) {
     const places = (part.at === "area") ? (area ? [area] : []) : onScene;
-    if ( !known(part.animation) ) continue;
+    // A newer asset when it is installed (data/traps.mjs `prefer`), else the one every pack has.
+    const file = known(part.prefer) ? part.prefer : part.animation;
+    if ( !known(file) ) continue;
     for ( const place of places ) {
-      const effect = sequence.effect().file(part.animation);
+      const effect = sequence.effect().file(file);
       if ( part.at === "area" ) {
         const scale = part.scale ?? 1;
         effect.atLocation({ x: place.x, y: place.y }).size({ width: place.width * scale, height: place.height * scale });
@@ -68,7 +70,7 @@ export function playTrap({ actor, activity=null, targets=[], region=null, effect
       if ( part.duration ) effect.duration(part.duration).fadeOut(400);
       if ( part.below ) effect.belowTokens();
       if ( part.tint ) effect.tint(part.tint);
-      played.push(part.animation);
+      played.push(file);
     }
     if ( part.sound && places.length && addSound(sequence, part.sound, { delay: part.delay ?? 0 }) ) played.push(part.sound);
   }
