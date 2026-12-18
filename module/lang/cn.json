@@ -62,6 +62,8 @@
   "DARSHANIM.Sources.Notes.NoPsfx": "PSFX 未启用，JB2A 动画将静音播放。",
   "DARSHANIM.Sources.Notes.BlfxUpdates": "BLFX 设置中的「BLFX Custom Auto-Rec Updates」未勾选，DAS · 动画的条目表未加入 BLFX Auto-Rec。",
   "DARSHANIM.Sources.Notes.BlfxAutoRecOff": "BLFX Auto-Rec 已关闭，BLFX 不会自动播放。",
+  "DARSHANIM.Sources.Notes.BlfxConditionsOn": "状态动画遵循「BLFX Status Condition Animation」设置。目前已勾选，BLFX 会为其支持的状态（如恐慌、魅惑、中毒）播放自己的循环动画，本模块不再重复播放。取消勾选后可改由本模块播放。",
+  "DARSHANIM.Sources.Notes.BlfxConditionsOff": "状态动画遵循「BLFX Status Condition Animation」设置。目前未勾选，BLFX 支持的状态（如恐慌、魅惑、中毒）将由本模块使用 JB2A 播放。",
   "DARSHANIM.Sources.Notes.OnlyNative": "未启用 BLFX、JB2A 或 Token Magic FX，仅能使用消耗品和陷阱的内置特效。",
   "DARSHANIM.Sources.Notes.InstalledOff": "{id} 已安装，但未在此世界启用。",
   "DARSHANIM.Sources.Table.domain": "类别",
