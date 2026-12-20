@@ -50,8 +50,11 @@ function playOwnSmite(item, targetTokens) {
   return file;
 }
 
-/** Joue l'animation de ce châtiment : BLFX, sinon Automated Animations, sinon le nôtre. Rend ce qui a été joué, ou la raison. */
-export async function playSmite(smite, { roll=null }={}) {
+/**
+ * Joue l'animation de ce châtiment : BLFX, sinon Automated Animations, sinon le nôtre. Rend ce qui a été joué, ou la raison.
+ * `roll` : les jets de la carte de dégâts, en liste, comme BLFX les donne à ses macros (`roll.at(-1)` lit le type de dégâts).
+ */
+export async function playSmite(smite, { roll=[] }={}) {
   const blfxOn = blfxActive() && blfxAutoRec();
   const item = smite?.item ? await fromUuid(smite.item).catch(() => null) : null;
   if ( !item ) return { skipped: "smite item not found" };
@@ -93,7 +96,7 @@ export async function playSmite(smite, { roll=null }={}) {
 function onCreateMessage(message) {
   const smite = smiteFlag(message);
   if ( !smite?.item || !message.isAuthor ) return;
-  playSmite(smite, { roll: message.rolls?.[0] ?? null }).catch(err => console.error(`${MODULE_ID} | smite animation`, err));
+  playSmite(smite, { roll: message.rolls ?? [] }).catch(err => console.error(`${MODULE_ID} | smite animation`, err));
 }
 
 export function registerSmites() {
