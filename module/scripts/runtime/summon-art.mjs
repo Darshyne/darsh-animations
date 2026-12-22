@@ -1,6 +1,8 @@
 /**
- * L'image animée JB2A sur le token d'une invocation (data/summon-art.mjs, core/summon-art.mjs, SPEC §26). Au hook `dnd5e.postSummon`
- * `(activity, profile, tokens, options)`, chez le client qui invoque (c'est lui qui a créé les tokens, il peut donc les modifier) :
+ * L'image animée JB2A sur le token d'une invocation (data/summon-art.mjs, core/summon-art.mjs, SPEC §26), chez le client qui invoque.
+ * The image goes into the token's data before the token exists (`dnd5e.summonToken`): changed right after its creation, while the core draws
+ * it for the first time, it made the core read a mesh that is not there yet, an error in the console of any client. When the compendium's
+ * actor is not loaded in time, the image waits for that first drawing (`dnd5e.postSummon`), where the choice of a variant is offered:
  *
  * 1. rien si le réglage de monde `summonArt` est coupé, si le domaine « Invocations » est coupé ou si JB2A n'y est pas une source
  *    (fenêtre « Sources d'animation »), ou si le sort n'a pas d'entrée dans la table ;
@@ -52,24 +54,70 @@ export async function applyVariant(entry, variant, tokens) {
   for ( const [scene, updates] of byScene ) await scene.updateEmbeddedDocuments("Token", updates);
 }
 
+/** The variant already on this token (or on the data it is made from), or null. */
+const artOn = token => token?.flags?.[MODULE_ID]?.summonArt ?? null;
+
+/** Once the core has drawn these tokens for the first time: until then they have no mesh to put another image on. Never more than 3 s. */
+async function drawn(tokens) {
+  await Promise.all(tokens.filter(t => t.object && !t.object.mesh).map(t => new Promise(resolve => {
+    const end = () => { Hooks.off("drawToken", id); clearTimeout(timer); resolve(); };
+    const id = Hooks.on("drawToken", object => { if ( object === t.object ) end(); });
+    const timer = setTimeout(end, 3000);
+  })));
+}
+
+/** Is the image of this token (or of the data it is made from) someone's choice, not the compendium's? */
+const chosenByGM = (token, source) => !isOriginalArt({ tokenSrc: artOn(token)?.from?.src ?? token.texture?.src, sourceSrc: source.prototypeToken?.texture?.src,
+  sourceImg: source.img, defaultToken: CONST.DEFAULT_TOKEN });
+
 /**
  * Pourquoi ce token ne prend pas l'image (texte court), ou null s'il la prend. `source` : l'acteur du compendium d'origine.
  */
 function refusal(token, source) {
   if ( !token?.canUserModify?.(game.user, "update") ) return "this user cannot update the token";
-  if ( !isOriginalArt({ tokenSrc: token.texture?.src, sourceSrc: source.prototypeToken?.texture?.src, sourceImg: source.img,
-    defaultToken: CONST.DEFAULT_TOKEN }) ) return "token image chosen by the GM (not the compendium's)";
+  if ( chosenByGM(token, source) ) return "token image chosen by the GM (not the compendium's)";
   return null;
+}
+
+/** The entry of the table for this spell, or why it takes none: `{ entry }` or `{ skipped }`. */
+function entryFor(activity, force) {
+  if ( !force && !on() ) return { skipped: "summon art turned off (world setting)" };
+  if ( !chain("summons").includes("jb2a") ) return { skipped: "summons: JB2A not available or turned off" };
+  const entry = identifiersOf(activity?.item).map(id => artEntry(id)).find(Boolean) ?? null;
+  return entry ? { entry } : { skipped: `no summon art for ${activity?.item?.system?.identifier}` };
+}
+
+/** The variants of this entry and the one to put on: the last one this caster picked, or the table's. */
+function pick(entry, actor) {
+  const variants = variantsFor(entry), last = lastOf(actor, entry.key);
+  return { variants, last, chosen: chooseVariant(variants, { last, fallback: entry.default }) };
+}
+
+/** The compendium's actors of the summons under way, loaded while the caster places the token: `dnd5e.summonToken` waits for nobody. */
+const sources = new Map();
+
+function onPreSummon(activity, profile) {
+  const uuid = profile?.uuid;
+  if ( !isCompendiumUuid(uuid) || sources.has(uuid) || entryFor(activity).skipped ) return;
+  fromUuid(uuid).then(source => { if ( source ) sources.set(uuid, source); })
+    .catch(err => console.warn(`${MODULE_ID} | summon art: ${uuid} not loaded`, err));
+}
+
+/** The image in the data of a token about to be created. */
+function onSummonToken(activity, profile, tokenData) {
+  const source = sources.get(profile?.uuid);
+  if ( !source || chosenByGM(tokenData, source) ) return;
+  const { entry } = entryFor(activity);
+  const chosen = entry ? pick(entry, activity?.actor).chosen : null;
+  if ( chosen ) foundry.utils.mergeObject(tokenData, artUpdate(entry, chosen, tokenData, { moduleId: MODULE_ID }));
 }
 
 /**
  * Ce qui sera posé pour cette invocation : `{ entry, variants, chosen, tokens, actor }`, ou `{ skipped }`.
  */
 export async function planSummonArt(activity, profile, tokens, { force=false }={}) {
-  if ( !force && !on() ) return { skipped: "summon art turned off (world setting)" };
-  if ( !chain("summons").includes("jb2a") ) return { skipped: "summons: JB2A not available or turned off" };
-  const entry = identifiersOf(activity?.item).map(id => artEntry(id)).find(Boolean) ?? null;
-  if ( !entry ) return { skipped: `no summon art for ${activity?.item?.system?.identifier}` };
+  const { entry, skipped } = entryFor(activity, force);
+  if ( skipped ) return { skipped };
   const placed = (tokens ?? []).map(t => t?.document ?? t).filter(t => t?.documentName === "Token");
   if ( !placed.length ) return { skipped: "no summoned token" };
   // Profil : l'acteur choisi dans le sort. Mode « par FP » : pas d'UUID, celle d'où vient la copie du monde.
@@ -79,19 +127,21 @@ export async function planSummonArt(activity, profile, tokens, { force=false }={
   if ( !source ) return { skipped: `source actor not found: ${sourceUuid}` };
   const kept = placed.filter(t => !refusal(t, source));
   if ( !kept.length ) return { skipped: refusal(placed[0], source) };
-  const variants = variantsFor(entry);
   const actor = activity?.actor ?? null;
-  const last = lastOf(actor, entry.key);
-  const chosen = chooseVariant(variants, { last, fallback: entry.default });
+  const { variants, last, chosen } = pick(entry, actor);
   if ( !chosen ) return { skipped: "no variant known to Sequencer" };
   return { entry, variants, chosen, last, tokens: kept, actor };
 }
 
-/** Au hook `dnd5e.postSummon` : pose l'image, puis propose d'en changer. */
+/** At `dnd5e.postSummon`: puts the image on the tokens created without it, then offers another. */
 export async function onSummoned(activity, profile, tokens, { ask=null, force=false }={}) {
   const plan = await planSummonArt(activity, profile, tokens, { force });
   if ( plan.skipped ) return plan;
-  await applyVariant(plan.entry, plan.chosen, plan.tokens);
+  const bare = plan.tokens.filter(t => artOn(t)?.name !== plan.chosen.name);
+  if ( bare.length ) {
+    await drawn(bare);
+    await applyVariant(plan.entry, plan.chosen, bare.filter(t => !t.parent?.tokens?.has || t.parent.tokens.has(t.id)));
+  }
   const wantsAsk = ask ?? (game.settings.get(MODULE_ID, SUMMON_ART_ASK) !== false);
   if ( wantsAsk && (plan.variants.length > 1) ) {
     askSummonArt({ entry: plan.entry, variants: plan.variants, current: plan.chosen, hasLast: !!plan.last,
@@ -118,6 +168,8 @@ export function registerSummonArt() {
     name: "DARSHANIM.Settings.SummonArtAsk.Name", hint: "DARSHANIM.Settings.SummonArtAsk.Hint",
     scope: "client", config: true, type: Boolean, default: true
   });
+  Hooks.on("dnd5e.preSummon", onPreSummon);
+  Hooks.on("dnd5e.summonToken", onSummonToken);
   Hooks.on("dnd5e.postSummon", (activity, profile, tokens) => {
     onSummoned(activity, profile, tokens).catch(err => console.error(`${MODULE_ID} | summon art`, err));
   });
