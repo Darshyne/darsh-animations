@@ -130,8 +130,9 @@ export default {
     await api("sourcesSetting", { value: sources });
 
     // 7. Les autres sorts de la table.
-    const others = [["phbsplFlamingSph", "Flaming_Sphere"], ["phbsplBigbysHand", "Arcane_Hand"], ["phbsplDancingLig", "Dancing_Lights"],
-      ["phbsplMageHand00", "Arcane_Hand"], ["phbswdMordenkain", "Spiritual_Weapon"]];
+    // Mage Hand first, 10 ft away: DAS · Core makes one placed beyond its 30 ft range vanish at once.
+    const others = [["phbsplMageHand00", "Arcane_Hand"], ["phbsplFlamingSph", "Flaming_Sphere"], ["phbsplBigbysHand", "Arcane_Hand"],
+      ["phbsplDancingLig", "Dancing_Lights"], ["phbswdMordenkain", "Spiritual_Weapon"]];
     let row = 1;
     for ( const [id, folder] of others ) {
       const placed = await summon(PHB(id), { x: p.x + grid, y: p.y + (2 * row++) * grid });
