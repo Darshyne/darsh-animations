@@ -65,7 +65,7 @@ export function chooseVariant(variants, { last=null, fallback=null }={}) {
 /**
  * La mise à jour du token qui pose cette variante : la texture (teinte remise à blanc — la Sphère de feu du compendium est teintée
  * orange —, échelle de l'entrée), l'anneau dynamique coupé (il découpe l'image en rond), et de quoi revenir en arrière dans
- * `flags.darsh-animations.summonArt` (`from` n'est écrit qu'à la première pose).
+ * `flags.darsh-animations.summonArt` (`from` n'est écrit qu'à la première pose; `file` tells whether the token still wears that image).
  */
 export function artUpdate(entry, variant, token, { moduleId="darsh-animations" }={}) {
   const scale = entry.scale ?? 1;
@@ -77,7 +77,7 @@ export function artUpdate(entry, variant, token, { moduleId="darsh-animations" }
   return {
     "texture.src": variant.file, "texture.tint": "#ffffff", "texture.scaleX": scale, "texture.scaleY": scale,
     "texture.fit": "contain", "ring.enabled": false,
-    [`flags.${moduleId}.summonArt`]: { key: entry.key, name: variant.name, from }
+    [`flags.${moduleId}.summonArt`]: { key: entry.key, name: variant.name, file: variant.file, from }
   };
 }
 

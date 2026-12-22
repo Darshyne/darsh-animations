@@ -2,7 +2,9 @@
  * L'image animée JB2A sur le token d'une invocation (data/summon-art.mjs, core/summon-art.mjs, SPEC §26), chez le client qui invoque.
  * The image goes into the token's data before the token exists (`dnd5e.summonToken`): changed right after its creation, while the core draws
  * it for the first time, it made the core read a mesh that is not there yet, an error in the console of any client. When the compendium's
- * actor is not loaded in time, the image waits for that first drawing (`dnd5e.postSummon`), where the choice of a variant is offered:
+ * actor is not loaded in time, the image waits for that first drawing (`dnd5e.postSummon`), where the choice of a variant is offered.
+ * Known limit: that wait only looks at the drawing on the client that summons — on a slower one the update can still come before its own
+ * first drawing, with the same error. A summon picked « by CR » has no profile uuid and always takes that way.
  *
  * 1. rien si le réglage de monde `summonArt` est coupé, si le domaine « Invocations » est coupé ou si JB2A n'y est pas une source
  *    (fenêtre « Sources d'animation »), ou si le sort n'a pas d'entrée dans la table ;
@@ -54,8 +56,14 @@ export async function applyVariant(entry, variant, tokens) {
   for ( const [scene, updates] of byScene ) await scene.updateEmbeddedDocuments("Token", updates);
 }
 
-/** The variant already on this token (or on the data it is made from), or null. */
-const artOn = token => token?.flags?.[MODULE_ID]?.summonArt ?? null;
+/**
+ * The variant this token (or the data it is made from) wears, or null. The flag alone does not tell: « Assign Token » copies it to the
+ * actor with whatever image the GM gave the token since.
+ */
+function artOn(token) {
+  const art = token?.flags?.[MODULE_ID]?.summonArt;
+  return (art?.file && (art.file === token.texture?.src)) ? art : null;
+}
 
 /** Once the core has drawn these tokens for the first time: until then they have no mesh to put another image on. Never more than 3 s. */
 async function drawn(tokens) {
@@ -93,12 +101,13 @@ function pick(entry, actor) {
   return { variants, last, chosen: chooseVariant(variants, { last, fallback: entry.default }) };
 }
 
-/** The compendium's actors of the summons under way, loaded while the caster places the token: `dnd5e.summonToken` waits for nobody. */
+/** The compendium's actors of the summons under way, loaded while the caster places the token: `dnd5e.summonToken` waits for nobody. Read again
+ * at each summon: the GM may have changed the compendium. */
 const sources = new Map();
 
 function onPreSummon(activity, profile) {
   const uuid = profile?.uuid;
-  if ( !isCompendiumUuid(uuid) || sources.has(uuid) || entryFor(activity).skipped ) return;
+  if ( !isCompendiumUuid(uuid) || entryFor(activity).skipped ) return;
   fromUuid(uuid).then(source => { if ( source ) sources.set(uuid, source); })
     .catch(err => console.warn(`${MODULE_ID} | summon art: ${uuid} not loaded`, err));
 }

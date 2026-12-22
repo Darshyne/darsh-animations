@@ -83,6 +83,47 @@ describe("the image of a summon, before its token is created", () => {
     expect(scene.updateEmbeddedDocuments).not.toHaveBeenCalled();
   });
 
+  /** « Assign Token » on the world copy of the summoned actor: the core copies the whole token, our flag with it. */
+  const assigned = src => ({ ...data(src), flags: { [FLAG]: { summonArt: { key: "mage-hand", name: "jb2a.arcane_hand.green", file: "green.webm",
+    from: { src: "original.svg", tint: "#ea5a2a", scaleX: 1, scaleY: 1, ring: true } } } } });
+
+  it("the GM's image on a token that wore ours, assigned to the actor with our flag: left alone, before and after", async () => {
+    fire("dnd5e.preSummon", activity, profile);
+    await settle();
+    const source = assigned("worlds/x/my-hand.webp");
+    fire("dnd5e.summonToken", activity, profile, source);
+    fire("dnd5e.postSummon", activity, profile, [token(source)]);
+    await settle();
+    expect(source.texture.src).toBe("worlds/x/my-hand.webp");
+    expect(scene.updateEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("opposite: our image assigned as it is stays ours, the last variant picked goes on, the image to go back to is kept", async () => {
+    activity.actor.getFlag = () => "jb2a.arcane_hand.blue";
+    fire("dnd5e.preSummon", activity, profile);
+    await settle();
+    const source = assigned("green.webm");
+    fire("dnd5e.summonToken", activity, profile, source);
+    expect(source.texture.src).toBe("blue.webm");
+    expect(source.flags[FLAG].summonArt).toMatchObject({ file: "blue.webm", from: { src: "original.svg" } });
+  });
+
+  it("the compendium's image given back to the token, our flag still there: ours goes on again, even late", async () => {
+    await onSummoned(activity, profile, [token(assigned("original.svg"))]);
+    expect(scene.updateEmbeddedDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it("the compendium's actor is read again at each summon: its new image is not taken for the GM's choice", async () => {
+    fire("dnd5e.preSummon", activity, profile);
+    await settle();
+    fromUuid.mockResolvedValue({ prototypeToken: { texture: { src: "new.svg" } } });
+    fire("dnd5e.preSummon", activity, profile);
+    await settle();
+    const source = data("new.svg");
+    fire("dnd5e.summonToken", activity, profile, source);
+    expect(source.texture.src).toBe("green.webm");
+  });
+
   it("the compendium's actor not loaded in time: the image waits for the token's first drawing", async () => {
     const object = { mesh: null };
     const placed = token(data(), object);
