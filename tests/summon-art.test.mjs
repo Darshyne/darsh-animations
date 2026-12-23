@@ -7,7 +7,7 @@ import { onSummoned, planSummonArt } from "../module/scripts/runtime/summon-art.
 import { register, unregister } from "../module/scripts/runtime/registry.mjs";
 import { askSummonArt } from "../module/scripts/ui/summon-art-window.mjs";
 
-vi.mock("../module/scripts/ui/summon-art-window.mjs", () => ({ askSummonArt: vi.fn().mockResolvedValue(null) }));
+vi.mock("../module/scripts/ui/summon-art-window.mjs", async original => ({ ...await original(), askSummonArt: vi.fn().mockResolvedValue(null) }));
 
 // Catalogue de JB2A GRATUIT (publié, docs/) : chaque nom de la table y est, et les variantes se lisent comme Sequencer les donne.
 const free = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../docs/catalogue-jb2a.json"), "utf8")).entries;

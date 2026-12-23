@@ -22,7 +22,7 @@
 import { MODULE_ID } from "./shared.mjs";
 import { chain } from "./sources.mjs";
 import { artEntry, artUpdate, chooseVariant, isCompendiumUuid, isOriginalArt, restoreUpdate, variantsOf } from "../core/summon-art.mjs";
-import { askSummonArt } from "../ui/summon-art-window.mjs";
+import { askSummonArt, onScene } from "../ui/summon-art-window.mjs";
 import { identifiersOf } from "./registry.mjs";
 
 export const SUMMON_ART_SETTING = "summonArt";
@@ -149,17 +149,19 @@ export async function onSummoned(activity, profile, tokens, { ask=null, force=fa
   const bare = plan.tokens.filter(t => artOn(t)?.name !== plan.chosen.name);
   if ( bare.length ) {
     await drawn(bare);
-    await applyVariant(plan.entry, plan.chosen, bare.filter(t => !t.parent?.tokens?.has || t.parent.tokens.has(t.id)));
+    await applyVariant(plan.entry, plan.chosen, bare.filter(onScene));
   }
+  if ( !plan.tokens.some(onScene) ) return { skipped: "the summoned token is gone" };
   const wantsAsk = ask ?? (game.settings.get(MODULE_ID, SUMMON_ART_ASK) !== false);
   if ( wantsAsk && (plan.variants.length > 1) ) {
     askSummonArt({ entry: plan.entry, variants: plan.variants, current: plan.chosen, hasLast: !!plan.last,
-      itemName: activity?.item?.name ?? "" }).then(async picked => {
+      itemName: activity?.item?.name ?? "", tokens: plan.tokens }).then(async picked => {
+      if ( !picked && !plan.tokens.some(onScene) ) return;   // closed with its token: no choice was made
       if ( !picked || (picked.name === plan.chosen.name) ) {
         if ( !plan.last ) await remember(plan.actor, plan.entry.key, plan.chosen.name);
         return;
       }
-      const alive = plan.tokens.filter(t => t.parent?.tokens?.has(t.id));
+      const alive = plan.tokens.filter(onScene);
       if ( alive.length ) await applyVariant(plan.entry, picked, alive);
       await remember(plan.actor, plan.entry.key, picked.name);
     }).catch(err => console.error(`${MODULE_ID} | summon art choice`, err));

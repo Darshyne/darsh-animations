@@ -8,6 +8,7 @@
  *  4. Le moteur pilote toujours l'arme : déplacement, puis attaque de l'arme sur la Cible (la seconde arme : sort à concentration).
  *  5. Réglage de monde coupé → l'image du compendium reste. 6. JB2A retiré des sources « Invocations » → idem.
  *  7. Sphère de feu, Main de Bigby, Lumières dansantes, Main de mage, Épée de Mordenkainen → chacune prend sa vidéo.
+ *  8. The token deleted while its window is open → the window closes by itself.
  * Sans JB2A : non applicable.
  */
 const MODULE = "darsh-animations";
@@ -136,10 +137,17 @@ export default {
     let row = 1;
     for ( const [id, folder] of others ) {
       const placed = await summon(PHB(id), { x: p.x + grid, y: p.y + (2 * row++) * grid });
-      await closeDialogs();
+      if ( id !== "phbsplMageHand00" ) await closeDialogs();
       const states = await Promise.all(placed.map(t => tokenState(t.id)));
       ctx.expect(states.length > 0 && states.every(s => new RegExp(`${folder}/.*\\.webm$`).test(s?.src ?? "") && s.http === 200),
         `${id} : ${states.length} token(s) en vidéo JB2A (${states.map(s => s?.src?.split("/").pop()).join(", ")})`);
+      if ( id === "phbsplMageHand00" ) {
+        const shown = (await dialogs()).length;
+        for ( const t of placed ) await ctx.call("delete-scene-object", { type: "Token", objectId: t.id });
+        await pause(800);
+        const left = (await dialogs()).length;
+        ctx.expect((shown === 1) && (left === 0), `the hand deleted: its window closes by itself (${shown} → ${left})`);
+      }
     }
 
     await pause(600);

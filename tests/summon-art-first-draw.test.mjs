@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSummoned, registerSummonArt } from "../module/scripts/runtime/summon-art.mjs";
 import { askSummonArt } from "../module/scripts/ui/summon-art-window.mjs";
 
-vi.mock("../module/scripts/ui/summon-art-window.mjs", () => ({ askSummonArt: vi.fn().mockResolvedValue(null) }));
+vi.mock("../module/scripts/ui/summon-art-window.mjs", async original => ({ ...await original(), askSummonArt: vi.fn().mockResolvedValue(null) }));
 
 const UUID = "Compendium.dnd5e.actors24.Actor.phbsplMageHand00";
 const FLAG = "darsh-animations";

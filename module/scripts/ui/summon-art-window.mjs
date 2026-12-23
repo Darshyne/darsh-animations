@@ -4,6 +4,7 @@
  * la fenêtre propose d'en changer : une liste des groupes (l'arme, pour l'Arme spirituelle), une liste des variantes du groupe, un
  * aperçu animé. Premier bouton : « Comme la dernière invocation » (ou « Garder celle-ci » la première fois), qui ne change rien.
  * Rend la variante choisie, ou null.
+ * The window closes by itself once none of its tokens is left on a scene.
  */
 
 const t = (key, data) => data ? game.i18n.format(`DARSHANIM.SummonArt.${key}`, data) : game.i18n.localize(`DARSHANIM.SummonArt.${key}`);
@@ -34,12 +35,17 @@ function content({ variants, current, grouped }) {
   </div>`;
 }
 
+/** Is this token still on its scene? */
+export const onScene = token => !token?.parent?.tokens?.has || token.parent.tokens.has(token.id);
+
 /** Ouvre la fenêtre ; rend la variante choisie (objet de `variants`) ou null (fermée, ou « garder »). */
-export async function askSummonArt({ entry, variants, current, hasLast=false, itemName="" }) {
+export async function askSummonArt({ entry, variants, current, hasLast=false, itemName="", tokens=[] }) {
   const DialogV2 = foundry.applications.api.DialogV2;
   const grouped = !!entry.group;
   const byName = new Map(variants.map(v => [v.name, v]));
-  let picked = current;
+  let picked = current, open = null;
+  const closeIfGone = () => { if ( tokens.length && !tokens.some(onScene) ) open?.close(); };
+  const hook = Hooks.on("deleteToken", closeIfGone);
   const result = await DialogV2.wait({
     classes: ["das-themed"],
     window: { title: t("Title", { name: itemName }), icon: "fa-solid fa-wand-sparkles" },
@@ -51,6 +57,7 @@ export async function askSummonArt({ entry, variants, current, hasLast=false, it
       { action: "choose", label: t("Choose"), icon: "fa-solid fa-check", callback: () => picked }
     ],
     render: (event, dialog) => {
+      open = dialog;
       const root = dialog.element;
       const video = root.querySelector(".preview video");
       const variantSelect = root.querySelector("select[name=variant]");
@@ -64,7 +71,8 @@ export async function askSummonArt({ entry, variants, current, hasLast=false, it
         variantSelect.innerHTML = list.map(v => `<option value="${esc(v.name)}">${esc(pretty(v.label))}</option>`).join("");
         if ( list[0] ) show(list[0].name);
       });
+      closeIfGone();
     }
-  });
+  }).finally(() => Hooks.off("deleteToken", hook));
   return (result && (typeof result === "object")) ? result : null;
 }
