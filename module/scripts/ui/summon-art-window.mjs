@@ -4,7 +4,8 @@
  * la fenêtre propose d'en changer : une liste des groupes (l'arme, pour l'Arme spirituelle), une liste des variantes du groupe, un
  * aperçu animé. Premier bouton : « Comme la dernière invocation » (ou « Garder celle-ci » la première fois), qui ne change rien.
  * Rend la variante choisie, ou null.
- * The window closes by itself once none of its tokens is left on a scene.
+ * The window closes by itself once none of its tokens is left on a scene. A token that goes to another scene is replaced there by a new one
+ * (region teleport, cut and paste: `replacements`), which takes its place in `tokens`: the caller's list, so that the choice reaches it.
  */
 
 const t = (key, data) => data ? game.i18n.format(`DARSHANIM.SummonArt.${key}`, data) : game.i18n.localize(`DARSHANIM.SummonArt.${key}`);
@@ -45,7 +46,11 @@ export async function askSummonArt({ entry, variants, current, hasLast=false, it
   const byName = new Map(variants.map(v => [v.name, v]));
   let picked = current, open = null;
   const closeIfGone = () => { if ( tokens.length && !tokens.some(onScene) ) open?.close(); };
-  const hook = Hooks.on("deleteToken", closeIfGone);
+  const hook = Hooks.on("deleteToken", (token, { replacements }={}) => {
+    const at = tokens.indexOf(token), there = replacements?.[token.id];
+    if ( (at >= 0) && there ) tokens[at] = fromUuidSync(there, { strict: false }) ?? token;
+    closeIfGone();
+  });
   const result = await DialogV2.wait({
     classes: ["das-themed"],
     window: { title: t("Title", { name: itemName }), icon: "fa-solid fa-wand-sparkles" },

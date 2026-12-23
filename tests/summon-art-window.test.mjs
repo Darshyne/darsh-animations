@@ -10,9 +10,9 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 let hooks, scene, dialog, wait;
 const token = id => ({ id, documentName: "Token", parent: scene, canUserModify: () => true, texture: { src: "original.svg" }, flags: {} });
 /** The token leaves the scene, then the hook runs, as in the core. */
-function remove(t) {
+function remove(t, operation={}) {
   scene.tokens.delete(t.id);
-  for ( const fn of [...(hooks.deleteToken ?? [])] ) fn(t);
+  for ( const fn of [...(hooks.deleteToken ?? [])] ) fn(t, operation);
 }
 
 beforeEach(() => {
@@ -57,6 +57,19 @@ describe("the window « Look of the summon »", () => {
     expect(await answer).toBeNull();
   });
 
+  it("a token gone to another scene is followed: the window stays, and closes when it goes from there", async () => {
+    const [hand] = place("hand");
+    const there = { id: "hand2", parent: { tokens: new Set(["hand2"]) } };
+    vi.stubGlobal("fromUuidSync", uuid => (uuid === "Scene.there.Token.hand2" ? there : null));
+    const answer = ask([hand]);
+    await settle();
+    remove(hand, { replacements: { hand: "Scene.there.Token.hand2" } });
+    expect(dialog.close).not.toHaveBeenCalled();
+    there.parent.tokens.delete("hand2");
+    for ( const fn of [...hooks.deleteToken] ) fn(there, {});
+    expect(await answer).toBeNull();
+  });
+
   it("closes as it is drawn when the token went meanwhile", async () => {
     const [hand] = place("hand");
     const answer = ask([hand]);
@@ -87,6 +100,22 @@ describe("a summon that is gone", () => {
     await settle();
     expect(dialog.close).toHaveBeenCalled();
     expect(caster.setFlag).not.toHaveBeenCalled();
+  });
+
+  it("sent to another scene with the window open: the look picked is put on it there, and remembered", async () => {
+    const caster = actor(), hand = token("hand");
+    scene.tokens.set("hand", hand);
+    const other = { tokens: new Map(), updateEmbeddedDocuments: vi.fn().mockResolvedValue([]) };
+    const there = { ...token("hand"), parent: other };
+    other.tokens.set("hand", there);
+    vi.stubGlobal("fromUuidSync", () => there);
+    await onSummoned(summon(caster), profile, [hand]);
+    await settle();
+    remove(hand, { replacements: { hand: "Scene.other.Token.hand" } });
+    dialog.answer(BLUE);
+    await settle();
+    expect(other.updateEmbeddedDocuments).toHaveBeenCalledWith("Token", [expect.objectContaining({ _id: "hand", "texture.src": "blue.webm" })]);
+    expect(caster.setFlag).toHaveBeenCalledWith("darsh-animations", "summonArt.mage-hand", BLUE.name);
   });
 
   it("opposite: closed by the user with the token there, the look on it is remembered, as before", async () => {
