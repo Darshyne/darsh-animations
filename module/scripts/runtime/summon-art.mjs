@@ -40,7 +40,7 @@ export function variantsFor(entry) {
 const lastOf = (actor, key) => actor?.getFlag?.(MODULE_ID, `summonArt.${key}`) ?? null;
 
 async function remember(actor, key, name) {
-  if ( !actor?.isOwner || !name ) return;
+  if ( !actor?.isOwner || !name || (actor.token && !onScene(actor.token)) ) return;   // an unlinked caster gone meanwhile has no sheet left
   try { await actor.setFlag(MODULE_ID, `summonArt.${key}`, name); }
   catch(err) { console.warn(`${MODULE_ID} | summon art: could not remember the choice`, err); }
 }

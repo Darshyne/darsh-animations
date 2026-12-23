@@ -128,6 +128,16 @@ describe("a summon that is gone", () => {
     expect(caster.setFlag).toHaveBeenCalledWith("darsh-animations", "summonArt.mage-hand", GREEN.name);
   });
 
+  it("an unlinked caster whose token is gone: nothing is written on it", async () => {
+    const caster = Object.assign(actor(), { token: token("caster") }), hand = token("hand");
+    scene.tokens.set("hand", hand);
+    await onSummoned(summon(caster), profile, [hand]);
+    await settle();
+    await dialog.close();
+    await settle();
+    expect(caster.setFlag).not.toHaveBeenCalled();
+  });
+
   it("gone before the window: none opens", async () => {
     await onSummoned(summon(actor()), profile, [token("hand")]);
     expect(wait).not.toHaveBeenCalled();
