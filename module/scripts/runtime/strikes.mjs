@@ -18,7 +18,7 @@ import { addSound, known } from "./sequencer.mjs";
 import { itemSound } from "./psfx-presets.mjs";
 import { blfxPlays } from "./blfxmap.mjs";
 import { aaPlays, englishKeysOf } from "./aa.mjs";
-import { strikes as registeredStrikes, silenced } from "./registry.mjs";
+import { identifiersOf, strikes as registeredStrikes, silenced } from "./registry.mjs";
 import { PORTAL_ARRIVAL } from "../data/animations.mjs";
 import { chain, domainOn, yieldBlfx } from "./sources.mjs";
 import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseAction, chooseRider, hitDelay, judgeAgainstAc, resolutionMoment, spellTimeline,
@@ -43,9 +43,12 @@ export function strikeSummary(item, activity=null, { attackMode=null }={}) {
   const parts = activity?.damage?.parts ?? [];
   const base = sys.damage?.base?.types ? [...sys.damage.base.types] : [];
   const damageTypes = [...new Set([...base, ...parts.flatMap(p => [...(p.types ?? [])])])];
-  const { keys, own, ownKey } = applyAliases(englishKeysOf(item, activity), registeredStrikes());
+  const named = englishKeysOf(item, activity);
+  const { keys, own, ownKey } = applyAliases(named, registeredStrikes());
   return {
     itemType: item?.type, weaponType: sys.type?.value, baseItem: sys.type?.baseItem || null, own, ownKey,
+    // Plays a recipe given for it, or as another object (applyAliases hands back the same list when nothing applies).
+    given: !!own || (keys !== named) || (identifiersOf(item).length > 1),
     keys, properties: [...(sys.properties ?? [])], attackMode, activityType: activity?.type ?? null,
     attackType: activity?.attack?.type?.value ?? null, classification: activity?.attack?.type?.classification ?? null, damageTypes,
     affects: activity?.target?.affects?.type ?? null, school: sys.school ?? null
@@ -150,6 +153,15 @@ function playSpell(sequence, choice, source, live, { skipCast=false }={}) {
   return { played: file ?? castFile ?? impactFile, cast: castFile, impact: impactFile, sounds };
 }
 
+/** An object with a sound and no animation (an instrument): the sound alone, sent like those of the animations (every client, its volume). */
+function playAlone(item, sound, { local=false }={}) {
+  const sequence = new Sequence({ moduleName: MODULE_ID });
+  if ( !addSound(sequence, sound) ) return { skipped: `unknown sound: ${sound}` };
+  sequence.play(local ? { local: true } : undefined);
+  log(`sound: ${item.name} (${sound})`);
+  return { played: true, action: "sound", sounds: [sound] };
+}
+
 /**
  * Joue une action : attaque d'arme, sort ciblé, soin. `targets` : `[{ token: Token, hit, critical, reason, save, times }]`. Rend
  * `{ played, family, … }` ou `{ skipped }`.
@@ -199,14 +211,11 @@ export function playCast({ item, activity=null, source }, { force=false }={}) {
 export function playStrike({ item, activity=null, source, targets=[], attackMode=null }, { force=false, skipCast=false, local=false }={}) {
   const stop = gate({ item, activity, source }, force);
   if ( stop ) return stop;
-  const dedicated = itemSound(item);
-  if ( dedicated?.alone && ["check", "utility"].includes(activity?.type) ) {
-    const alone = new Sequence({ moduleName: MODULE_ID });
-    alone.sound().file(dedicated.sound).atLocation(source).globalSound();
-    alone.play(local ? { local: true } : undefined);
-    return { played: true, action: "sound", sounds: [dedicated.sound] };
-  }
-  const choice = chooseAction(strikeSummary(item, activity, { attackMode }));
+  const summary = strikeSummary(item, activity, { attackMode });
+  const choice = chooseAction(summary);
+  // A recipe or a « plays as » given for this object (a GM's choice, another module) keeps its sounds, silence included.
+  const own = summary.given ? null : itemSound(item, [choice?.swoosh, choice?.impact?.sound, choice?.sound].filter(Boolean));
+  if ( own?.alone && ["check", "utility"].includes(activity?.type) ) return playAlone(item, own.sound, { local });
   if ( !choice ) return { skipped: "nothing to animate for this activity" };
   const live = targets.filter(t => t.token);
   // A per-item recipe "on the caster": played on the caster, whatever was targeted.
@@ -216,12 +225,11 @@ export function playStrike({ item, activity=null, source, targets=[], attackMode
     && ["utility", "heal", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) live.push({ token: source });
   if ( !live.length ) return { skipped: "no target on the viewed scene" };
   const sequence = new Sequence({ moduleName: MODULE_ID });
-  const weapon = (choice.action === "weapon") && !dedicated?.alone ? dedicated?.sound : null;
-  const ranged = weapon?.startsWith("psfx.ranged-weapons.");
-  const spoken = (choice.action === "spell") && !dedicated?.alone ? dedicated?.sound : null;
+  const dedicated = own?.alone ? null : own?.sound;
+  const ranged = dedicated?.startsWith("psfx.ranged-weapons.");
   const result = (choice.action === "weapon")
-    ? playWeapon(sequence, choice, source, live, { swooshSound: ranged ? weapon : null, impactSound: ranged ? null : weapon })
-    : playSpell(sequence, spoken ? { ...choice, sound: spoken } : choice, source, live, { skipCast });
+    ? playWeapon(sequence, choice, source, live, { swooshSound: ranged ? dedicated : null, impactSound: ranged ? null : dedicated })
+    : playSpell(sequence, dedicated ? { ...choice, sound: dedicated } : choice, source, live, { skipCast });
   if ( result.skipped ) return result;
   // `local`: on this client only (a preview the GM asks for while building an object: the table does not see it).
   sequence.play(local ? { local: true } : undefined);
