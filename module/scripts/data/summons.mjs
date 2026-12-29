@@ -1,10 +1,10 @@
 /**
- * L'apparition d'une créature invoquée quand BLFX n'est pas là (issue dnd5e-combat#38) : avec BLFX, c'est son Auto-Rec (« After
- * Summon ») qui l'anime — ses propres entrées, et les nôtres pour les sorts qu'il ne connaît pas (data/animations.mjs). Sans lui,
- * JB2A gratuit (+ les sons de PSFX s'il est actif) : un cercle de conjuration sous la créature, puis un éclat (runtime/summons.mjs).
+ * The appearance of a summoned creature when BLFX is not there (issue dnd5e-combat#38): with BLFX, it is its Auto-Rec ("After
+ * Summon") that animates it — its own entries, and ours for the spells it does not know (data/animations.mjs). Without it, free JB2A
+ * (+ PSFX sounds if active): a conjuration circle under the creature, then a burst (runtime/summons.mjs).
  *
- * Une partie : `animation` (nom Sequencer ; un groupe vaut), `sound` facultatif, `scale` (fois la taille du token, défaut 1),
- * `delay` (ms), `below` (sous les tokens).
+ * A part: `animation` (Sequencer name; a group will do), optional `sound`, `scale` (times the token size, default 1), `delay` (ms),
+ * `below` (below tokens).
  */
 
 export const JB2A_SUMMON = Object.freeze([

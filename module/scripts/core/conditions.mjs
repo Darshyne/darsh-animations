@@ -1,9 +1,9 @@
 /**
- * SPEC §21, lot 3 bis : quels états animer sur un token, et quelles boucles poser ou arrêter. Sans Foundry.
+ * SPEC §21, lot 3 bis: which conditions to animate on a token, and which loops to add or stop. Without Foundry.
  */
 import { CONDITIONS, CONDITION_PREFIX } from "../data/conditions.mjs";
 
-/** Le nom Sequencer de la boucle d'un état. */
+/** The Sequencer name of a condition's loop. */
 export const conditionName = status => `${CONDITION_PREFIX}${status}`;
 
 /**
@@ -21,7 +21,7 @@ export function wantedConditions(statuses, { blfx=false }={}) {
 }
 
 /**
- * Ce qu'il faut changer : `{ add: [status], remove: [status] }`. `playing` : les états dont la boucle tourne déjà sur le token.
+ * What needs to change: `{ add: [status], remove: [status] }`. `playing`: the conditions whose loop is already running on the token.
  * @param {{ status: string }[]} wanted
  * @param {Iterable<string>} playing
  */

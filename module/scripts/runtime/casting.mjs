@@ -1,58 +1,58 @@
 /**
- * L'incantation de BLFX qui ne s'arrête pas (bogue signalé par l'utilisateur le 2026-10-13) : pour un sort à zone, BLFX joue sur le
- * lanceur une animation et un son d'incantation **persistants** (`Video-<nom de l'item>-<id du token>`, `Sound-<…>`, dans
- * `macros/spell/spellMacro.js` de BLFX), qu'il n'arrête qu'à la pose de la zone (`onCircleTemplate` et ses semblables). Il ne connaît
- * l'annulation que pour les gabarits de V13 (`destroyMeasuredTemplate` au clic droit) : en V14, dnd5e 6 pose une **région**
- * (`canvas.regions.placeRegions`), et une pose annulée ne crée rien — l'incantation tourne sans fin sur le token.
+ * The BLFX casting that does not stop (bug reported by the user on 2026-10-13): for an area spell, BLFX plays on the caster a
+ * **persistent** casting animation and sound (`Video-<item name>-<token id>`, `Sound-<…>`, in BLFX's `macros/spell/spellMacro.js`),
+ * which it only stops when the area is placed (`onCircleTemplate` and the like). It only knows cancellation for V13 templates
+ * (`destroyMeasuredTemplate` on right click): in V14, dnd5e 6 places a **region** (`canvas.regions.placeRegions`), and a cancelled
+ * placement creates nothing — the casting runs forever on the token.
  *
- * Ici, chez le client qui a utilisé l'activité : après l'utilisation (`dnd5e.postUseActivity`), une activité à zone sans zone posée
- * (`results.templates` vide) est surveillée. Tant que le moteur de combat vise encore une zone pour elle (murs par points, zones
- * visées : `api.ui.targeting()`, lu seulement s'il est là), on attend ; sans visée, et sans région créée pour cette activité peu après,
- * l'incantation est arrêtée.
+ * Here, on the client that used the activity: after the use (`dnd5e.postUseActivity`), an area activity with no area placed
+ * (`results.templates` empty) is watched. As long as the combat engine is still aiming an area for it (walls by points, aimed
+ * areas: `api.ui.targeting()`, read only if it is there), we wait; without aiming, and with no region created for this activity
+ * shortly after, the casting is stopped.
  *
- * Zone posée tout de suite (signalé sur le Discord le 2026-11-17, Éclair) : BLFX démarre le son d'incantation avec un retard
- * (`DELAY_SOUND12: 500` pour Éclair, Mur de feu) et ne l'arrête qu'à la pose, par son nom. Quand le moteur pose la zone dès
- * l'utilisation (visée avant le lancement : cône, ligne, cube de portée personnelle, murs par points), cet arrêt arrive avant que
- * le son existe, et la boucle tourne sans fin. Chez le client qui a créé la région, l'incantation est donc arrêtée une seconde fois
- * un peu plus tard (`LATE_END_MS`) : sans effet si BLFX l'a déjà arrêtée, jamais le son de la zone elle-même (autre nom).
+ * Area placed right away (reported on Discord on 2026-11-17, Lightning Bolt): BLFX starts the casting sound with a delay
+ * (`DELAY_SOUND12: 500` for Lightning Bolt, Wall of Fire) and only stops it on placement, by its name. When the engine places the
+ * area as soon as it is used (aimed before casting: cone, line, self-range cube, walls by points), that stop arrives before the
+ * sound exists, and the loop runs forever. On the client that created the region, the casting is therefore stopped a second time a
+ * bit later (`LATE_END_MS`): no effect if BLFX already stopped it, never the area's own sound (different name).
  *
- * Toujours en boucle chez les autres (signalé de nouveau le 2026-11-19, Animations 0.16.1) : Sequencer n'arrête un son que là où il
- * l'a déjà chargé (`SoundManager.endSounds` part de la liste locale `RunningSounds`, et n'envoie rien si elle est vide). Un client
- * qui charge encore le son quand l'arrêt passe le garde. Donc, **sur chaque client** : à la création de la région, le nom du son
- * d'incantation est attendu pendant `EXPECT_MS` ; un son de ce nom qui commence (`createSequencerSound`, appelé avant le chargement)
- * est arrêté chez soi dès qu'il est chargé, et chaque client arrête aussi le sien à `LOCAL_ENDS_MS`.
+ * Still looping for others (reported again on 2026-11-19, Animations 0.16.1): Sequencer only stops a sound where it has already
+ * loaded it (`SoundManager.endSounds` starts from the local list `RunningSounds`, and sends nothing if it is empty). A client that
+ * is still loading the sound when the stop goes by keeps it. So, **on each client**: when the region is created, the casting sound's
+ * name is awaited for `EXPECT_MS`; a sound of that name that starts (`createSequencerSound`, called before loading) is stopped
+ * locally as soon as it is loaded, and each client also stops its own at `LOCAL_ENDS_MS`.
  */
 import { MODULE_ID, blfxActive, log } from "./shared.mjs";
 import { engineTargeting } from "../adapter/engine.mjs";
 
-/** Après la fin de la visée, le temps laissé à la région pour apparaître. */
+/** After the end of aiming, the time left for the region to appear. */
 const GRACE_MS = 1500;
-/** Au-delà, on cesse de surveiller (une visée oubliée ouverte). */
+/** Beyond that, stop watching (a forgotten aim left open). */
 const MAX_WATCH_MS = 5 * 60 * 1000;
 const POLL_MS = 500;
-/** Après la création d'une région, le temps laissé à l'incantation retardée de BLFX pour démarrer avant le second arrêt. */
+/** After a region is created, the time left for BLFX's delayed casting to start before the second stop. */
 const LATE_END_MS = 2000;
-/** Sur chaque client, après la création d'une région : les arrêts locaux de rattrapage. */
+/** On each client, after a region is created: the local catch-up stops. */
 const LOCAL_ENDS_MS = Object.freeze([2000, 5000, 10000]);
-/** Pendant combien de temps un son d'incantation qui démarre est arrêté dès son chargement. */
+/** For how long a starting casting sound is stopped as soon as it loads. */
 const EXPECT_MS = 15000;
-/** Combien de temps attendre qu'un son qui démarre soit chargé. */
+/** How long to wait for a starting sound to be loaded. */
 const LOAD_WAIT_MS = 10000;
 
-/** Les sons d'incantation à arrêter dès leur chargement (nom → instant limite). */
+/** The casting sounds to stop as soon as they load (name → deadline). */
 const expected = new Map();
 
-/** Activités dont une région vient d'être posée (uuid → instant). */
+/** Activities whose region has just been placed (uuid → instant). */
 const placed = new Map();
 
-/** Le moteur vise-t-il une zone pour cette activité en ce moment ? */
+/** Is the engine aiming an area for this activity right now? */
 function engineAiming(activity) {
   const state = engineTargeting();
   if ( !state ) return false;
   return (state.activity === activity.uuid) || (state.kind === "area");
 }
 
-/** Le token du lanceur : celui de la carte d'utilisation, sinon un token actif de l'acteur sur la scène affichée. */
+/** The caster's token: that of the usage card, otherwise an active token of the actor on the viewed scene. */
 function casterToken(activity, results) {
   const speaker = results?.message?.speaker;
   if ( speaker?.token && (speaker.scene === canvas.scene?.id) ) return canvas.scene.tokens.get(speaker.token) ?? null;
@@ -60,7 +60,7 @@ function casterToken(activity, results) {
 }
 
 /**
- * Arrêter l'incantation de BLFX pour cet item sur ce token (les noms que BLFX lui donne). Rend le nombre d'effets et de sons arrêtés.
+ * Stop BLFX's casting for this item on this token (the names BLFX gives it). Returns the number of effects and sounds stopped.
  * @param {string} itemName
  * @param {string} tokenId
  */
@@ -73,15 +73,15 @@ export async function endCasting(itemName, tokenId, { push=true }={}) {
   try {
     sounds = globalThis.Sequencer?.SoundManager?.getSounds?.({ name: sound })?.length ?? 0;
     if ( sounds ) await globalThis.Sequencer.SoundManager.endSounds({ name: sound }, push);
-  } catch { /* gestionnaire de sons absent */ }
+  } catch { /* sound manager absent */ }
   if ( effects || sounds ) log(`${itemName}: area placement cancelled, BLFX casting stopped (${effects} effect(s), ${sounds} sound(s))`);
   return { effects, sounds };
 }
 
-/** Le nom que BLFX donne au son d'incantation. */
+/** The name BLFX gives the casting sound. */
 const soundName = (itemName, tokenId) => `Sound-${itemName}-${tokenId}`;
 
-/** Un son de Sequencer commence sur ce client (avant son chargement) : si c'est une incantation attendue, l'arrêter une fois chargé. */
+/** A Sequencer sound starts on this client (before loading): if it is an awaited casting, stop it once loaded. */
 export async function onSoundStarting(data) {
   const name = data?.name;
   const until = name ? expected.get(name) : null;
@@ -99,7 +99,7 @@ export async function onSoundStarting(data) {
   return { skipped: "never loaded" };
 }
 
-/** Surveiller une activité à zone dont la zone n'a pas (encore) été posée. */
+/** Watch an area activity whose area has not (yet) been placed. */
 function watch(activity, token) {
   const started = Date.now();
   let aimEnded = null;
@@ -116,7 +116,7 @@ function watch(activity, token) {
 }
 
 /**
- * Après une utilisation : une activité à zone sans zone posée est surveillée. Rend ce qui a été décidé (scénarios).
+ * After a use: an area activity with no area placed is watched. Returns what was decided (scenarios).
  */
 export function onPostUse(activity, usageConfig, results) {
   if ( !blfxActive() || !activity?.item ) return { skipped: "no BLFX" };
@@ -128,7 +128,7 @@ export function onPostUse(activity, usageConfig, results) {
   return { watching: activity.uuid, token: token.id };
 }
 
-/** Le token du lanceur d'une région posée pour une activité : son origine (`flags.dnd5e.origin`), sinon un token de l'acteur sur sa scène. */
+/** The caster token of a region placed for an activity: its origin (`flags.dnd5e.origin`), otherwise a token of the actor on its scene. */
 function regionCaster(region, activity) {
   const origin = region.flags?.dnd5e?.origin;
   const doc = origin ? fromUuidSync(origin, { strict: false }) : null;
@@ -137,9 +137,9 @@ function regionCaster(region, activity) {
 }
 
 /**
- * Une région vient d'être posée pour une activité (sur chaque client) : attendre le son d'incantation retardé de BLFX pour l'arrêter
- * dès son chargement, l'arrêter chez soi aux rattrapages, et, chez le client qui a posé la région, l'arrêter partout un peu plus tard
- * (la course décrite en tête du fichier). Rend ce qui a été décidé (scénarios).
+ * A region has just been placed for an activity (on each client): await BLFX's delayed casting sound to stop it as soon as it loads,
+ * stop it locally at the catch-ups, and, on the client that placed the region, stop it everywhere a bit later (the race described at
+ * the top of the file). Returns what was decided (scenarios).
  */
 export async function onRegionPlaced(region, userId) {
   const uuid = region?.flags?.dnd5e?.activity;
@@ -169,8 +169,8 @@ export function registerCasting() {
 }
 
 /**
- * Pour les scénarios : jouer une incantation persistante comme BLFX la nomme, puis la surveiller comme après une pose annulée
- * (`watch: false` : seulement la jouer, comme le son retardé de BLFX qui démarre après la pose de la zone).
+ * For the scenarios: play a persistent casting as BLFX names it, then watch it as after a cancelled placement (`watch: false`: only
+ * play it, like BLFX's delayed sound that starts after the area is placed).
  */
 export async function previewCancelledCast({ tokenId, identifier, animation, watch=true }={}) {
   const token = canvas.scene?.tokens.get(tokenId);
@@ -187,7 +187,7 @@ export async function previewCancelledCast({ tokenId, identifier, animation, wat
   return { name, before, decided, activity: activity.uuid };
 }
 
-/** Pour les scénarios : combien d'effets portent encore ce nom ; `end` : les arrêter. */
+/** For the scenarios: how many effects still carry this name; `end`: stop them. */
 export async function castingEffects({ name, end=false }={}) {
   const count = globalThis.Sequencer?.EffectManager?.getEffects?.({ name })?.length ?? 0;
   if ( end && count ) await globalThis.Sequencer.EffectManager.endEffects({ name });
@@ -195,8 +195,8 @@ export async function castingEffects({ name, end=false }={}) {
 }
 
 /**
- * Pour les scénarios : jouer sur ce client seulement (comme un client qui charge le son après l'arrêt) un son en boucle nommé comme
- * l'incantation de BLFX pour cet objet et ce token (ou `name`, pour un témoin). Rend son nom.
+ * For the scenarios: play on this client only (like a client loading the sound after the stop) a looping sound named like BLFX's
+ * casting for this object and this token (or `name`, for a control). Returns its name.
  */
 export async function previewCastingSound({ tokenId, identifier, file="sounds/notify.wav", name=null }={}) {
   const token = canvas.scene?.tokens.get(tokenId);
@@ -207,7 +207,7 @@ export async function previewCastingSound({ tokenId, identifier, file="sounds/no
   return { name };
 }
 
-/** Pour les scénarios : combien de sons portent encore ce nom sur ce client ; `end` : les arrêter (ici seulement). */
+/** For the scenarios: how many sounds still carry this name on this client; `end`: stop them (here only). */
 export async function castingSounds({ name, end=false }={}) {
   const count = globalThis.Sequencer?.SoundManager?.getSounds?.({ name })?.length ?? 0;
   if ( end && count ) await globalThis.Sequencer.SoundManager.endSounds({ name }, false);

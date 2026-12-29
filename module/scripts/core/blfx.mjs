@@ -1,22 +1,22 @@
 /**
- * Ce que BLFX (« boss-loot-assets-premium » 3.5.2) attend de son Auto-Rec personnalisée, en fonctions pures.
+ * What BLFX ("boss-loot-assets-premium" 3.5.2) expects of its custom Auto-Rec, as pure functions.
  *
- * Lecture faite dans ses sources :
- *  - recherche : `BlfxMacroExecutor.getCustomAutoRecognitionAnimation` (apps/BlfxMacroExecutor.js) lit
- *    `customAR[systemId][slugify(item.name)][slugify(activity.name)][attackMode].animationData.command` ;
- *    `attackMode` est le déclencheur (`afterAttack`, `afterItemUse`…), ou `afterThrown` pour une attaque lancée ;
- *  - `slugify` : helperFunctions.js:825 — minuscules, tout ce qui n'est pas [a-z0-9 espace] est RETIRÉ (« é » compris) ;
- *  - entrée enregistrée par l'éditeur : `saveCustomAutoRecognitionAnimation` — { animationName, itemName, activityName,
- *    triggerName, note, animationData: { command, eventType, macroType } } ;
- *  - libellés des déclencheurs : `TRIGGER_MAP` (constants.js:94).
+ * Read from its sources:
+ *  - lookup: `BlfxMacroExecutor.getCustomAutoRecognitionAnimation` (apps/BlfxMacroExecutor.js) reads
+ *    `customAR[systemId][slugify(item.name)][slugify(activity.name)][attackMode].animationData.command`;
+ *    `attackMode` is the trigger (`afterAttack`, `afterItemUse`…), or `afterThrown` for a thrown attack;
+ *  - `slugify`: helperFunctions.js:825 — lowercase, everything that is not [a-z0-9 space] is REMOVED (« é » included);
+ *  - entry saved by the editor: `saveCustomAutoRecognitionAnimation` — { animationName, itemName, activityName,
+ *    triggerName, note, animationData: { command, eventType, macroType } };
+ *  - trigger labels: `TRIGGER_MAP` (constants.js:94).
  *
- * Aucune référence à `game`, `canvas`, `Hooks`, `CONFIG`, `foundry` ici.
+ * No reference to `game`, `canvas`, `Hooks`, `CONFIG`, `foundry` here.
  */
 
-/** Le marqueur de nos entrées, dans leur `note` : ce qui le porte est à nous, le reste au MJ. */
+/** The marker of our entries, in their `note`: what carries it is ours, the rest belongs to the GM. */
 export const TAG = "darsh-animations";
 
-/** Les déclencheurs BLFX et le libellé que son éditeur leur donne. */
+/** The BLFX triggers and the label its editor gives them. */
 export const TRIGGERS = Object.freeze({
   afterItemUse: "After Activity Use (Default)",
   afterAttack: "After Attack Roll",
@@ -27,7 +27,7 @@ export const TRIGGERS = Object.freeze({
   createTemplate: "After Template Create"
 });
 
-/** Les modèles de l'éditeur BLFX (compendium « blfx-macros ») et le type d'animation qu'il affiche. */
+/** The BLFX editor templates (compendium "blfx-macros") and the animation type it displays. */
 export const TEMPLATES = Object.freeze({
   melee: { macro: "blfx | Attack Melee", macroType: "Attack Melee" },
   ranged: { macro: "blfx | Attack Ranged", macroType: "Attack Ranged" },
@@ -42,13 +42,13 @@ export const TEMPLATES = Object.freeze({
   teleportTarget: { macro: "blfx | Teleport Target Token(s)", macroType: "Teleport Target Token(s)" }
 });
 
-/** Le `slugify` de BLFX, à l'identique. */
+/** BLFX's `slugify`, identical. */
 export function slugify(input) {
   if ( !input ) return "";
   return String(input).toLowerCase().replace(/[^a-z0-9\s]/g, "").trim().split(/\s+/).join("-");
 }
 
-/** Une valeur JavaScript écrite en littéral dans une macro. */
+/** A JavaScript value written as a literal in a macro. */
 function literal(value) {
   if ( typeof value === "string" ) return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
   if ( (typeof value === "number") && Number.isFinite(value) ) return String(value);
@@ -57,9 +57,9 @@ function literal(value) {
 }
 
 /**
- * Le modèle avec nos valeurs : chaque `const NOM = …;` de son en-tête reçoit celle de `params`.
- * Un paramètre que le modèle ne déclare pas est une erreur (jamais de réglage ignoré en silence).
- * @param {string} command                Le texte du modèle BLFX.
+ * The template with our values: every `const NAME = …;` in its header receives the one from `params`.
+ * A parameter the template does not declare is an error (never a silently ignored setting).
+ * @param {string} command                The text of the BLFX template.
  * @param {Record<string, string|number|boolean>} params
  * @returns {string}
  */
@@ -73,16 +73,16 @@ export function applyParams(command, params={}) {
   return out;
 }
 
-/** Le chemin de la table d'Auto-Rec de BLFX (scripts/animationMap.js, `export const ANIMATION_MAP`). */
+/** The path of BLFX's Auto-Rec table (scripts/animationMap.js, `export const ANIMATION_MAP`). */
 export const ANIMATION_MAP_PATH = "modules/boss-loot-assets-premium/scripts/animationMap.js";
 
 /**
- * Une macro qui rejoue une animation que BLFX a déjà dans sa propre Auto-Rec, pour un item qu'il ne reconnaît pas par son nom
- * (une « Lame décapitante » jouée comme son « longsword »). Elle appelle la macro de BLFX comme lui le fait
- * (`executeAutomaticRecognition` : `macro({ sourceToken, targetTokens, templateDocument, item, roll, activity, effect, data,
- * ...defaultParams })`) ; les noms de la portée sont ceux que BLFX passe à une macro d'Auto-Rec personnalisée.
- * @param {string} alias      « type.clé » dans ANIMATION_MAP.dnd5e (weapon.claw, feat.deathly-touch, spell.command…).
- * @param {string} trigger    Le déclencheur de BLFX à rejouer (afterAttack…).
+ * A macro that replays an animation BLFX already has in its own Auto-Rec, for an item it does not recognize by name (a « Lame
+ * décapitante » played like its "longsword"). It calls the BLFX macro as BLFX does (`executeAutomaticRecognition`:
+ * `macro({ sourceToken, targetTokens, templateDocument, item, roll, activity, effect, data, ...defaultParams })`); the names in
+ * scope are those BLFX passes to a custom Auto-Rec macro.
+ * @param {string} alias      "type.key" in ANIMATION_MAP.dnd5e (weapon.claw, feat.deathly-touch, spell.command…).
+ * @param {string} trigger    The BLFX trigger to replay (afterAttack…).
  */
 export function aliasCommand(alias, trigger) {
   const [type, key, ...rest] = String(alias).split(".");
@@ -97,13 +97,13 @@ await anim.macro({ sourceToken, targetTokens, templateDocument, item, roll, acti
 }
 
 /**
- * Les entrées d'Auto-Rec de nos animations pour les items trouvés dans le monde et les compendiums.
+ * The Auto-Rec entries of our animations for the items found in the world and the compendiums.
  * @param {object} args
  * @param {{name: string, identifier: string, activities: {id?: string, name: string, type: string}[]}[]} args.items
- * @param {Record<string, object[]>} args.table      Identifiant dnd5e → animations (data/animations.mjs).
- * @param {Record<string, string>} args.templates    Clé de TEMPLATES → texte du modèle BLFX.
+ * @param {Record<string, object[]>} args.table      dnd5e identifier → animations (data/animations.mjs).
+ * @param {Record<string, string>} args.templates    TEMPLATES key → text of the BLFX template.
  * @param {string} args.version
- * @param {Record<string, string[]>} [args.titles]  Type d'activité → son titre dans chaque langue installée (`activityNames`).
+ * @param {Record<string, string[]>} [args.titles]  Activity type → its title in each installed language (`activityNames`).
  * @returns {{ entries: Record<string, Record<string, Record<string, object>>>, problems: string[] }}
  */
 export function buildEntries({ items, table, templates, version, titles={} }) {
@@ -117,7 +117,7 @@ export function buildEntries({ items, table, templates, version, titles={} }) {
     for ( const animation of animations ) {
       const activities = item.activities.filter(a => (!animation.activity || (a.type === animation.activity))
         && (!animation.activityId || (a.id === animation.activityId)));
-      // Une activité désignée par son id manque : un autre item du même identifiant (le Conduit divin du Paladin), pas un défaut.
+      // An activity designated by its id is missing: another item with the same identifier (the Paladin's Channel Divinity), not a flaw.
       if ( !activities.length ) { if ( !animation.activityId ) problems.push(`${item.name} (${item.identifier}): no "${animation.activity}" activity`); continue; }
       let command;
       try {
@@ -145,13 +145,13 @@ export function buildEntries({ items, table, templates, version, titles={} }) {
 }
 
 /**
- * Les noms sous lesquels BLFX cherchera une activité. Une activité qui a son propre nom : celui-là. Une activité sans nom (la plupart
- * des activités « summon », « cast », « utility » des modules premium) prend chez chaque client le titre de son type DANS LA LANGUE
- * DE CE CLIENT (« Summon » en anglais, « Invoquer » en français) : BLFX, qui cherche par ce nom (`slugify(activity.name)`), ne trouvait
- * rien chez un joueur français quand le MJ qui a versé la table jouait en anglais (issue dnd5e-combat#38). On la range donc sous
- * le titre de son type dans chaque langue installée (`titles`), en plus du nom vu ici.
+ * The names under which BLFX will look for an activity. An activity with its own name: that one. An activity without a name (most
+ * "summon", "cast", "utility" activities of the premium modules) takes on each client the title of its type IN THAT CLIENT'S
+ * LANGUAGE ("Summon" in English, « Invoquer » in French): BLFX, which searches by this name (`slugify(activity.name)`), found
+ * nothing for a French player when the GM who poured the table played in English (issue dnd5e-combat#38). So it is filed under the
+ * title of its type in every installed language (`titles`), in addition to the name seen here.
  * @param {{name: string, ownName?: string|null, type: string}} activity
- * @param {Record<string, string[]>} titles   Type d'activité → ses titres, une langue par entrée.
+ * @param {Record<string, string[]>} titles   Activity type → its titles, one language per entry.
  * @returns {string[]}
  */
 export function activityNames(activity, titles={}) {
@@ -161,14 +161,14 @@ export function activityNames(activity, titles={}) {
   return names.filter(n => { const slug = slugify(n); if ( !slug || seen.has(slug) ) return false; seen.add(slug); return true; });
 }
 
-/** L'entrée est-elle à nous ? */
+/** Is the entry ours? */
 export const isOurs = entry => typeof entry?.note === "string" && entry.note.startsWith(TAG);
 
 /**
- * Notre Auto-Rec versée dans celle du MJ, sans rien lui retirer : nos anciennes entrées sont remplacées par les
- * nouvelles, une entrée du MJ au même endroit l'emporte (rapportée dans `kept`).
- * @param {object} existing    Le réglage `blfxCustomAutoRecognition` actuel.
- * @param {object} ours        `entries` de buildEntries.
+ * Our Auto-Rec poured into the GM's, without removing anything from it: our old entries are replaced by the new ones, a GM entry in
+ * the same place wins (reported in `kept`).
+ * @param {object} existing    The current `blfxCustomAutoRecognition` setting.
+ * @param {object} ours        `entries` from buildEntries.
  * @param {string} [system]
  * @returns {{ merged: object, added: number, removed: number, kept: string[] }}
  */
@@ -230,7 +230,7 @@ export function tableForBlfx(table, { map=null, missing=() => false }={}) {
   return { table: out, yielded };
 }
 
-/** Une empreinte courte et stable d'une valeur JSON (pour savoir si la table a changé depuis la dernière synchronisation). */
+/** A short, stable fingerprint of a JSON value (to know whether the table changed since the last synchronization). */
 export function fingerprint(value) {
   const text = JSON.stringify(value);
   let hash = 2166136261;

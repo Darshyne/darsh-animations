@@ -1,25 +1,25 @@
 /**
- * Les effets des potions et des consommables (SPEC §13). BLFX n'en reconnaît aucun (son Auto-Rec intégrée n'a que les lanternes
- * et les baies magiques) : on les joue nous-mêmes, à la carte d'utilisation, avec le premier rendu disponible —
- *   blfx        animations et sons du pack BLFX, joués par Sequencer ;
- *   tokenmagic  filtres de Token Magic FX posés sur le token, qui s'effacent d'eux-mêmes ;
- *   native      sans aucun des deux : un anneau qui pulse autour du token, de la couleur de l'humeur (runtime/native.mjs).
+ * The effects of potions and consumables (SPEC §13). BLFX recognizes none of them (its built-in Auto-Rec only has lanterns and
+ * magic berries): we play them ourselves, on the usage card, with the first available renderer —
+ *   blfx        animations and sounds of the BLFX pack, played by Sequencer;
+ *   tokenmagic  Token Magic FX filters put on the token, which fade away by themselves;
+ *   native      with neither: a ring pulsing around the token, in the mood's color (runtime/native.mjs).
  *
- * Un consommable reçoit une **sorte** (core/consumables.mjs, `classify`) d'après son sous-type dnd5e et ses activités, sauf si
- * son identifiant est dans BY_IDENTIFIER, une **couleur** (COLORS), une **humeur** (positive, négative, neutre : la couleur du rendu
- * autonome) et parfois une **signature** (SIGNATURES : l'effet propre à une potion marquante, en plus de celui de sa sorte).
+ * A consumable receives a **kind** (core/consumables.mjs, `classify`) from its dnd5e subtype and its activities, unless its
+ * identifier is in BY_IDENTIFIER, a **color** (COLORS), a **mood** (positive, negative, neutral: the color of the standalone
+ * rendering) and sometimes a **signature** (SIGNATURES: the effect specific to a notable potion, on top of that of its kind).
  *
- * Sortes :
- *   heal    potion qui soigne (ou donne des PV temporaires) : sur la créature qui la boit ou à qui on l'administre
- *   potion  toute autre potion bue (sort, effet) : sur la créature qui la boit
- *   poison  poison appliqué ou ingéré : sur la créature empoisonnée
- *   thrown  flasque lancée (feu grégeois, acide, eau bénite, huile) : de l'utilisateur à la cible, éclaboussure
- *   scroll  parchemin lu : sur le lecteur
- *   drink   boisson : sur celui qui boit
- *   food    nourriture : sur celui qui mange
+ * Kinds:
+ *   heal    potion that heals (or gives temporary HP): on the creature that drinks it or receives it
+ *   potion  any other drunk potion (spell, effect): on the creature that drinks it
+ *   poison  applied or ingested poison: on the poisoned creature
+ *   thrown  thrown flask (alchemist's fire, acid, holy water, oil): from the user to the target, splash
+ *   scroll  read scroll: on the reader
+ *   drink   beverage: on the drinker
+ *   food    food: on the eater
  */
 
-/** Les couleurs : lueurs de soin du pack BLFX (`…heal2.particles1.glow.<couleur>`), teinte Token Magic et du rendu autonome. */
+/** The colors: healing glows of the BLFX pack (`…heal2.particles1.glow.<color>`), Token Magic tint and standalone rendering tint. */
 export const COLORS = Object.freeze({
   red: 0xff3040,
   orange: 0xff9020,
@@ -30,10 +30,10 @@ export const COLORS = Object.freeze({
   poison: 0x9ad000
 });
 
-/** Les humeurs et leur couleur dans le rendu autonome (décision utilisateur, 2026-10-13). */
+/** The moods and their color in the standalone rendering (user decision, 2026-10-13). */
 export const MOODS = Object.freeze({ positive: "green", negative: "red", neutral: "blue" });
 
-/** Les sortes : couleur et humeur par défaut. */
+/** The kinds: default color and mood. */
 export const KINDS = Object.freeze({
   heal: { color: "red", mood: "positive" },
   potion: { color: "purple", mood: "positive" },
@@ -45,17 +45,17 @@ export const KINDS = Object.freeze({
 });
 
 /**
- * Par identifiant dnd5e (Manuel des joueurs, Guide du maître, SRD — relevé du 2026-10-13) : la sorte si le classement générique
- * se tromperait, la couleur, l'humeur, la signature, et pour une flasque lancée le type de dégâts de l'éclaboussure (`damage`).
- * Toutes les potions relevées y sont, pour qu'aucune ne tombe sur le violet par défaut sans l'avoir voulu.
+ * By dnd5e identifier (Player's Handbook, Dungeon Master's Guide, SRD — survey of 2026-10-13): the kind if the generic
+ * classification would be wrong, the color, the mood, the signature, and for a thrown flask the damage type of the splash
+ * (`damage`). Every potion surveyed is in it, so that none falls on the default purple without meaning to.
  */
 export const BY_IDENTIFIER = Object.freeze({
-  // Flasques lancées : en 2024, des sauvegardes de Dextérité contre une créature à portée de jet.
+  // Thrown flasks: in 2024, Dexterity saves against a creature within throwing range.
   "alchemists-fire": { kind: "thrown", color: "orange", damage: "fire" },
   "acid": { kind: "thrown", color: "green", damage: "acid" },
   "holy-water": { kind: "thrown", color: "yellow", damage: "radiant" },
   "oil": { kind: "thrown", color: "orange" },
-  // Soins.
+  // Heals.
   "potion-of-healing": { color: "red" },
   "greater-potion-of-healing": { color: "red" },
   "superior-potion-of-healing": { color: "red" },
@@ -66,7 +66,7 @@ export const BY_IDENTIFIER = Object.freeze({
   "potion-of-vitality": { color: "green" },
   "potion-of-longevity": { color: "green" },
   "antitoxin": { color: "green" },
-  // Force de géant : la couleur du géant.
+  // Giant strength: the giant's color.
   "hill-potion-of-giant-strength": { color: "orange", signature: "grow" },
   "stone-potion-of-giant-strength": { color: "orange", signature: "grow" },
   "frost-potion-of-giant-strength": { color: "blue", signature: "grow" },
@@ -74,7 +74,7 @@ export const BY_IDENTIFIER = Object.freeze({
   "cloud-potion-of-giant-strength": { color: "blue", signature: "grow" },
   "storm-potion-of-giant-strength": { color: "purple", signature: "grow" },
   "potion-of-giant-strength": { color: "orange", signature: "grow" },
-  // Potions à effet marquant.
+  // Potions with a notable effect.
   "potion-of-invisibility": { color: "blue", signature: "vanish" },
   "potion-of-greater-invisibility": { color: "purple", signature: "vanish" },
   "oil-of-etherealness": { color: "purple", signature: "ethereal" },
@@ -96,22 +96,22 @@ export const BY_IDENTIFIER = Object.freeze({
   "potion-of-pugilism": { color: "red" },
   "oil-of-sharpness": { color: "yellow" },
   "oil-of-slipperiness": { color: "blue", mood: "neutral" },
-  // Potions qui nuisent à qui les boit.
+  // Potions that harm whoever drinks them.
   "potion-of-poison": { kind: "poison" },
   "truth-serum": { color: "purple", mood: "negative", signature: "eye" },
-  // Nourriture magique.
+  // Magic food.
   "fruit-of-restoration": { kind: "food", color: "green", mood: "positive" }
 });
 
 /**
- * Ce que BLFX joue déjà de lui-même (son Auto-Rec intégrée, section `consumable` : prive/docs/blfx-autorec.json) : jamais deux
- * fois avec le rendu BLFX.
+ * What BLFX already plays on its own (its built-in Auto-Rec, `consumable` section: prive/docs/blfx-autorec.json): never twice with
+ * the BLFX rendering.
  */
 export const BLFX_BUILTIN = Object.freeze(["bullseye-lantern", "hooded-lantern", "magical-berries"]);
 
 /**
- * Rendu BLFX (Sequencer), par sorte. `at` : "user" (l'utilisateur), "targets" (chaque créature touchée) ; `{color}` est remplacé
- * par la couleur du consommable. `throw` : le projectile de l'utilisateur vers chaque cible, puis `splash` sur la cible.
+ * BLFX rendering (Sequencer), by kind. `at`: "user" (the user), "targets" (each creature touched); `{color}` is replaced by the
+ * consumable's color. `throw`: the projectile from the user to each target, then `splash` on the target.
  */
 export const BLFX_RECIPES = Object.freeze({
   heal: [
@@ -145,13 +145,13 @@ export const BLFX_RECIPES = Object.freeze({
   ]
 });
 
-/** L'impact des dégâts d'une flasque lancée, sur la cible, après l'éclaboussure. */
+/** The impact of a thrown flask's damage, on the target, after the splash. */
 export const IMPACT = "blfx.spell.impact.damage.{damage}.1.color1";
 
 /**
- * Rendu Token Magic FX, par sorte : les filtres posés sur chaque token concerné (`at`, comme ci-dessus), qui s'effacent
- * d'eux-mêmes après `loops` passages (`autoDestroy`). `glow` : lueur pulsée de la couleur ; `bloom` : éclat ; `wave` : onde de choc.
- * Formes des paramètres relevées dans les préréglages de Token Magic FX 0.8.4 (fx/presets/defaultpresets.js).
+ * Token Magic FX rendering, by kind: the filters put on each concerned token (`at`, as above), which fade by themselves after
+ * `loops` passes (`autoDestroy`). `glow`: pulsed glow of the color; `bloom`: burst; `wave`: shockwave.
+ * Parameter shapes taken from the Token Magic FX 0.8.4 presets (fx/presets/defaultpresets.js).
  */
 export const TOKENMAGIC_RECIPES = Object.freeze({
   heal: { at: "targets", glow: { strength: 6, loops: 2 }, bloom: true },
@@ -164,11 +164,11 @@ export const TOKENMAGIC_RECIPES = Object.freeze({
 });
 
 /**
- * Les signatures : ce qu'une potion marquante joue **en plus** de sa sorte, sur la même créature, après la gorgée.
- *   blfx        une animation du pack (échelle, durée si elle boucle, sous le token)
- *   tokenmagic  un filtre de plus : `fade` (le token s'estompe et revient : `adjustment.alpha`), `blur` (flou : `blur.blur`),
- *               `scale` (grossit ou rétrécit un instant : `transform.scaleX/Y`), ou rien (la lueur de la sorte suffit)
- * Le rendu autonome ignore les signatures : son anneau dit seulement l'humeur.
+ * The signatures: what a notable potion plays **on top** of its kind, on the same creature, after the gulp.
+ *   blfx        an animation from the pack (scale, duration if it loops, below the token)
+ *   tokenmagic  one more filter: `fade` (the token fades and comes back: `adjustment.alpha`), `blur` (`blur.blur`),
+ *               `scale` (grows or shrinks for a moment: `transform.scaleX/Y`), or nothing (the kind's glow is enough)
+ * The standalone rendering ignores signatures: its ring only says the mood.
  */
 export const SIGNATURES = Object.freeze({
   vanish: { blfx: { animation: "blfx.spell.cast.blink.1.gravity.color1", scale: 1.8 }, tokenmagic: { fade: 0.15 } },
@@ -186,5 +186,5 @@ export const SIGNATURES = Object.freeze({
   shrink: { blfx: null, tokenmagic: { scale: 0.75 } }
 });
 
-/** Rendu autonome : l'anneau qui pulse (runtime/native.mjs). Rayon en fraction de la taille du token. */
+/** Standalone rendering: the pulsing ring (runtime/native.mjs). Radius as a fraction of the token size. */
 export const NATIVE = Object.freeze({ rings: 2, duration: 1100, from: 0.45, to: 0.95, width: 6 });

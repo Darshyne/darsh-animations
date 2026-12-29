@@ -1,18 +1,18 @@
 /**
- * Petits outils Sequencer partagés par les rendus « BLFX » et « JB2A + PSFX » (consommables, pièges, murs, zones) : tous deux jouent
- * des noms de la base de Sequencer, avec les mêmes options.
+ * Small Sequencer tools shared by the "BLFX" and "JB2A + PSFX" renderers (consumables, traps, walls, areas): both play names from
+ * Sequencer's database, with the same options.
  */
 import { areaLevelPlacement } from "../core/levels.mjs";
 
-/** Sequencer connaît-il ce nom (entrée ou groupe) ? */
+/** Does Sequencer know this name (entry or group)? */
 export const known = name => !!name && (MEDIA_FILE.test(name) || !!globalThis.Sequencer?.Database?.entryExists?.(name));
 
 /** A media file path (a GM's own file, chosen under Advanced): Sequencer plays it as is. */
 const MEDIA_FILE = /\.(webm|webp|png|gif|jpg|jpeg|mp4|ogg|oga|mp3|wav|flac|m4a|opus)$/i;
 
 /**
- * Ajoute une animation à la séquence, sur ce token (ou ce point). Options : `scale` (fois la taille du token), `delay`, `duration`
- * (pour une boucle, puis fondu), `below` (sous les tokens), `tint` (#rrggbb, reteinte par Sequencer), `attach` (suit le token).
+ * Adds an animation to the sequence, on this token (or this point). Options: `scale` (times the token size), `delay`, `duration`
+ * (for a loop, then fade), `below` (below tokens), `tint` (#rrggbb, retinted by Sequencer), `attach` (follows the token).
  */
 export function addEffect(sequence, name, place, { scale=1.5, delay=0, duration=0, below=false, tint=null, attach=false }={}) {
   const effect = sequence.effect().file(name);
@@ -26,7 +26,7 @@ export function addEffect(sequence, name, place, { scale=1.5, delay=0, duration=
   return effect;
 }
 
-/** Ajoute un son s'il est connu (sans PSFX, les sons JB2A se taisent). Rend vrai s'il a été ajouté. */
+/** Adds a sound if it is known (without PSFX, JB2A sounds stay silent). Returns true if it was added. */
 export function addSound(sequence, name, { delay=0, volume=null }={}) {
   if ( !known(name) ) return false;
   const sound = sequence.sound().file(name);
@@ -35,7 +35,7 @@ export function addSound(sequence, name, { delay=0, volume=null }={}) {
   return true;
 }
 
-/** Le premier fichier d'une entrée de la base (un son d'ambiance du cœur a besoin d'un chemin). */
+/** The first file of a database entry (a core ambient sound needs a path). */
 export function fileOf(name) {
   const found = globalThis.Sequencer?.Database?.getEntry?.(name);
   const pick = Array.isArray(found) ? found[0] : found;

@@ -1,8 +1,8 @@
 /**
- * SPEC §21, lot 3 bis : une animation persistante sur le token tant qu'un état dure (ce qu'Automated Animations faisait par son menu
- * « aefx » ; son seul défaut était Effrayé). Clé = statut dnd5e (`actor.statuses`). Noms JB2A candidats, le premier connu de Sequencer
- * est joué (Premium puis gratuit), comme data/strikes.mjs. Prone, Unconscious, Dead, Invisible et Concentrating ne sont pas animés : le
- * cœur, dnd5e ou DAS · Core les montrent déjà (icône, token couché ou estompé).
+ * SPEC §21, lot 3 bis: a persistent animation on the token as long as a condition lasts (what Automated Animations did through its
+ * "aefx" menu; its only default was Frightened). Key = dnd5e status (`actor.statuses`). Candidate JB2A names, the first one
+ * Sequencer knows is played (Premium then free), as in data/strikes.mjs. Prone, Unconscious, Dead, Invisible and Concentrating are
+ * not animated: the core, dnd5e or DAS · Core already show them (icon, token lying down or faded).
  *
  * `blfx: true`: BLFX has a loop for this condition (scripts/macros/spell/spellMacro.js, `addConditionAnimation`). It plays it when one
  * of its spells sets the condition, and also, since 3.6.x, for a condition set without an item (by hand, by DAS · Core…), under its
@@ -25,8 +25,8 @@ export const CONDITIONS = Object.freeze({
   cursed: { animation: ["jb2a.markers.skull.purple.03"], scale: 1.6 }
 });
 
-/** Préfixe du nom Sequencer des effets d'état de ce module (`darsh-condition-<statut>`), pour les retrouver et les arrêter. */
+/** Prefix of the Sequencer name of this module's condition effects (`darsh-condition-<status>`), to find and stop them. */
 export const CONDITION_PREFIX = "darsh-condition-";
 
-/** Opacité des boucles d'état (elles restent sous les yeux toute la durée de l'état). */
+/** Opacity of the condition loops (they stay in view for the whole duration of the condition). */
 export const CONDITION_OPACITY = 0.85;

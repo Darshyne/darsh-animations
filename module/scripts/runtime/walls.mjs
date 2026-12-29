@@ -1,11 +1,11 @@
 /**
- * Les murs de sort posés par points (data/walls.mjs) : une animation en boucle le long de chaque segment, ou en anneau, tant que la
- * région du mur est là. Deuxième exception à « BLFX déclenche, pas nous » (SPEC §7, après les pièges) : le moteur de combat pose ces
- * murs en régions, sans gabarit, et BLFX ne les voit pas. Le MJ actif joue (les effets persistants de Sequencer sont gardés par la
- * scène et vus de tous) ; la région redessinée (anneau, mur déplacé), on rejoue ; la région partie, on arrête. Le bruit (facultatif) :
- * des sons d'ambiance du cœur posés le long du mur, retirés avec lui. Et chaque créature visée par un jet de dégâts du sort est touchée
- * (flammes, épines, lames). Un mur épais (posé sur les cases) : une boucle sur chaque case.
- * On ne lit que les régions : leurs formes et l'item qui les a posées (`flags.dnd5e.item`) — aucun lien avec le moteur.
+ * Spell walls placed by points (data/walls.mjs): a looping animation along each segment, or as a ring, as long as the wall's region
+ * is there. Second exception to "BLFX triggers, not us" (SPEC §7, after traps): the combat engine places these walls as regions,
+ * without a template, and BLFX does not see them. The active GM plays (Sequencer's persistent effects are kept by the scene and seen
+ * by all); region redrawn (ring, moved wall), replay; region gone, stop. The noise (optional): core ambient sounds placed along the
+ * wall, removed with it. And each creature targeted by a damage roll of the spell is hit (flames, thorns, blades). A thick wall
+ * (placed on the squares): a loop on each square.
+ * Only regions are read: their shapes and the item that placed them (`flags.dnd5e.item`) — no link with the engine.
  */
 
 import { MODULE_ID } from "./shared.mjs";
@@ -18,8 +18,8 @@ import { identifierIn, silenced } from "./registry.mjs";
 import { addSound, fileOf, known, onRegionLevel } from "./sequencer.mjs";
 
 /**
- * La table des murs en vigueur : JB2A + PSFX si c'est le rendu choisi ; sinon BLFX s'il est là (les murs lui restaient avant
- * JB2A, quel que soit le rendu des consommables) ; sinon JB2A s'il est là ; sinon aucune.
+ * The wall table in force: JB2A + PSFX if it is the chosen renderer; otherwise BLFX if it is there (walls stayed with it before
+ * JB2A, whatever the consumables renderer); otherwise JB2A if it is there; otherwise none.
  */
 export function wallTable() {
   let backend = null;
@@ -32,7 +32,7 @@ export function wallTable() {
 const nameOf = region => `${MODULE_ID}.wall.${region.id}`;
 const isExecutor = () => game.users.activeGM?.isSelf === true;
 
-/** L'entrée de la table pour le sort qui a posé cette région, ou null (aussi quand Automated Animations joue ce mur). */
+/** The table entry for the spell that placed this region, or null (also when Automated Animations plays this wall). */
 function entryOf(region) {
   const uuid = region?.flags?.dnd5e?.item;
   if ( !uuid ) return null;
@@ -44,17 +44,17 @@ function entryOf(region) {
   return aaPlays(item, { activity, isTemplate: true, domain: "walls" }) ? null : entry;
 }
 
-/** L'animation d'anneau toute faite, si son module est actif et que Sequencer la connaît. */
+/** The ready-made ring animation, if its module is active and Sequencer knows it. */
 function readyRing(entry) {
   const ring = entry.ring;
   if ( !ring || (ring.module && !game.modules.get(ring.module)?.active) ) return null;
   return known(ring.animation) ? ring : null;
 }
 
-/** Les sons d'ambiance posés pour ce mur. */
+/** The ambient sounds placed for this wall. */
 const soundsOf = region => (region.parent?.sounds ?? []).filter(s => s.getFlag(MODULE_ID, "wall") === region.id);
 
-/** Arrête l'animation d'un mur, et son bruit. */
+/** Stops a wall's animation, and its noise. */
 export async function stopWall(region) {
   const ids = soundsOf(region).map(s => s.id);
   if ( ids.length ) await region.parent.deleteEmbeddedDocuments("AmbientSound", ids).catch(() => null);
@@ -63,8 +63,8 @@ export async function stopWall(region) {
 }
 
 /**
- * Le bruit du mur : des sons d'ambiance du cœur, en boucle, spatialisés (plus fort en s'approchant ; les murs du cœur qui laissent passer
- * le son le laissent passer). Le fichier vient de la base de Sequencer (pack BLFX). Rend le nombre de sons posés.
+ * The wall's noise: core ambient sounds, looping, spatialized (louder when approaching; core walls that let sound through let it
+ * through). The file comes from Sequencer's database (BLFX pack). Returns the number of sounds placed.
  */
 async function soundWall(region, shape, entry) {
   const sound = entry.sound;
@@ -81,7 +81,7 @@ async function soundWall(region, shape, entry) {
   return created.length;
 }
 
-/** Joue l'animation d'un mur (après avoir arrêté la précédente). Rend ce qui a été lancé, ou la raison de ne rien jouer. */
+/** Plays a wall's animation (after stopping the previous one). Returns what was launched, or the reason for playing nothing. */
 export async function drawWall(region) {
   const entry = entryOf(region);
   if ( !entry ) return { skipped: "not a wall of the table" };
@@ -98,7 +98,7 @@ export async function drawWall(region) {
   const played = [];
   const ring = (shape.ring && !entry.tile) ? readyRing(entry) : null;
   if ( entry.tile ) {
-    // Un mur épais : la boucle sur chaque case qu'il couvre.
+    // A thick wall: the loop on each square it covers.
     const size = cell * (entry.tile.scale ?? 1);
     for ( const at of cellCenters(shape, cell) ) {
       onRegionLevel(sequence.effect().file(entry.tile.animation).atLocation(at).size({ width: size, height: size }).belowTokens()
@@ -107,7 +107,7 @@ export async function drawWall(region) {
     }
   }
   else if ( ring ) {
-    // Le cercle de l'image (`fill` de sa largeur) sur celui du mur.
+    // The image's circle (`fill` of its width) on the wall's.
     const size = (2 * shape.ring.radius) / (ring.fill ?? 1);
     onRegionLevel(sequence.effect().file(ring.animation).atLocation({ x: shape.ring.x, y: shape.ring.y }).size({ width: size, height: size })
       .persist().name(name).fadeIn(500), region);
@@ -116,7 +116,7 @@ export async function drawWall(region) {
   else {
     for ( const [a, b] of (shape.segments ?? ringSegments(shape.ring, 12)) ) {
       const file = animationFor(entry.animations, Math.hypot(b.x - a.x, b.y - a.y) / perFoot);
-      // Étirée en longueur seulement : l'épaisseur reste celle qu'on donne (une case par défaut).
+      // Stretched in length only: the thickness remains the one given (one square by default).
       onRegionLevel(sequence.effect().file(file).atLocation(a).stretchTo(b, { onlyX: true }).scale((cell * entry.thickness) / entry.native)
         .persist().name(name).fadeIn(500), region);
       played.push(file);
@@ -128,8 +128,8 @@ export async function drawWall(region) {
 }
 
 /**
- * Un jet de dégâts du sort (à l'apparition du mur, en le traversant, en finissant son tour dedans ou du côté brûlant) : la créature
- * visée est touchée — les parties `hit` de la table, sur chaque cible du jet présente sur la scène affichée.
+ * A damage roll of the spell (when the wall appears, when crossing it, when ending one's turn inside or on the burning side): the
+ * targeted creature is hit — the table's `hit` parts, on each target of the roll present on the viewed scene.
  */
 export function hitTargets(message) {
   if ( (message?.type !== "damage") || !globalThis.Sequence ) return { skipped: "not a damage roll, or Sequencer missing" };
@@ -153,7 +153,7 @@ export function hitTargets(message) {
   return { burnt: tokens.map(t => t.name) };
 }
 
-/** Les tracés d'un même mur, l'un après l'autre : la région créée puis aussitôt redessinée (anneau) ne laisse pas deux feux. */
+/** The drawings of one wall, one after another: a region created then redrawn right away (ring) does not leave two fires. */
 const queues = new Map();
 function queued(region, task) {
   const next = (queues.get(region.id) ?? Promise.resolve()).then(task).catch(err => console.error(`${MODULE_ID} | wall animation`, err));

@@ -1,18 +1,18 @@
 /**
- * Les effets de zone sans BLFX (SPEC §15, §17) : quand BLFX n'est pas là, ou qu'il ne reconnaît pas le sort, et qu'Automated
- * Animations ne le joue pas non plus, une zone posée par une activité dnd5e (région qui porte `flags.dnd5e.activity` : Mains
- * brûlantes, Boule de feu, Rayon de lune…) reçoit un effet choisi par l'identifiant du sort, sinon par le type de dégâts :
+ * Area effects without BLFX (SPEC §15, §17): when BLFX is not there, or does not recognize the spell, and Automated Animations does
+ * not play it either, an area placed by a dnd5e activity (region carrying `flags.dnd5e.activity`: Burning Hands, Fireball,
+ * Moonbeam…) receives an effect chosen by the spell's identifier, otherwise by the damage type:
  *
- * - **JB2A + PSFX** (data/jb2a.mjs) : une animation Sequencer posée sur la forme de la zone (un cône ou une ligne étirés de
- *   l'origine vers le bout, le reste à la taille de la boîte de la région), avec son son ; en boucle, nommée, tant que la zone dure
- *   pour les sorts qui durent (Rayon de lune, Toile…), et rejouée quand la zone bouge.
- * - **Token Magic FX** (data/areas.mjs) : l'effet vit dans une **région compagne** créée par le MJ actif — mêmes formes, aucun
- *   comportement, visible de tous, verrouillée, marquée `flags["darsh-animations"].areaFx = <id de la zone>`, avec les options Token
- *   Magic (`tmfxPreset`, `tmfxTint`, `tmfxRegionOpacity`) que Token Magic lit à sa création (module/placeables/region.js,
- *   `preCreateRegion`). Elle suit les formes de la zone (un Rayon de lune déplacé).
+ * - **JB2A + PSFX** (data/jb2a.mjs): a Sequencer animation placed on the shape of the area (a cone or a line stretched from the
+ *   origin towards the end, the rest at the size of the region's box), with its sound; looping, named, as long as the area lasts
+ *   for lasting spells (Moonbeam, Web…), and replayed when the area moves.
+ * - **Token Magic FX** (data/areas.mjs): the effect lives in a **companion region** created by the active GM — same shapes, no
+ *   behavior, visible to all, locked, marked `flags["darsh-animations"].areaFx = <area id>`, with the Token Magic options
+ *   (`tmfxPreset`, `tmfxTint`, `tmfxRegionOpacity`) that Token Magic reads on its creation (module/placeables/region.js,
+ *   `preCreateRegion`). It follows the area's shapes (a moved Moonbeam).
  *
- * La zone du moteur et de dnd5e n'est jamais modifiée. L'effet disparaît avec elle — pas avant `MIN_VISIBLE_MS` après son
- * apparition : une zone instantanée est retirée vite par le moteur.
+ * The engine's and dnd5e's area is never modified. The effect disappears with it — not before `MIN_VISIBLE_MS` after it appears:
+ * an instantaneous area is removed quickly by the engine.
  */
 import { MODULE_ID, log } from "./shared.mjs";
 import { areaBurning } from "../adapter/engine.mjs";
@@ -31,26 +31,26 @@ const isExecutor = () => game.users.activeGM?.isSelf === true;
 const isFx = region => !!region?.flags?.[MODULE_ID]?.areaFx;
 
 /**
- * Zone → `{ fx: id de la compagne Token Magic ou null, jb2a: nom de l'effet JB2A persistant ou null, entry, at: horodatage }`.
+ * Area → `{ fx: id of the Token Magic companion or null, jb2a: name of the persistent JB2A effect or null, entry, at: timestamp }`.
  */
 const companions = new Map();
 
-/** Le nom Sequencer de l'effet JB2A persistant d'une zone. */
+/** The Sequencer name of an area's persistent JB2A effect. */
 const fxName = regionId => `${MODULE_ID}.area.${regionId}`;
 
 /**
- * Le rendu des zones : JB2A + PSFX ou Token Magic FX, le premier des deux dans l'ordre de la fenêtre « Sources d'animation »
- * (runtime/sources.mjs). BLFX joue de lui-même les sorts qu'il reconnaît ; le rendu autonome n'anime pas les zones.
+ * The rendering of areas: JB2A + PSFX or Token Magic FX, the first of the two in the order of the "Animation sources" window
+ * (runtime/sources.mjs). BLFX plays the spells it recognizes by itself; the standalone rendering does not animate areas.
  */
 function areaBackend() {
   const backend = pick("areas");
   if ( backend !== "blfx" ) return backend;
-  // BLFX en tête : pour les sorts qu'il ne reconnaît pas, la source suivante.
+  // BLFX first: for the spells it does not recognize, the next source.
   return ["jb2a", "tokenmagic"].find(s => chainHas(s)) ?? null;
 }
 const chainHas = s => chain("areas").includes(s);
 
-/** Ce qu'une zone montrerait : `{ backend, key, item, … }` (préréglage Token Magic, ou entrée JB2A), ou `{ skipped }`. */
+/** What an area would show: `{ backend, key, item, … }` (Token Magic preset, or JB2A entry), or `{ skipped }`. */
 export function areaPlan(region) {
   if ( !region || isFx(region) ) return { skipped: "not an activity area" };
   const activity = fromUuidSync(region.flags?.dnd5e?.activity ?? "", { strict: false });
@@ -58,7 +58,7 @@ export function areaPlan(region) {
   if ( !item ) return { skipped: "not an activity area" };
   const draw = areaBackend();
   if ( !draw ) return { skipped: `areas: no source (${pick("areas") ?? "turned off"})` };
-  // Un mur de sort est dessiné par runtime/walls.mjs.
+  // A spell wall is drawn by runtime/walls.mjs.
   if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
   if ( wallTable()[identifierIn(item, wallTable())] ) return { skipped: "wall drawn by runtime/walls.mjs" };
   if ( yieldBlfx("areas", draw) && blfxPlays(item) ) return { skipped: "played by BLFX" };
@@ -77,15 +77,15 @@ export function areaPlan(region) {
 /*  JB2A + PSFX                                  */
 /* -------------------------------------------- */
 
-/** La première forme d'une région, en données. */
+/** The first shape of a region, as data. */
 function firstShape(region) {
   const shape = region.shapes?.[0];
   return shape ? (shape.toObject?.() ?? shape) : null;
 }
 
 /**
- * L'animation JB2A d'une zone, posée sur sa forme : un cône ou une ligne étirés de l'origine vers le bout (JB2A les dessine pour ça),
- * le reste au centre de la boîte de la région, à sa taille. Persistante (nommée) si la zone dure.
+ * The JB2A animation of an area, placed on its shape: a cone or a line stretched from the origin towards the end (JB2A draws them
+ * for that), the rest at the center of the region's box, at its size. Persistent (named) if the area lasts.
  */
 async function playJb2aArea(region, entry, { persist=entry.persist }={}) {
   const shape = firstShape(region);
@@ -115,7 +115,7 @@ async function playJb2aArea(region, entry, { persist=entry.persist }={}) {
   return { file, kind, persist: !!persist };
 }
 
-/** Arrête l'effet JB2A persistant d'une zone. */
+/** Stops an area's persistent JB2A effect. */
 async function stopJb2aArea(regionId) {
   if ( !globalThis.Sequencer?.EffectManager ) return;
   await Sequencer.EffectManager.endEffects({ name: fxName(regionId) }).catch(() => null);
@@ -125,7 +125,7 @@ async function stopJb2aArea(regionId) {
 /*  Token Magic FX                               */
 /* -------------------------------------------- */
 
-/** Les données de la région compagne. */
+/** The data of the companion region. */
 function companionData(region, plan) {
   const source = region.toObject();
   const data = { name: `${MODULE_ID} · ${plan.item}`, shapes: source.shapes, color: plan.tint ?? source.color,
@@ -141,10 +141,10 @@ function companionData(region, plan) {
 }
 
 /* -------------------------------------------- */
-/*  Entrées                                      */
+/*  Entries                                      */
 /* -------------------------------------------- */
 
-/** Poser l'effet d'une zone. Rend le plan, avec `fx` (id de la compagne Token Magic) ou `jb2a` (l'animation) s'il a été posé. */
+/** Set an area's effect. Returns the plan, with `fx` (id of the Token Magic companion) or `jb2a` (the animation) if it was set. */
 export async function drawArea(region) {
   const plan = areaPlan(region);
   if ( plan.skipped ) return plan;
@@ -164,8 +164,8 @@ export async function drawArea(region) {
 }
 
 /**
- * Une zone que DAS · Core vient d'embraser (`flags.dnd5e-combat.area.burning` : huile au sol, toile) : son effet devient celui du
- * feu. Le moteur n'est ni requis ni appelé — on lit seulement ce qu'il écrit sur la région.
+ * An area DAS · Core has just set ablaze (`flags.dnd5e-combat.area.burning`: oil on the ground, web): its effect becomes fire's.
+ * The engine is neither required nor called — we only read what it writes on the region.
  */
 async function drawBurning(region) {
   const draw = areaBackend();
@@ -187,7 +187,7 @@ async function drawBurning(region) {
   log(`${plan.item}: burning, area effect ${plan.preset}`);
 }
 
-/** Retirer l'effet d'une zone (pas avant `MIN_VISIBLE_MS` après son apparition). */
+/** Remove an area's effect (not before `MIN_VISIBLE_MS` after it appears). */
 async function removeCompanion(scene, sourceId) {
   const entry = companions.get(sourceId);
   companions.delete(sourceId);
@@ -199,7 +199,7 @@ async function removeCompanion(scene, sourceId) {
   if ( fxId && scene.regions.has(fxId) ) await scene.deleteEmbeddedDocuments("Region", [fxId]).catch(() => {});
 }
 
-/** Les effets restés sans leur zone (un rechargement pendant un sort) : compagnes et animations JB2A persistantes retirées. */
+/** The effects left without their area (a reload during a spell): companions and persistent JB2A animations removed. */
 async function sweep(scene) {
   if ( !scene ) return;
   const orphans = scene.regions.filter(r => isFx(r) && !scene.regions.has(r.flags[MODULE_ID].areaFx)).map(r => r.id);
@@ -228,7 +228,7 @@ export function registerAreas() {
     }
     const entry = companions.get(region.id);
     if ( entry?.jb2a && ("shapes" in changes) ) {
-      // L'animation JB2A suit la zone déplacée (Rayon de lune) : rejouée sur la nouvelle forme.
+      // The JB2A animation follows the moved area (Moonbeam): replayed on the new shape.
       stopJb2aArea(region.id).then(() => playJb2aArea(region, entry.entry, { persist: true }))
         .catch(err => console.error(`${MODULE_ID} | area effect failed`, err));
       return;
@@ -248,7 +248,7 @@ export function registerAreas() {
   });
 }
 
-/** Pour les scénarios : le plan d'une zone et son effet. */
+/** For the scenarios: the plan of an area and its effect. */
 export function areaState({ regionId }={}) {
   const region = canvas.scene?.regions.get(regionId);
   if ( !region ) return { error: `region ${regionId} not found` };

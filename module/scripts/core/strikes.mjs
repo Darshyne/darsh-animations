@@ -1,6 +1,7 @@
 /**
- * SPEC §21 : le choix d'une recette d'attaque d'arme (lot 1), sans Foundry. Le runtime résume l'objet et l'attaque, puis joue ce que ce
- * module décide ici : quelle forme (coup, tir, lancer, sur la cible), quels noms candidats (dans l'ordre), quel son, quel impact.
+ * SPEC §21: choosing a weapon attack recipe (lot 1), without Foundry. The runtime summarizes the object and the attack, then plays
+ * what this module decides here: which form (blow, shot, throw, on the target), which candidate names (in order), which sound, which
+ * impact.
  */
 import { COLOR_FALLBACKS, DAMAGE_COLORS, DART_GAP, ELEMENTS, FEATURES, GENERIC, HEAL, NATURAL, RIDERS, SAVED, SMITES, SOUNDS, SPELLS,
   SPELL_CASTS, SPELL_PROJECTILES, SPELL_SOUNDS, STRIKE_IMPACTS, SWOOSH_BY_DAMAGE, TIMING, UNARMED, UTILITY, WEAPONS, ALIASES, RECIPE_KINDS,
@@ -12,35 +13,35 @@ const PHYSICAL = new Set(["bludgeoning", "piercing", "slashing"]);
 /**
  * @typedef {object} StrikeSummary
  * @property {string} itemType          "weapon", "spell", "feat"…
- * @property {string} [weaponType]      `system.type.value` : "simpleM", "martialR", "natural", "improv"…
+ * @property {string} [weaponType]      `system.type.value`: "simpleM", "martialR", "natural", "improv"…
  * @property {string} [baseItem]        `system.type.baseItem`
- * @property {string[]} [keys]          clés anglaises normalisées (core/aa.mjs `normalize` : identifiant, nom d'origine Babele, nom
- *                                      traduit par la table de la langue, nom de l'objet)
- * @property {string[]} [properties]    propriétés de l'arme ("hvy", "ret", "two", "mgc", "thr"…)
- * @property {string} [attackMode]      mode d'attaque de dnd5e ("oneHanded", "twoHanded", "offhand", "thrown", "thrown-offhand", "ranged")
- * @property {string} [attackType]      `activity.attack.type.value` : "melee" ou "ranged"
- * @property {string} [classification]  `activity.attack.type.classification` : "weapon", "spell", "unarmed"
- * @property {string[]} [damageTypes]   types de dégâts de l'attaque (arme puis dégâts en plus)
+ * @property {string[]} [keys]          normalized English keys (core/aa.mjs `normalize`: identifier, Babele original name, name
+ *                                      translated by the language table, object name)
+ * @property {string[]} [properties]    weapon properties ("hvy", "ret", "two", "mgc", "thr"…)
+ * @property {string} [attackMode]      dnd5e attack mode ("oneHanded", "twoHanded", "offhand", "thrown", "thrown-offhand", "ranged")
+ * @property {string} [attackType]      `activity.attack.type.value`: "melee" or "ranged"
+ * @property {string} [classification]  `activity.attack.type.classification`: "weapon", "spell", "unarmed"
+ * @property {string[]} [damageTypes]   damage types of the attack (weapon then extra damage)
  */
 
-/** Les types de dégâts non physiques en plus (le premier donne la couleur d'une arme magique, D7). */
+/** The non-physical damage types on top (the first one gives a magic weapon its color, D7). */
 export function extraDamage(damageTypes=[]) {
   return damageTypes.find(t => !PHYSICAL.has(t)) ?? null;
 }
 
-/** Le type physique de l'attaque (impact), à défaut tranchant. */
+/** The attack's physical type (impact), slashing by default. */
 export function physicalDamage(damageTypes=[]) {
   return damageTypes.find(t => PHYSICAL.has(t)) ?? "slashing";
 }
 
-/** Une attaque d'arme que le lot 1 joue ? (pas un sort, ni une attaque de sort d'un objet) */
+/** A weapon attack that lot 1 plays? (not a spell, nor an object's spell attack) */
 export function isWeaponAttack(s) {
   if ( s.classification === "spell" ) return false;
   if ( s.classification === "unarmed" ) return true;
   return (s.itemType === "weapon") || (s.classification === "weapon");
 }
 
-/** La forme : "melee", "ranged", "thrown", ou null. */
+/** The form: "melee", "ranged", "thrown", or null. */
 export function strikeForm(s) {
   if ( !isWeaponAttack(s) ) return null;
   if ( s.attackMode?.startsWith("thrown") ) return "thrown";
@@ -50,7 +51,7 @@ export function strikeForm(s) {
 
 const natural = s => (s.weaponType === "natural") || ((s.itemType !== "weapon") && (s.classification === "weapon"));
 
-/** La recette de l'arme : `{ recipe, family, fire }` (family : ce qui l'a désignée, pour le journal et les tests). */
+/** The weapon's recipe: `{ recipe, family, fire }` (family: what designated it, for the log and the tests). */
 export function weaponRecipe(s) {
   const form = strikeForm(s);
   if ( !form ) return null;
@@ -76,7 +77,7 @@ export function weaponRecipe(s) {
   return { form, family: `generic:${physical}`, recipe: GENERIC[physical] };
 }
 
-/** Les couleurs à essayer, dans l'ordre, pour une couleur voulue ; le blanc à la fin. */
+/** The colors to try, in order, for a wanted color; white at the end. */
 export function colorChain(color) {
   const chain = [...(COLOR_FALLBACKS[color] ?? [color])];
   if ( !chain.includes("white") ) chain.push("white");
@@ -84,8 +85,8 @@ export function colorChain(color) {
 }
 
 /**
- * Développe des noms candidats : `{color}` par chaque couleur de la chaîne, `{element}` par la famille du type de dégâts (sinon
- * "physical"), `{hands}` par "two_handed" (arme à deux mains, ou Lourde) ou "one_handed". Doublons retirés, ordre gardé.
+ * Expands candidate names: `{color}` by each color of the chain, `{element}` by the damage type family (otherwise "physical"),
+ * `{hands}` by "two_handed" (two-handed weapon, or Heavy) or "one_handed". Duplicates removed, order kept.
  */
 export function expand(names=[], { color="white", element="physical", hands="one_handed" }={}) {
   const out = [];
@@ -98,8 +99,8 @@ export function expand(names=[], { color="white", element="physical", hands="one
 }
 
 /**
- * Ce qu'il faut jouer pour une attaque d'arme : `{ form, family, kind, animation[], back[], swoosh, impact, color }`, ou null.
- * `animation` et `back` sont des candidats (le premier connu de Sequencer est joué).
+ * What to play for a weapon attack: `{ form, family, kind, animation[], back[], swoosh, impact, color }`, or null.
+ * `animation` and `back` are candidates (the first one Sequencer knows is played).
  */
 export function chooseStrike(s) {
   const found = weaponRecipe(s);
@@ -123,9 +124,9 @@ export function chooseStrike(s) {
 }
 
 /**
- * Le déroulé, cible par cible : `[{ token, hit, critical, shielded, delay }]`. `targets` : `{ token, hit, critical, reason }` (verdict du
- * Core, ou calculé contre la CA). Une cible au verdict inconnu (`hit` null) est jouée comme touchée sans impact. Bouclier (`reason`
- * "reaction") : le coup s'arrête sur le bouclier, pas d'impact sur la créature.
+ * The sequence, target by target: `[{ token, hit, critical, shielded, delay }]`. `targets`: `{ token, hit, critical, reason }`
+ * (Core's verdict, or computed against AC). A target with an unknown verdict (`hit` null) is played as hit without impact. Shield
+ * (`reason` "reaction"): the blow stops on the shield, no impact on the creature.
  */
 export function strikeTimeline(targets=[]) {
   return targets.map((t, i) => ({
@@ -134,25 +135,25 @@ export function strikeTimeline(targets=[]) {
   }));
 }
 
-/** L'instant de l'impact dans l'animation, selon la forme jouée. */
+/** The moment of impact in the animation, according to the form played. */
 export function hitDelay(kind) {
   return { swing: TIMING.swingHit, shot: TIMING.shotHit, onTarget: TIMING.onTargetHit }[kind] ?? TIMING.swingHit;
 }
 
-/** Échelle d'un critique (D6, défaut retenu : plus grand, impact doublé). */
+/** Scale of a critical (D6, default kept: bigger, impact doubled). */
 export const CRITICAL_SCALE = TIMING.criticalScale;
 
 /**
- * Les messages dnd5e dont on lit l'activité : carte d'utilisation et jet d'attaque. Les autres ne sont jamais interrogés —
- * `getAssociatedActivity()` sur une carte de tour de combat (type `turn`) de dnd5e 6.1 lève « Receiver must be an instance of class
- * ChatMessage5e » : sans item, `getAssociatedItem` lit `getOriginatingMessage()`, qui rend `system.origin`, ici `{ combat, combatant }`
- * et pas un message (dnd5e.mjs, ChatMessage5e#getAssociatedItem et TurnMessageData).
+ * The dnd5e messages whose activity is read: usage card and attack roll. The others are never queried —
+ * `getAssociatedActivity()` on a dnd5e 6.1 combat turn card (type `turn`) throws "Receiver must be an instance of class
+ * ChatMessage5e": without an item, `getAssociatedItem` reads `getOriginatingMessage()`, which returns `system.origin`, here
+ * `{ combat, combatant }` and not a message (dnd5e.mjs, ChatMessage5e#getAssociatedItem and TurnMessageData).
  */
 export function carriesActivity(message) {
   return ["usage", "attack"].includes(message?.type);
 }
 
-/** Touché, raté, critique contre la CA notée sur le message (dnd5e 6 : `system.targets[].ac`). */
+/** Hit, miss, critical against the AC noted on the message (dnd5e 6: `system.targets[].ac`). */
 export function judgeAgainstAc(roll, targets=[]) {
   return targets.map(t => {
     if ( roll?.isFumble ) return { ...t, hit: false, critical: false, reason: "fumble" };
@@ -164,24 +165,24 @@ export function judgeAgainstAc(roll, targets=[]) {
 }
 
 /* -------------------------------------------- */
-/*  Lot 2 : sorts ciblés et soins                */
+/*  Lot 2: targeted spells and heals              */
 /* -------------------------------------------- */
 
-/** Une clé de table en clé normalisée (sans tirets : core/aa.mjs `normalize`). */
+/** A table key as a normalized key (no hyphens: core/aa.mjs `normalize`). */
 const norm = k => k.replace(/[^a-z0-9]/g, "");
-/** Les sorts et aptitudes d'exception (lots 2 et 3), par clé normalisée. */
+/** The exception spells and features (lots 2 and 3), by normalized key. */
 const SPELLS_BY_KEY = Object.fromEntries([...Object.entries(SPELLS), ...Object.entries(FEATURES)].map(([k, v]) => [norm(k), v]));
 
 /**
- * La forme d'un sort ou d'une activité de soin / sauvegarde / dégâts : "shot", "onTarget", "heal", ou null (attaque d'arme : lot 1 ;
- * activité sans cible ni dégât : rien). `s.activityType` : "attack", "save", "heal", "damage", "utility"…
+ * The form of a spell or of a heal / save / damage activity: "shot", "onTarget", "heal", or null (weapon attack: lot 1;
+ * activity with no target and no damage: nothing). `s.activityType`: "attack", "save", "heal", "damage", "utility"…
  */
 export function spellForm(s) {
   if ( s.activityType === "heal" ) return "heal";
-  // Activité de téléportation de dnd5e 6 (Foulée brumeuse, Porte dimensionnelle…).
+  // dnd5e 6 teleport activity (Misty Step, Dimension Door…).
   if ( s.activityType === "teleport" ) return "teleport";
-  // Lot 3 : utilitaire — une exception par identifiant (aptitude, sort), sinon un sort seulement (jamais une action de base ni un objet).
-  // Enchantement d'arme, transformation, test (Dédale) : comme un utilitaire.
+  // Lot 3: utility — an exception by identifier (feature, spell), otherwise a spell only (never a base action or an object).
+  // Weapon enchantment, transformation, check (Maze): like a utility.
   if ( ["enchant", "transform", "check"].includes(s.activityType) ) return spellForm({ ...s, activityType: "utility" });
   if ( s.activityType === "utility" ) {
     const own = s.own ?? (s.keys ?? []).map(k => SPELLS_BY_KEY[k]).find(Boolean);
@@ -191,7 +192,7 @@ export function spellForm(s) {
   if ( s.activityType === "attack" ) {
     // A recipe given by another module (lot 4, per-item choices) plays as given, even on a weapon attack.
     if ( s.own?.kind ) return s.own.kind;
-    // Une attaque « comme une arme » qui porte une exception de sort (lot 4 : Dards radiants → Éclair traçant) se joue comme le sort.
+    // A "weapon-like" attack that carries a spell exception (lot 4: Radiant darts → Guiding Bolt) plays like the spell.
     const spellLike = (s.keys ?? []).map(k => SPELLS_BY_KEY[k]).find(Boolean);
     if ( spellLike && isWeaponAttack(s) && (s.itemType !== "weapon") ) return spellLike.kind;
     if ( isWeaponAttack(s) ) return null;
@@ -202,19 +203,19 @@ export function spellForm(s) {
 }
 
 /**
- * Ce qu'il faut jouer pour un sort (ou une activité de soin, de sauvegarde, de dégâts d'un objet) : `{ family, kind, color, animation[],
- * cast[], castSound, sound, impact, saveScale }`, ou null.
+ * What to play for a spell (or an object's heal, save or damage activity): `{ family, kind, color, animation[], cast[], castSound,
+ * sound, impact, saveScale }`, or null.
  */
 export function chooseSpell(s) {
   const form = spellForm(s);
   if ( !form ) return null;
   const keys = s.keys ?? [];
   const key = s.own ? (s.ownKey ?? "registered") : keys.find(k => SPELLS_BY_KEY[k]);
-  // Une recette donnée par un autre module (lot 4), sinon une exception ; une téléportation sans exception prend Foulée brumeuse.
+  // A recipe given by another module (lot 4), otherwise an exception; a teleport without an exception takes Misty Step.
   const own = s.own ?? (key ? SPELLS_BY_KEY[key] : ((form === "teleport") ? FEATURES["misty-step"] : null));
   const type = extraDamage(s.damageTypes) ?? (s.damageTypes ?? [])[0] ?? null;
   const school = SCHOOLS[s.school] ?? null;
-  // Utilitaire sans exception : la rune de son école sur un allié ou soi (sinon le bienfait), la malédiction sur un ennemi.
+  // Utility without an exception: the rune of its school on an ally or self (otherwise the boon), the curse on an enemy.
   let util = (!own && (form === "utility")) ? ((s.affects === "enemy") ? UTILITY.bane : UTILITY.boon) : null;
   if ( (util === UTILITY.boon) && school ) util = { ...UTILITY.boon, animation: [schoolRune(school)], color: school.color };
   const kind = own?.kind ?? util?.kind ?? form;
@@ -225,16 +226,16 @@ export function chooseSpell(s) {
   else if ( util ) animation = util.animation;
   else if ( kind === "heal" ) animation = HEAL.animation;
   else if ( kind === "shot" ) animation = SPELL_PROJECTILES[type] ?? SPELL_PROJECTILES.none;
-  else animation = [];   // sur la cible, sans exception : l'impact du type de dégâts suffit
+  else animation = [];   // on the target, without exception: the damage type's impact is enough
   const castKey = (kind === "heal") ? "heal" : (SPELL_CASTS[type] ? type : "none");
-  // Incantation sur le lanceur pour tous les sorts : jouée dès le lancement, pendant les dés (décision utilisateur, 2026-11-07).
-  // Sans type de dégâts, l'incantation est le cercle de l'école du sort (s'il en a une).
+  // Casting on the caster for every spell: played as soon as it is cast, while the dice roll (user decision, 2026-11-07).
+  // Without a damage type, the casting is the circle of the spell's school (if it has one).
   const schoolCast = (!type && school && (kind !== "heal")) ? [schoolSign(school)] : null;
   const cast = own?.noCast ? [] : (own?.cast ?? schoolCast ?? SPELL_CASTS[castKey].animation);
-  // Sans type de dégâts (Immobilisation de personne…) : un impact magique neutre sur la cible.
+  // Without a damage type (Hold Person…): a neutral magic impact on the target.
   const impactOf = IMPACTS[type] ?? (school ? { animation: schoolRune(school), scale: 1.3, sound: SPELL_SOUNDS.magical }
     : { animation: "jb2a.impact.011.blue", scale: 0.9, sound: SPELL_SOUNDS.magical });
-  // Pas d'impact pour un soin, un utilitaire, une téléportation, ni une exception sans dégâts (son animation suffit).
+  // No impact for a heal, a utility, a teleport, or an exception without damage (its animation is enough).
   const noImpact = (own?.impact === false) || ["heal", "teleport"].includes(kind) || util || (form === "utility") || (own && !type);
   const impact = (noImpact || !impactOf) ? null
     : { animation: [impactOf.animation], scale: impactOf.scale ?? 1.2, tint: impactOf.tint ?? null, sound: impactOf.sound ?? SPELL_SOUNDS.magical };
@@ -251,9 +252,9 @@ export function chooseSpell(s) {
   };
 }
 
-/** Attaque d'arme (lot 1) ou sort (lot 2) : `{ ...choix, action: "weapon" | "spell" }`, ou null. */
+/** Weapon attack (lot 1) or spell (lot 2): `{ ...choice, action: "weapon" | "spell" }`, or null. */
 export function chooseAction(s) {
-  // Une recette complète donnée par un autre module (lot 4) : rendue comme un sort, quelle que soit l'activité.
+  // A complete recipe given by another module (lot 4): rendered as a spell, whatever the activity.
   if ( s.own ) {
     const spell = chooseSpell({ ...s, activityType: (s.activityType === "attack") ? "attack" : (s.activityType ?? "utility") });
     if ( spell ) return { ...spell, kind: s.own.kind, action: "spell" };
@@ -268,9 +269,9 @@ export function chooseAction(s) {
 }
 
 /**
- * Le déroulé d'un sort, cible par cible et projectile par projectile : `[{ token, hit, critical, impact, saved, delay }]`. `targets` :
- * `{ token, hit, critical, reason, save, times }` — `hit` null sans jet d'attaque ; `save` : `{ success }` ou null ; `times` : nombre de
- * projectiles (Projectile magique : réparti par DAS · Core).
+ * The sequence of a spell, target by target and projectile by projectile: `[{ token, hit, critical, impact, saved, delay }]`.
+ * `targets`: `{ token, hit, critical, reason, save, times }` — `hit` null without an attack roll; `save`: `{ success }` or null;
+ * `times`: number of projectiles (Magic Missile: distributed by DAS · Core).
  */
 export function spellTimeline(targets=[]) {
   const out = [];
@@ -287,13 +288,13 @@ export function spellTimeline(targets=[]) {
   return out;
 }
 
-/** Réglages d'un impact sur une sauvegarde réussie (D8). */
+/** Settings of an impact on a successful save (D8). */
 export const SAVED_IMPACT = SAVED;
 
-/* DAS · Core : quand jouer une résolution (hook `dnd5e-combat.resolution`). */
+/* DAS · Core: when to play a resolution (hook `dnd5e-combat.resolution`). */
 const AWAITING = new Set(["awaitingAttack", "awaitingReaction"]);
 
-/** Le moment de jouer une résolution, ou null : "attack" (verdict connu), "effect" (sauvegardes jetées, dégâts ou soin lancés). */
+/** The moment to play a resolution, or null: "attack" (verdict known), "effect" (saves rolled, damage or heal thrown). */
 export function resolutionMoment(resolution, event) {
   if ( !resolution?.plan || ["undone"].includes(resolution.step) ) return null;
   if ( resolution.plan.attack ) {
@@ -308,10 +309,10 @@ export function resolutionMoment(resolution, event) {
 }
 
 /* -------------------------------------------- */
-/*  Lot 3 : dégâts ajoutés au jet d'une arme      */
+/*  Lot 3: damage added to a weapon's roll        */
 /* -------------------------------------------- */
 
-/** Ce qu'il faut jouer pour un rider de DAS · Core (`sneak`…) : `{ animation[], scale, sound }`, ou null. */
+/** What to play for a DAS · Core rider (`sneak`…): `{ animation[], scale, sound }`, or null. */
 export function chooseRider(key) {
   const rider = RIDERS[key];
   if ( !rider ) return null;
@@ -319,8 +320,8 @@ export function chooseRider(key) {
 }
 
 /**
- * Le rendu propre d'un châtiment (quand ni BLFX ni AA ne le jouent) : `{ animation[], scale, sound }`, ou null. Par identifiant
- * (`SMITES`), sinon l'impact de son type de dégâts (`damageTypes` de l'objet du châtiment).
+ * A smite's own rendering (when neither BLFX nor AA plays it): `{ animation[], scale, sound }`, or null. By identifier (`SMITES`),
+ * otherwise the impact of its damage type (`damageTypes` of the smite's object).
  */
 export function chooseSmite(keys=[], damageTypes=[]) {
   const key = keys.find(k => Object.keys(SMITES).some(id => norm(id) === k));
@@ -333,14 +334,14 @@ export function chooseSmite(keys=[], damageTypes=[]) {
 }
 
 /* -------------------------------------------- */
-/*  Lot 4 : « joue comme » et recettes données    */
+/*  Lot 4: "plays like" and given recipes         */
 /* -------------------------------------------- */
 
 /**
- * Applique les exceptions par identifiant : `{ keys, own, ownKey }`. `extra` : les tables enregistrées par d'autres modules,
- * `{ identifiant: "clé anglaise" | { like } | recette }`, prioritaires sur `ALIASES`. Un « joue comme » met sa clé anglaise
- * (normalisée) en tête ; une recette devient `own`.
- * @param {string[]} keys      clés normalisées de l'objet
+ * Applies the exceptions by identifier: `{ keys, own, ownKey }`. `extra`: the tables registered by other modules,
+ * `{ identifier: "English key" | { like } | recipe }`, taking priority over `ALIASES`. A "plays like" puts its English key
+ * (normalized) first; a recipe becomes `own`.
+ * @param {string[]} keys      normalized keys of the object
  * @param {object} [extra]
  */
 export function applyAliases(keys=[], extra={}) {
@@ -354,7 +355,7 @@ export function applyAliases(keys=[], extra={}) {
   return { keys, own: entry, ownKey: hit };
 }
 
-/** Les erreurs d'une table `strikes` enregistrée (vide si elle est bonne). */
+/** The errors of a registered `strikes` table (empty if it is fine). */
 export function checkStrikes(strikes) {
   const errors = [];
   if ( strikes === undefined ) return errors;

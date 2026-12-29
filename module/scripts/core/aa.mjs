@@ -1,38 +1,37 @@
 /**
- * Automated Animations (AA, `autoanimations` 7.1.8) dans toutes les langues — ce qui se décide sans Foundry (SPEC §17).
+ * Automated Animations (AA, `autoanimations` 7.1.8) in every language — what is decided without Foundry (SPEC §17).
  *
- * AA reconnaît un objet par son **nom** (dist/autoanimations.js:15614-15706, `handleItem`) : il essaie dans l'ordre les noms
- * `overrideNames` (le nom de l'activité, puis ce que les modules ajoutent au hook `aa.getRequiredData`), le nom de l'objet, puis
- * `extraNames`. Pour chaque nom, `rinseName` (espaces retirés, minuscules) ; d'abord une entrée « correspondance exacte » dont le
- * libellé est égal au nom, sinon la première entrée — libellés les plus longs d'abord — dont le libellé rincé est **contenu** dans
- * le nom rincé, sauf si l'un de ses termes exclus l'est aussi. Un monde en français ne trouve donc rien : « Boule de feu » ne
- * contient pas « fireball ».
+ * AA recognizes an object by its **name** (dist/autoanimations.js:15614-15706, `handleItem`): it tries, in order, the names in
+ * `overrideNames` (the activity name, then what modules add on the `aa.getRequiredData` hook), the object's name, then
+ * `extraNames`. For each name, `rinseName` (spaces removed, lowercase); first an "exact match" entry whose label equals the
+ * name, otherwise the first entry — longest labels first — whose rinsed label is **contained** in the rinsed name, unless one of
+ * its excluded terms is too. A French world therefore finds nothing: « Boule de feu » does not contain "fireball".
  *
- * Le module « Automated Animation for Babele » ajoute le nom anglais (`flags.babele.originalName`, sinon l'identifiant mis en
- * forme) à `overrideNames`. Limites corrigées ici : l'identifiant mis en forme perd les apostrophes (« hunters-mark » ne contient
- * pas « hunter'smark »), le nom traduit d'une activité passe avant, l'arme de base (`baseItem`) est ignorée, et une zone échoue
- * quand le nom anglais tombe sur une entrée de corps à corps, à distance ou sur un token (AA recherche alors parmi les zones avec
- * le nom **traduit**, 15691-15696). Ici, on retrouve nous-mêmes l'entrée d'AA par des clés sans langue ni ponctuation, et on lui
- * donne son **libellé exact**, en tête : AA retombe forcément sur cette entrée.
+ * The "Automated Animation for Babele" module adds the English name (`flags.babele.originalName`, otherwise the identifier turned
+ * into a name) to `overrideNames`. Limits fixed here: the formatted identifier loses apostrophes ("hunters-mark" does not contain
+ * "hunter'smark"), an activity's translated name comes first, the base weapon (`baseItem`) is ignored, and an area fails when the
+ * English name lands on a melee, ranged or on-token entry (AA then searches the area entries with the **translated** name,
+ * 15691-15696). Here we find AA's entry ourselves with keys that have no language or punctuation, and hand it its **exact
+ * label**, first: AA is bound to land on that entry.
  */
 
-/** Une clé de comparaison : sans accents, minuscules, lettres et chiffres seulement (« Hunter's Mark » → « huntersmark »). */
+/** A comparison key: no accents, lowercase, letters and digits only ("Hunter's Mark" → "huntersmark"). */
 export function normalize(text) {
   return String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-/** Le `rinseName` d'AA (15512). */
+/** AA's `rinseName` (15512). */
 export const rinse = text => String(text ?? "").replace(/\s+/g, "").toLowerCase();
 
-/** Les menus de l'Auto-Rec d'AA, dans l'ordre où il les fusionne (15519, `sortAndFilterMenus`). */
+/** AA's Auto-Rec menus, in the order it merges them (15519, `sortAndFilterMenus`). */
 export const MENUS = Object.freeze(["melee", "range", "ontoken", "templatefx", "aura", "preset"]);
 
-/** Les menus où une zone posée peut trouver son entrée sans que AA la recherche une seconde fois (15691). */
+/** The menus where a placed area can find its entry without AA searching a second time (15691). */
 export const AREA_MENUS = Object.freeze(["templatefx", "aura", "preset"]);
 
 /**
- * Les entrées de ces menus, triées comme AA les trie : libellé le plus long d'abord (sans espaces), tri stable.
- * @param {Record<string, object[]>} settings   `{ melee: [...], range: [...], ... }` (réglages `aaAutorec-<menu>`)
+ * The entries of these menus, sorted as AA sorts them: longest label first (spaces removed), stable sort.
+ * @param {Record<string, object[]>} settings   `{ melee: [...], range: [...], ... }` (`aaAutorec-<menu>` settings)
  * @param {string[]} [menus]
  */
 export function sortedEntries(settings, menus=MENUS) {
@@ -40,7 +39,7 @@ export function sortedEntries(settings, menus=MENUS) {
   return all.sort((a, b) => b.label.replace(/\s+/g, "").length - a.label.replace(/\s+/g, "").length);
 }
 
-/** La recherche d'AA pour un nom (15528, `allMenuSearch`), sur des entrées déjà triées. Rend l'entrée, ou null. */
+/** AA's search for a name (15528, `allMenuSearch`), on already sorted entries. Returns the entry, or null. */
 export function aaSearch(entries, name) {
   if ( !name ) return null;
   const rinsed = rinse(name);
@@ -51,8 +50,8 @@ export function aaSearch(entries, name) {
 }
 
 /**
- * Ce qu'AA trouvera de lui-même avec ces noms (activité, objet…), zone comprise : une entrée de corps à corps, à distance ou sur
- * token trouvée pour une zone le fait rechercher parmi les zones avec le nom de l'objet seul. Rend l'entrée, ou null.
+ * What AA will find on its own with these names (activity, object…), area included: a melee, ranged or on-token entry found for an
+ * area makes it search the area entries with the object name alone. Returns the entry, or null.
  * @param {Record<string, object[]>} settings
  * @param {{ names: string[], itemName: string, isTemplate?: boolean }} use
  */
@@ -67,8 +66,8 @@ export function aaNative(settings, { names=[], itemName="", isTemplate=false }) 
 }
 
 /**
- * Notre recherche, sur des clés normalisées : d'abord une entrée « exacte » dont le libellé normalisé est la clé, sinon la première
- * (libellés les plus longs d'abord) dont le libellé normalisé est contenu dans la clé, termes exclus respectés.
+ * Our search, on normalized keys: first an "exact" entry whose normalized label is the key, otherwise the first one (longest labels
+ * first) whose normalized label is contained in the key, excluded terms honored.
  */
 export function keySearch(entries, key) {
   if ( !key ) return null;
@@ -82,15 +81,15 @@ export function keySearch(entries, key) {
 }
 
 /**
- * Les clés anglaises d'un objet, dans l'ordre où on les essaie (normalisées, sans doublon, sans celles qu'AA a déjà : le nom
- * affiché lui-même).
- *  1. le nom anglais de l'activité (traduit : retrouvé dans la table de la langue), comme AA qui essaie l'activité d'abord ;
- *  2. `flags.babele.originalName` (Babele le pose sur tout document traduit) ;
- *  3. le nom anglais de l'objet dans la table de la langue (`module/names/<langue>.json`) ;
- *  4. l'identifiant dnd5e (tiré du nom anglais pour le SRD et les livres officiels) ;
- *  5. l'arme, l'armure ou l'outil de base (`system.type.baseItem` : « longsword »).
+ * The English keys of an object, in the order they are tried (normalized, no duplicate, without those AA already has: the displayed
+ * name itself).
+ *  1. the activity's English name (translated: found in the language table), like AA which tries the activity first;
+ *  2. `flags.babele.originalName` (Babele sets it on every translated document);
+ *  3. the object's English name from the language table (`module/names/<language>.json`);
+ *  4. the dnd5e identifier (derived from the English name for the SRD and the official books);
+ *  5. the base weapon, armor or tool (`system.type.baseItem`: "longsword").
  * @param {{ name?: string, activityName?: string, babeleName?: string, identifier?: string, baseItem?: string }} item
- * @param {Record<string, string>} [names]   nom normalisé dans la langue du monde → nom anglais
+ * @param {Record<string, string>} [names]   normalized name in the world's language → English name
  */
 export function englishKeys({ name="", activityName="", babeleName="", identifier="", baseItem="" }={}, names={}) {
   const own = new Set([normalize(name), normalize(activityName)]);
@@ -108,11 +107,11 @@ export function englishKeys({ name="", activityName="", babeleName="", identifie
 }
 
 /**
- * Le libellé d'entrée à donner à AA, ou null s'il n'y a rien à faire.
- * - Si AA trouve déjà une entrée avec ses propres noms (une entrée en français du MJ, un nom identique), on le laisse faire.
- * - Sinon, la première clé anglaise qui trouve une entrée ; pour une zone, parmi les seules entrées de zone (AA échouerait sur les
- *   autres, voir plus haut).
- * @param {Record<string, object[]>} settings   les menus de l'Auto-Rec d'AA
+ * The entry label to give AA, or null if there is nothing to do.
+ * - If AA already finds an entry with its own names (a French entry from the GM, an identical name), leave it to it.
+ * - Otherwise, the first English key that finds an entry; for an area, among area entries only (AA would fail on the others, see
+ *   above).
+ * @param {Record<string, object[]>} settings   AA's Auto-Rec menus
  * @param {{ keys: string[], nativeNames: string[], itemName: string, isTemplate?: boolean }} use
  * @returns {{ label: string, menu: string, key: string } | null}
  */
@@ -127,9 +126,9 @@ export function resolveLabel(settings, { keys=[], nativeNames=[], itemName="", i
 }
 
 /**
- * SPEC §21.2 et §21.5 D1–D2 (lot 5) : une entrée livrée par AA porte `metaData: { default: true }` ; son menu retire `metaData` d'une
- * entrée qu'il enregistre (dist/autoanimations.js, `delete $animation.metaData`), donc une entrée ajoutée ou modifiée par le MJ ne l'a
- * plus. AA n'est plus nécessaire : seules ses animations **personnalisées** passent avant BLFX et ce module.
+ * SPEC §21.2 and §21.5 D1–D2 (lot 5): an entry shipped by AA carries `metaData: { default: true }`; its menu strips `metaData` from
+ * an entry it saves (dist/autoanimations.js, `delete $animation.metaData`), so an entry added or edited by the GM no longer has it.
+ * AA is no longer required: only its **custom** animations come before BLFX and this module.
  */
 export const isDefaultEntry = entry => entry?.metaData?.default === true;
 

@@ -1,11 +1,11 @@
 /**
- * Les effets de zone (SPEC §15) — ce qui se décide sans Foundry : quel préréglage pour une zone, et BLFX la jouera-t-il ?
+ * Area effects (SPEC §15) — what is decided without Foundry: which preset for an area, and will BLFX play it?
  */
 import { slugify } from "./blfx.mjs";
 
 /**
- * Le préréglage Token Magic d'une zone : par identifiant du sort d'abord, puis par le premier type de dégâts qui en a un, puis le
- * soin. Rend `{ key, preset, tint, opacity }` ou null.
+ * The Token Magic preset of an area: by spell identifier first, then by the first damage type that has one, then healing.
+ * Returns `{ key, preset, tint, opacity }` or null.
  * @param {{ identifier?: string, damageTypes?: string[], healing?: boolean }} what
  * @param {{ byIdentifier: object, byDamage: object }} tables
  */
@@ -19,12 +19,12 @@ export function areaPreset({ identifier=null, damageTypes=[], healing=false }={}
 }
 
 /**
- * BLFX animera-t-il cet item ? Sa clé comme BLFX la calcule (`BlfxMacroExecutor.getBaseItem`) : l'arme de base, sinon l'identifiant
- * s'il est dans sa table, sinon le nom en slug ; un identifiant `blfx-…` est toujours à lui ; et l'Auto-Rec personnalisée
- * (nos entrées, par identifiant).
- * @param {object|null} map          `ANIMATION_MAP` de BLFX (scripts/animationMap.js), ou null s'il n'est pas lisible
+ * Will BLFX animate this item? Its key as BLFX computes it (`BlfxMacroExecutor.getBaseItem`): the base weapon, otherwise the
+ * identifier if it is in its table, otherwise the name as a slug; a `blfx-…` identifier is always its own; and the custom
+ * Auto-Rec (our entries, by identifier).
+ * @param {object|null} map          BLFX's `ANIMATION_MAP` (scripts/animationMap.js), or null if it cannot be read
  * @param {{ type: string, name: string, identifier?: string, baseItem?: string }} item
- * @param {{ custom?: Set<string>|string[] }} [options]   identifiants de l'Auto-Rec personnalisée
+ * @param {{ custom?: Set<string>|string[] }} [options]   identifiers of the custom Auto-Rec
  */
 export function blfxKnows(map, { type, name, identifier=null, baseItem=null }, { custom=[] }={}) {
   if ( identifier?.startsWith("blfx-") ) return true;

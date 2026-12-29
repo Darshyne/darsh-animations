@@ -1,22 +1,22 @@
 /**
- * L'image animée JB2A sur le token d'une invocation (data/summon-art.mjs, core/summon-art.mjs, SPEC §26), chez le client qui invoque.
+ * The animated JB2A image on a summon's token (data/summon-art.mjs, core/summon-art.mjs, SPEC §26), on the summoning client.
  * The image goes into the token's data before the token exists (`dnd5e.summonToken`): changed right after its creation, while the core draws
  * it for the first time, it made the core read a mesh that is not there yet, an error in the console of any client. When the compendium's
  * actor is not loaded in time, the image waits for that first drawing (`dnd5e.postSummon`), where the choice of a variant is offered.
  * Known limit: that wait only looks at the drawing on the client that summons — on a slower one the update can still come before its own
  * first drawing, with the same error. A summon picked « by CR » has no profile uuid and always takes that way.
  *
- * 1. rien si le réglage de monde `summonArt` est coupé, si le domaine « Invocations » est coupé ou si JB2A n'y est pas une source
- *    (fenêtre « Sources d'animation »), ou si le sort n'a pas d'entrée dans la table ;
- * 2. rien si le MJ a choisi l'image lui-même — critère : l'acteur invoqué doit venir d'un COMPENDIUM (profil pointant vers un acteur du
- *    monde = choix du MJ), et l'image du token posé doit être celle de cet acteur de compendium (une copie du monde dont le MJ a changé
- *    l'image de token, ou un autre module qui l'a changée, donne une autre image : on n'y touche pas) ;
- * 3. sinon : les variantes que la base de Sequencer offre (JB2A gratuit, ou Premium), la dernière que ce personnage a choisie pour ce
- *    sort (drapeau sur l'acteur qui lance), sinon celle de la table ; elle est posée tout de suite, sur ces tokens seulement — jamais
- *    l'acteur du compendium ni un acteur du monde —, puis, s'il y a plus d'une variante et que le réglage client `summonArtAsk` est
- *    allumé, une petite fenêtre propose d'en choisir une autre (ui/summon-art-window.mjs), « Comme la dernière invocation » en premier.
+ * 1. nothing if the world setting `summonArt` is off, if the "Summons" domain is off or if JB2A is not a source there ("Animation
+ *    sources" window), or if the spell has no entry in the table;
+ * 2. nothing if the GM chose the image themself — criterion: the summoned actor must come from a COMPENDIUM (a profile pointing to a
+ *    world actor = the GM's choice), and the placed token's image must be that of this compendium actor (a world copy whose token
+ *    image the GM changed, or another module that changed it, gives another image: leave it alone);
+ * 3. otherwise: the variants Sequencer's database offers (free JB2A, or Premium), the last one this character chose for this spell
+ *    (flag on the casting actor), otherwise the table's; it is set right away, on these tokens only — never the compendium actor nor
+ *    a world actor —, then, if there is more than one variant and the client setting `summonArtAsk` is on, a small window offers to
+ *    choose another (ui/summon-art-window.mjs), « Comme la dernière invocation » first.
  *
- * BLFX ne change pas l'image du token (son « After Summon » joue une apparition) : l'image se pose avec ou sans lui.
+ * BLFX does not change the token's image (its "After Summon" plays an appearance): the image is set with or without it.
  */
 
 import { MODULE_ID } from "./shared.mjs";
@@ -30,13 +30,13 @@ export const SUMMON_ART_ASK = "summonArtAsk";
 
 const on = () => game.settings.get(MODULE_ID, SUMMON_ART_SETTING) !== false;
 
-/** Les variantes de cette entrée dans la base de Sequencer chargée. */
+/** The variants of this entry in the loaded Sequencer database. */
 export function variantsFor(entry) {
   const flat = globalThis.Sequencer?.Database?.flattenedEntriesAdvanced ?? [];
   return variantsOf(entry, flat);
 }
 
-/** La dernière variante que cet acteur a choisie pour ce sort (clé de la table). */
+/** The last variant this actor chose for this spell (table key). */
 const lastOf = (actor, key) => actor?.getFlag?.(MODULE_ID, `summonArt.${key}`) ?? null;
 
 async function remember(actor, key, name) {
@@ -45,7 +45,7 @@ async function remember(actor, key, name) {
   catch(err) { console.warn(`${MODULE_ID} | summon art: could not remember the choice`, err); }
 }
 
-/** Pose cette variante sur ces tokens (une seule mise à jour de la scène). */
+/** Sets this variant on these tokens (a single scene update). */
 export async function applyVariant(entry, variant, tokens) {
   const byScene = new Map();
   for ( const token of tokens ) {
@@ -79,7 +79,7 @@ const chosenByGM = (token, source) => !isOriginalArt({ tokenSrc: artOn(token)?.f
   sourceImg: source.img, defaultToken: CONST.DEFAULT_TOKEN });
 
 /**
- * Pourquoi ce token ne prend pas l'image (texte court), ou null s'il la prend. `source` : l'acteur du compendium d'origine.
+ * Why this token does not take the image (short text), or null if it does. `source`: the original compendium actor.
  */
 function refusal(token, source) {
   if ( !token?.canUserModify?.(game.user, "update") ) return "this user cannot update the token";
@@ -122,14 +122,14 @@ function onSummonToken(activity, profile, tokenData) {
 }
 
 /**
- * Ce qui sera posé pour cette invocation : `{ entry, variants, chosen, tokens, actor }`, ou `{ skipped }`.
+ * What will be set for this summon: `{ entry, variants, chosen, tokens, actor }`, or `{ skipped }`.
  */
 export async function planSummonArt(activity, profile, tokens, { force=false }={}) {
   const { entry, skipped } = entryFor(activity, force);
   if ( skipped ) return { skipped };
   const placed = (tokens ?? []).map(t => t?.document ?? t).filter(t => t?.documentName === "Token");
   if ( !placed.length ) return { skipped: "no summoned token" };
-  // Profil : l'acteur choisi dans le sort. Mode « par FP » : pas d'UUID, celle d'où vient la copie du monde.
+  // Profile: the actor chosen in the spell. "By CR" mode: no UUID, the one the world copy comes from.
   const sourceUuid = profile?.uuid || placed[0].actor?._stats?.compendiumSource;
   if ( !isCompendiumUuid(sourceUuid) ) return { skipped: "summoned actor is the GM's own world actor" };
   const source = await fromUuid(sourceUuid);
@@ -187,9 +187,9 @@ export function registerSummonArt() {
 }
 
 /**
- * Pour vérifier en jeu (connecteur MCP) : pose l'image d'un sort sur un token de la scène affichée, sans invocation ni fenêtre.
- * `identifier` (défaut : celui de la table qui correspond à l'acteur), `variant` (nom Sequencer, défaut : celui de la table),
- * `restore: true` pour remettre l'image d'avant. Ne vérifie pas le critère « image du MJ » (c'est l'affaire de `onSummoned`).
+ * To check in game (MCP connector): sets a spell's image on a token of the viewed scene, without summoning or a window.
+ * `identifier` (default: the table's that matches the actor), `variant` (Sequencer name, default: the table's),
+ * `restore: true` to put back the previous image. Does not check the "GM image" criterion (that is `onSummoned`'s business).
  */
 export async function previewSummonArt({ tokenId, identifier, variant=null, restore=false }={}) {
   const token = canvas.scene?.tokens.get(tokenId);
@@ -209,7 +209,7 @@ export async function previewSummonArt({ tokenId, identifier, variant=null, rest
   return { applied: chosen.name, file: chosen.file, variants: variants.length };
 }
 
-/** Les variantes offertes pour un sort sur ce client (pour les scénarios et le connecteur). */
+/** The variants offered for a spell on this client (for the scenarios and the connector). */
 export function summonArtVariants({ identifier }={}) {
   const entry = artEntry(identifier);
   if ( !entry ) return { error: `no summon art for ${identifier}` };

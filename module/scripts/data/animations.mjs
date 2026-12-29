@@ -1,48 +1,48 @@
 /**
- * Les animations, par identifiant dnd5e (`item.system.identifier`) : c'est la seule clé qui ne dépend pas de la langue.
- * La synchronisation retrouve dans le monde et les compendiums de SOURCES les items qui portent ces identifiants, et range
- * chaque animation sous leur nom et celui de leur activité, comme BLFX les cherche.
+ * The animations, by dnd5e identifier (`item.system.identifier`): the only key that does not depend on the language.
+ * Synchronization finds, in the world and the SOURCES compendiums, the items that carry these identifiers, and files each
+ * animation under their name and their activity's, as BLFX looks them up.
  *
- * Une animation :
- *   trigger      déclencheur BLFX : afterAttack, afterThrown, afterDamage, afterItemUse, afterActiveEffects, afterSummon,
+ * An animation:
+ *   trigger      BLFX trigger: afterAttack, afterThrown, afterDamage, afterItemUse, afterActiveEffects, afterSummon,
  *                createTemplate (core/blfx.mjs, TRIGGERS)
- *   activity     facultatif : seulement les activités de ce type (attack, save, damage, heal, utility, summon…)
- *   activityId   facultatif : seulement cette activité (son id), quand l'item en a plusieurs du même type (Conduit divin)
- *   et SOIT
- *   alias        « type.clé » d'une animation que BLFX a déjà (weapon.claw, feat.deathly-touch, spell.command) ;
- *                aliasTrigger si son déclencheur diffère du nôtre. Seulement vers une macro VÉRIFIÉE purement visuelle :
- *                certaines de BLFX écrivent (la fuite brumeuse du vampire supprime le token, le changement de forme change
- *                son image, `demonicRestoration` le cache) — voir SPEC §3.
- *   SOIT
- *   template     un modèle de l'éditeur BLFX (core/blfx.mjs, TEMPLATES) et
- *   params       les constantes du modèle à changer (ANIMATION1, SOUND2, ENABLED3…) ; noms d'animation et de son pris
- *                dans le catalogue BLFX (`npm run catalogue` → prive/docs/catalogue-blfx.json, non publié), ou un groupe
- *                de longueurs (rayon : Sequencer choisit selon la distance)
- *   note         facultatif : pourquoi ce choix
+ *   activity     optional: only the activities of this type (attack, save, damage, heal, utility, summon…)
+ *   activityId   optional: only this activity (its id), when the item has several of the same type (Channel Divinity)
+ *   and EITHER
+ *   alias        "type.key" of an animation BLFX already has (weapon.claw, feat.deathly-touch, spell.command);
+ *                aliasTrigger if its trigger differs from ours. Only towards a macro VERIFIED to be purely visual:
+ *                some of BLFX's write (the vampire's misty escape deletes the token, shape change alters its image,
+ *                `demonicRestoration` hides it) — see SPEC §3.
+ *   OR
+ *   template     a BLFX editor template (core/blfx.mjs, TEMPLATES) and
+ *   params       the template constants to change (ANIMATION1, SOUND2, ENABLED3…); animation and sound names taken from the
+ *                BLFX catalogue (`npm run catalogue` → prive/docs/catalogue-blfx.json, not published), or a group of lengths
+ *                (ray: Sequencer chooses according to the distance)
+ *   note         optional: why this choice
  *
- * Choix des déclencheurs avec le moteur de combat :
- *  - une zone posée (sort, souffle, zone « sur soi » que le moteur pose d'office) → createTemplate, BLFX joue sur la région ;
- *  - une RÉACTION à zone n'a pas de région (le moteur l'utilise sans gabarit, `measuredTemplate: false`) → afterItemUse,
- *    animation sur soi, à l'échelle de la zone (rayon de 18 m = 24 cases de diamètre pour un token d'une case) ;
- *  - une attaque → afterAttack (BLFX attend la fin des dés) ; une sauvegarde sans zone → afterItemUse sur les cibles.
+ * Choosing triggers with the combat engine:
+ *  - a placed area (spell, breath, area "on self" that the engine places automatically) → createTemplate, BLFX plays on the region;
+ *  - a REACTION with an area has no region (the engine uses it without a template, `measuredTemplate: false`) → afterItemUse,
+ *    animation on self, at the area's scale (18 m radius = 24 squares in diameter for a one-square token);
+ *  - an attack → afterAttack (BLFX waits for the dice to finish); a save without an area → afterItemUse on the targets.
  *
- * D'autres modules ajoutent leurs propres entrées (créatures d'une campagne, options d'un supplément) sans toucher à ce
- * fichier : hook `darsh-animations.register` ou `api.register` (runtime/registry.mjs).
+ * Other modules add their own entries (a campaign's creatures, a supplement's options) without touching this file: the
+ * `darsh-animations.register` hook or `api.register` (runtime/registry.mjs).
  */
 
-/** Les compendiums parcourus en plus des items du monde (acteurs et items isolés). */
+/** The compendiums browsed on top of the world items (actors and standalone items). */
 export const SOURCES = Object.freeze([
   "dnd-ravenloft-horrors-within.actors",
   "dnd-ravenloft-horrors-within.options",
   "dnd-ravenloft-horrors-within.items",
   "dnd-ravenloft-horrors-within.bastions",
   "dnd-players-handbook.spells",
-  // Le Conduit divin et la Calcination des morts-vivants du Clerc (aptitudes de classe).
+  // The Cleric's Channel Divinity and Sear Undead (class features).
   "dnd-players-handbook.classes",
-  // Les lanternes (PHB 2024, SRD de dnd5e) : leurs entrées remplacent la macro intégrée de BLFX dès qu'une fiche en reçoit une.
+  // The lanterns (PHB 2024, dnd5e SRD): their entries replace BLFX's built-in macro as soon as a sheet receives one.
   "dnd-players-handbook.equipment",
-  // Le SRD 2024 de dnd5e : les mêmes sorts, aptitudes de classe et objets sous les mêmes noms anglais, pour un monde sans le
-  // Manuel des joueurs (sans eux, la synchronisation ne trouvait que les items déjà posés sur des fiches).
+  // The dnd5e 2024 SRD: the same spells, class features and objects under the same English names, for a world without the
+  // Player's Handbook (without them, synchronization only found the items already placed on sheets).
   "dnd5e.spells24",
   "dnd5e.classes24",
   "dnd5e.equipment24",
@@ -50,40 +50,40 @@ export const SOURCES = Object.freeze([
 ]);
 
 /* -------------------------------------------- */
-/*  Gestes récurrents                           */
+/*  Recurring moves                              */
 /* -------------------------------------------- */
 
 const sound = (n, file) => file ? { [`SOUND_ENABLED${n}`]: true, [`SOUND${n}`]: file } : {};
 
-/** Une entrée de modèle : `extra` donne d'autres constantes du modèle, et éventuellement sa `note`. */
+/** A template entry: `extra` gives other template constants, and possibly its `note`. */
 const entry = (trigger, template, params, { note, ...extra }={}) =>
   ({ trigger, template, ...(note ? { note } : {}), params: { ...params, ...extra } });
 
-/** Une animation sur le lanceur (modèle « On Target or Token », partie 1), rien sur les cibles. */
+/** An animation on the caster ("On Target or Token" template, part 1), nothing on the targets. */
 const onSelf = (animation, file, scale=2, extra={}) => entry("afterItemUse", "target",
   { ANIMATION1: animation, SCALE1: scale, ENABLED1: true, ...sound(1, file), ENABLED2: false, ENABLED3: false }, extra);
 
-/** Une animation sur chaque cible (partie 3), avec un rayon depuis le lanceur si `beam`. */
+/** An animation on each target (part 3), with a ray from the caster if `beam`. */
 const onTargets = (animation, file, { beam=null, scale=2, trigger="afterItemUse" }={}) => ({ trigger, template: "target",
   params: { ENABLED1: false, ...(beam ? { ENABLED2: true, ANIMATION2: beam } : { ENABLED2: false }),
     ENABLED3: true, ANIMATION3: animation, SCALE3: scale, ...sound(3, file) } });
 
-/** Une explosion sur la zone posée autour du lanceur (cercle), sans lancement ni rayon. */
+/** A burst on the area placed around the caster (circle), with no throw or ray. */
 const burst = (animation, file, extra={}) => entry("createTemplate", "circle",
   { ENABLED1: false, ENABLED2: false, ENABLED3: true, ANIMATION3: animation, ...sound(3, file) }, extra);
 
-/** Un cône depuis le lanceur. */
+/** A cone from the caster. */
 const cone = (animation, file, extra={}) => entry("createTemplate", "cone",
   { ENABLED1: false, ENABLED3: true, ANIMATION3: animation, ...sound(3, file) }, extra);
 
-/** Une ligne depuis le lanceur. */
+/** A line from the caster. */
 const line = (animation, file, extra={}) => entry("createTemplate", "line",
   { ENABLED1: false, ENABLED2: false, ENABLED3: true, ANIMATION3: animation, ...sound(3, file) }, extra);
 
 /**
- * Renvoi des morts-vivants (Conduit divin du Clerc) : le moteur de combat le lance sans zone, sur les morts-vivants choisis dans sa liste
- * (son SPEC §293) — un anneau de rayons sacrés sur le clerc (9 m), puis sur chaque cible un éclat de lumière sacrée, ou la flamme sacrée
- * de la Calcination (dégâts radiants).
+ * Turn Undead (the Cleric's Channel Divinity): the combat engine casts it without an area, on the undead chosen in its list (its
+ * SPEC §293) — a ring of sacred rays on the cleric (9 m), then on each target a burst of sacred light, or the sacred flame of Sear
+ * Undead (radiant damage).
  */
 const turnUndead = (activityId, sear) => ({ trigger: "afterItemUse", template: "target", activity: "save", activityId,
   note: sear ? "Sear Undead: holy ring on the cleric, sacred flame on each undead" : "Turn Undead: holy ring on the cleric, holy light on each undead",
@@ -93,14 +93,14 @@ const turnUndead = (activityId, sear) => ({ trigger: "afterItemUse", template: "
     ...sound(3, sear ? "blfx.sound.spell.sacred_flame1.impact.1" : "blfx.sound.misc.impact.radiant1.1") } });
 
 /**
- * Une invocation (modèle « Summon » de BLFX, déclencheur « After Summon ») : un tourbillon sur le lanceur, puis la créature apparaît
- * (partie 3 : `HIDDEN_TARGET3`, BLFX la cache et la révèle dans l'éclat). Pas de rayon (partie 2).
+ * A summon (BLFX "Summon" template, "After Summon" trigger): a whirlwind on the caster, then the creature appears (part 3:
+ * `HIDDEN_TARGET3`, BLFX hides it and reveals it in the burst). No ray (part 2).
  */
 const summon = (cast, castSound, appear, appearSound, { scale=2, note }={}) => entry("afterSummon", "summon",
   { ENABLED1: true, ANIMATION1: cast, SCALE1: 2, ...sound(1, castSound), ENABLED2: false,
     ENABLED3: true, ANIMATION3: appear, SCALE3: scale, ...sound(3, appearSound) }, note ? { note } : {});
 
-/** Une animation d'attaque que BLFX a déjà (arme, attaque naturelle). */
+/** An attack animation BLFX already has (weapon, natural attack). */
 const strike = (alias, extra={}) => ({ trigger: "afterAttack", activity: "attack", alias, ...extra });
 
 /**
@@ -147,60 +147,61 @@ const sigilOnTargets = ({ intro=true, ...extra }={}) => {
 };
 
 /* -------------------------------------------- */
-/*  La table                                    */
+/*  The table                                     */
 /* -------------------------------------------- */
 
 export const ANIMATIONS = Object.freeze({
 
-  /* ---- Prêtre (Monster Manual 2024) ---- */
+  /* ---- Priest (Monster Manual 2024) ---- */
   "radiant-flame": [strike("spell.guiding-bolt", { note: "ranged radiant bolt" })],
 
   /* ---- Dretch (Monster Manual 2024) ---- */
-  // Nuage fétide : l'émanation de 3 m que le moteur pose d'office autour du Dretch, retirée dès les sauvegardes jouées — une bouffée
-  // de gaz qui se joue une fois (l'animation de Nuage puant de BLFX est une boucle, coupée avec la région).
+  // Stinking cloud: the 3 m emanation the engine places automatically around the Dretch, removed as soon as the saves are played — a
+  // puff of gas that plays once (BLFX's Stinking Cloud animation is a loop, cut with the region).
   "fetid-cloud": [burst("blfx.spell.template.circle.dust.puff.poison.gas.smoke.radial.1.color1", "blfx.sound.ability.breath.1",
     { note: "puff of poison gas over the emanation" })],
 
-  /* ---- Lanternes (Manuel des joueurs, SRD) ---- */
-  // Le moteur de combat les allume (effet lumineux, durée, huile, main libre : son SPEC §121). L'Auto-Rec intégrée de BLFX les
-  // reconnaît par leur identifiant et ÉCRIT la lumière du token (`EquipmentMacros.lanternBullseyeUse`, macros/equipment/
-  // equipmentMacros.js:150) : en double avec l'effet du moteur. L'Auto-Rec personnalisée passe avant l'intégrée
-  // (BlfxMacroExecutor.js:194) — ces entrées la remplacent par un simple éclat de lumière sur le porteur, sans rien écrire.
+  /* ---- Lanterns (Player's Handbook, SRD) ---- */
+  // The combat engine lights them (light effect, duration, oil, free hand: its SPEC §121). BLFX's built-in Auto-Rec recognizes them
+  // by identifier and WRITES the token's light (`EquipmentMacros.lanternBullseyeUse`, macros/equipment/equipmentMacros.js:150):
+  // duplicating the engine's effect. The custom Auto-Rec comes before the built-in one (BlfxMacroExecutor.js:194) — these entries
+  // replace it with a simple flash of light on the bearer, writing nothing.
   ...Object.fromEntries(["lantern-hooded", "lantern-bullseye", "bullseye-lantern"].map(id => [id, [{
     ...onSelf("blfx.spell.cast.light_flare.1.center.color1", null, 1), activity: "utility",
     note: "replaces BLFX's built-in lantern macro, which writes the token light (the combat engine owns it)" }]])),
 
-  /* ---- Murs posés par points (runtime/walls.mjs) ---- */
-  // BLFX reconnaît le Mur de vent à la pose de son gabarit et l'étire sur la région du moteur, d'elle à elle-même (« stretching over
-  // a distance of 0 ») — en double avec le mur que nous dessinons (data/walls.mjs). L'Auto-Rec personnalisée passe avant l'intégrée
-  // (BlfxMacroExecutor.js:194) : au même déclencheur, une bourrasque sur le lanceur.
+  /* ---- Walls placed by points (runtime/walls.mjs) ---- */
+  // BLFX recognizes Wind Wall when its template is placed and stretches it over the engine's region, from itself to itself
+  // ("stretching over a distance of 0") — duplicating the wall we draw (data/walls.mjs). The custom Auto-Rec comes before the
+  // built-in one (BlfxMacroExecutor.js:194): on the same trigger, a gust on the caster.
   "wind-wall": [{ ...entry("createTemplate", "target", { ANIMATION1: "blfx.misc.nature.air.wind.1.color1", SCALE1: 1.5, ENABLED1: true,
     ENABLED2: false, ENABLED3: false }), note: "replaces BLFX's built-in template animation: the wall itself is drawn along its points" }],
-  // BLFX 3.5.4 reconnaît aussi le Mur de feu : à la pose de son gabarit, un mur de 60 ft qui ne suit pas le tracé ; aux dégâts, un
-  // impact en double du nôtre (data/walls.mjs, `hit`). Ces deux déclencheurs : rien. Son animation de lancement reste ; son retrait
-  // (`destroyTemplate`) écoute `destroyMeasuredTemplate` (bossLootFx.js:77), que nos régions ne déclenchent pas.
+  // BLFX 3.5.4 also recognizes Wall of Fire: when its template is placed, a 60 ft wall that does not follow the path; on damage, an
+  // impact duplicating ours (data/walls.mjs, `hit`). These two triggers: nothing. Its casting animation remains; its removal
+  // (`destroyTemplate`) listens to `destroyMeasuredTemplate` (bossLootFx.js:77), which our regions do not fire.
   "wall-of-fire": ["createTemplate", "afterDamage"].map(trigger => ({ ...entry(trigger, "target",
     { ENABLED1: false, ENABLED2: false, ENABLED3: false }), note: "silences BLFX's built-in wall: drawn along its points, hits played on damage" })),
 
   /* ---- Dhampir (Ravenloft) ---- */
-  // Morsure vampirique : les crocs et le son de morsure de BLFX sur la cible, à l'attaque seulement (pas sur les activités Absorption
-  // et Vigueur). Pas d'alias vers « blfx-bite-vampire » : sa partie afterDamage pose un effet de PV max réduits (Morsure infectieuse
-  // du vampire de Boss Loot), le moteur s'occupe du drain. L'item du module premium n'a pas d'identifiant : dnd5e le tire du nom à
-  // la création, traduit ou non — d'où les deux clés.
+  // Vampiric bite: BLFX's fangs and bite sound on the target, on the attack only (not on the Drain and Vigor activities). No alias
+  // to "blfx-bite-vampire": its afterDamage part places a reduced max HP effect (Boss Loot vampire's Infectious Bite), the engine
+  // handles the drain. The premium module's item has no identifiant: dnd5e derives it from the name at creation, translated or not —
+  // hence the two keys.
   ...Object.fromEntries(["vampiric-bite", "morsure-vampirique"].map(id => [id, [{ ...onTargets("blfx.ability.bite1.fangs1.attack1.color1",
     "blfx.sound.ability.bite.1", { scale: 1.5, trigger: "afterAttack" }), activity: "attack", note: "dhampir bite: fangs on the target" }]])),
 
-  /* ---- Clerc (Manuel des joueurs) ---- */
-  // BLFX n'anime ni le Renvoi ni la Calcination. Le Conduit divin a deux activités de sauvegarde (Étincelle divine, Renvoi) : celle du
-  // Renvoi seule. Le SRD de dnd5e 6.1 retire l'activité de l'item Calcination et en fait une troisième activité du Conduit divin,
-  // « Sear Undead » (rprxorXdFoHbRERZ) ; les fiches du Manuel et du SRD 6.0 gardent l'ancienne (fW3U8L8Ca9a6O9Wx) : les deux sont animées.
+  /* ---- Cleric (Player's Handbook) ---- */
+  // BLFX animates neither Turn Undead nor Sear Undead. Channel Divinity has two save activities (Divine Spark, Turn Undead): the
+  // Turn one alone. The dnd5e 6.1 SRD removes the activity from the Sear Undead item and makes it a third activity of Channel
+  // Divinity, "Sear Undead" (rprxorXdFoHbRERZ); the Handbook and SRD 6.0 sheets keep the old one (fW3U8L8Ca9a6O9Wx): both are
+  // animated.
   "channel-divinity": [turnUndead("aOptL5pMaj3WtR8S", false), turnUndead("rprxorXdFoHbRERZ", true)],
   "channel-divinity-cleric": [turnUndead("aOptL5pMaj3WtR8S", false), turnUndead("rprxorXdFoHbRERZ", true)],
   "sear-undead": [turnUndead("fW3U8L8Ca9a6O9Wx", true)],
 
-  /* ---- Invocations sans animation BLFX (issue dnd5e-combat#38) ---- */
-  // BLFX 3.5.4 anime à la pose (« After Summon ») Bête, Fée, Mort-vivant, Aberration, Élémentaire, Construct, Animation des morts…
-  // (animationMap.js), pas ces sorts-ci : la créature apparaissait sans rien. Le profil choisi (Vengeur / Défenseur…) ne change rien.
+  /* ---- Summons without a BLFX animation (issue dnd5e-combat#38) ---- */
+  // BLFX 3.5.4 animates on placement ("After Summon") Beast, Fey, Undead, Aberration, Elemental, Construct, Animate Dead…
+  // (animationMap.js), not these spells: the creature appeared with nothing. The chosen profile (Avenger / Defender…) changes nothing.
   // BLFX 3.6.3 animates Summon Celestial, Summon Dragon, Conjure Elemental, Animate Objects and Commune itself: ours yield to it.
   "summon-celestial": untilBlfx([summon("blfx.spell.cast.swirl1.magic1.light_wheels.1.color1", "blfx.sound.spell.cast.bless.1",
     "blfx.spell.cast.impact.holy_light2.color1", "blfx.sound.misc.impact.radiant1.1", { note: "celestial spirit: holy light" })]),
@@ -215,7 +216,7 @@ export const ANIMATIONS = Object.freeze({
   "create-undead": [summon("blfx.spell.template.circle.school.necromancy1.loop.color1", "blfx.sound.spell.summon_undead1.complete.1",
     "blfx.spell.impact.damage.necrotic.1.color1", null, { note: "undead rising" })],
 
-  /* ---- Sorts sans animation BLFX (Xanathar's, haut niveau) ---- */
+  /* ---- Spells without a BLFX animation (Xanathar's, high level) ---- */
   "absorb-elements": [onSelf("blfx.spell.misc.shield5.magic.protection.energy.fire1.loop.color1", "blfx.sound.spell.resistance.1", 1.5)],
   "cause-fear": [onTargets("blfx.condition.frightened1.dread.fear.skull.loop.red", "blfx.sound.spell.cast.bane.1")],
   "eyebite": [onSelf("blfx.spell.cast.eye1.color1", "blfx.sound.spell.cast.charm_person.3", 1.5)],
@@ -246,8 +247,8 @@ export const ANIMATIONS = Object.freeze({
 });
 
 /**
- * Les capacités volontairement sans animation : rien à montrer (un déplacement, une règle), ou une animation qui gênerait
- * plus qu'elle n'aide. `npm run inventaire` les compte comme traitées.
+ * The abilities deliberately without an animation: nothing to show (a movement, a rule), or an animation that would get in the way
+ * more than help. `npm run inventaire` counts them as handled.
  */
 export const WITHOUT = Object.freeze({
   "mask-of-the-wild": "species trait (hiding), nothing to show"

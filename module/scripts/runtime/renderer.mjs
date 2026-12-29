@@ -1,8 +1,8 @@
 /**
- * Le rendu des consommables : la source du domaine « consumables » dans la fenêtre « Sources d'animation » (runtime/sources.mjs,
- * SPEC §23), par défaut BLFX > JB2A + PSFX > Token Magic FX > rendu autonome (décisions utilisateur, 2026-10-13 et 2026-10-18). Les
- * autres domaines lisent leur propre source (`pick(domaine)`). L'ancien réglage `renderer` reste déclaré, caché : il ne sert plus qu'à
- * tirer la valeur de départ de la fenêtre.
+ * The rendering of consumables: the source of the "consumables" domain in the "Animation sources" window (runtime/sources.mjs,
+ * SPEC §23), by default BLFX > JB2A + PSFX > Token Magic FX > standalone rendering (user decisions, 2026-10-13 and 2026-10-18). The
+ * other domains read their own source (`pick(domain)`). The old `renderer` setting remains declared, hidden: it is only used to
+ * draw the window's starting value.
  */
 
 import { MODULE_ID, blfxActive, jb2aActive } from "./shared.mjs";
@@ -13,7 +13,7 @@ export const TOKENMAGIC = "tokenmagic";
 
 export const tokenMagicActive = () => !!(game.modules.get(TOKENMAGIC)?.active && globalThis.TokenMagic);
 
-/** Le rendu des consommables : "blfx", "jb2a", "tokenmagic", "native", ou null (domaine coupé). `setting` : un ancien nom, pour forcer. */
+/** The consumables renderer: "blfx", "jb2a", "tokenmagic", "native", or null (domain switched off). `setting`: an old name, to force. */
 export function renderer(setting=null) {
   if ( setting ) return pickBackend(setting, { blfx: blfxActive(), jb2a: jb2aActive(), tokenmagic: tokenMagicActive() });
   return pick("consumables");
@@ -35,7 +35,7 @@ export function registerRenderer() {
 }
 
 /**
- * Pour les scénarios : sans argument, rend la valeur des sources ; avec `value` (un ancien nom de rendu, « auto », « blfx »…, ou une
- * valeur rendue plus tôt), l'applique et rend l'ancienne (runtime/sources.mjs).
+ * For the scenarios: without argument, returns the sources value; with `value` (an old renderer name, "auto", "blfx"…, or a value
+ * returned earlier), applies it and returns the old one (runtime/sources.mjs).
  */
 export const rendererSetting = args => sourcesSetting(args);

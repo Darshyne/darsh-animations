@@ -248,8 +248,8 @@ export function media({ query="", type="animation", limit=40 }={}) {
 /* -------------------------------------------- */
 
 /**
- * Plays what an object's choice sets for the bearer of its effect (`bearer`), on that creature, for every client. Rend `{ played }`
- * ou `{ skipped }`. Called from DAS · Core's moment (see `registerItems`), or for a check.
+ * Plays what an object's choice sets for the bearer of its effect (`bearer`), on that creature, for every client. Returns `{ played }`
+ * or `{ skipped }`. Called from DAS · Core's moment (see `registerItems`), or for a check.
  * @param {{ item: Item|string, token: Token|TokenDocument|string, local?: boolean }} args
  */
 export async function playBearer({ item, token, local=false }={}) {

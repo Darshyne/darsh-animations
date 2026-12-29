@@ -1,10 +1,10 @@
 /**
- * Jouer une animation de la table sans passer par un jet : pour la choisir et la vérifier en jeu (MJ, ou connecteur MCP
- * par `call-module-api`). Même portée que celle que BLFX donne à une macro d'Auto-Rec personnalisée
- * (BlfxMacroExecutor.executeMacro : une macro de script temporaire, les clés du contexte comme variables).
+ * Play an animation of the table without going through a roll: to choose it and check it in game (GM, or MCP connector through
+ * `call-module-api`). Same scope as the one BLFX gives a custom Auto-Rec macro
+ * (BlfxMacroExecutor.executeMacro: a temporary script macro, the context keys as variables).
  *
- * Une animation de zone (`createTemplate`) se joue sur une région : l'aperçu en pose une temporaire de la forme du modèle (cercle
- * autour de la source, cône ou ligne vers la première cible), puis la retire. Ce qui est réellement joué est relevé
+ * An area animation (`createTemplate`) plays on a region: the preview places a temporary one of the template's shape (circle
+ * around the source, cone or line towards the first target), then removes it. What is actually played is recorded
  * (runtime/recorder.mjs).
  */
 
@@ -16,7 +16,7 @@ import { loc } from "./shared.mjs";
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Un token par uuid, id ou nom, sur la scène affichée. */
+/** A token by uuid, id or name, on the viewed scene. */
 function tokenOf(ref) {
   if ( !ref ) return null;
   if ( ref instanceof foundry.canvas.placeables.Token ) return ref;
@@ -24,7 +24,7 @@ function tokenOf(ref) {
   return byUuid ?? canvas.tokens.get(ref) ?? canvas.tokens.placeables.find(t => t.name === ref) ?? null;
 }
 
-/** La région temporaire d'une animation de zone : la forme du modèle, de la source vers la cible. */
+/** The temporary region of an area animation: the template's shape, from the source towards the target. */
 async function temporaryRegion(template, sourceToken, target) {
   const size = canvas.grid.size;
   const { x, y } = sourceToken.center;
@@ -48,11 +48,11 @@ async function temporaryRegion(template, sourceToken, target) {
 
 /**
  * @param {object} args
- * @param {string} args.identifier         Une clé de la table.
- * @param {number} [args.index=0]          L'animation de la liste à jouer.
- * @param {string} args.source             Le token d'où part l'animation.
- * @param {string[]} [args.targets=[]]     Les tokens visés.
- * @returns {Promise<object>}  Ce qui a été joué (fichiers d'effets et de sons), ou l'erreur.
+ * @param {string} args.identifier         A key of the table.
+ * @param {number} [args.index=0]          The animation of the list to play.
+ * @param {string} args.source             The token the animation starts from.
+ * @param {string[]} [args.targets=[]]     The targeted tokens.
+ * @returns {Promise<object>}  What was played (effect and sound files), or the error.
  */
 export async function preview({ identifier, index=0, source, targets=[] }={}) {
   const animation = animations()[identifier]?.[index];
@@ -66,8 +66,8 @@ export async function preview({ identifier, index=0, source, targets=[] }={}) {
     const command = animation.alias
       ? aliasCommand(animation.alias, animation.aliasTrigger ?? animation.trigger)
       : applyParams((await loadTemplates())[animation.template], animation.params);
-    // L'item réel (sur l'acteur source, sinon le premier acteur du monde qui l'a) : des macros de BLFX lisent l'item ou
-    // l'activité (`playOnlyForActivityType`).
+    // The real item (on the source actor, otherwise the first actor of the world that has it): BLFX macros read the item or the
+    // activity (`playOnlyForActivityType`).
     const own = actor => actor?.items.find(i => i.system.identifier === identifier);
     const item = own(sourceToken.actor) ?? game.actors.find(own)?.items.find(i => i.system.identifier === identifier) ?? null;
     const activity = item?.system.activities?.find(a => (!animation.activity || (a.type === animation.activity))
@@ -86,7 +86,7 @@ export async function preview({ identifier, index=0, source, targets=[] }={}) {
   }
 }
 
-/** Toute la table, entrée par entrée : ce qui a été joué, ou l'erreur. */
+/** The whole table, entry by entry: what was played, or the error. */
 export async function previewAll({ source, targets=[], only=null, gap=600 }={}) {
   const report = [];
   for ( const [identifier, list] of Object.entries(animations()) ) {

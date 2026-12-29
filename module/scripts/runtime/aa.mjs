@@ -1,16 +1,16 @@
 /**
- * Automated Animations (AA, `autoanimations`) dans toutes les langues, et sans doublon avec BLFX ni avec ce que ce module joue
- * lui-même (SPEC §17). Rien n'est écrit : ni dans les réglages d'AA, ni sur les objets.
+ * Automated Animations (AA, `autoanimations`) in every language, without duplicating BLFX or what this module plays itself
+ * (SPEC §17). Nothing is written: neither in AA's settings nor on objects.
  *
- * - **Noms** (réglage `aaNames`) : au hook `aa.getRequiredData` (dist/autoanimations.js:108874, appelé sur l'objet vivant avant la
- *   recherche), si AA ne trouve rien avec ses propres noms, on retrouve son entrée par les clés anglaises de l'objet (nom d'origine
- *   de Babele, table de la langue `module/names/<langue>.json`, identifiant dnd5e, arme de base — core/aa.mjs) et on met son
- *   libellé exact en tête de `overrideNames`. Remplace le module « Automated Animation for Babele ».
+ * - **Names** (`aaNames` setting): on the `aa.getRequiredData` hook (dist/autoanimations.js:108874, called on the live object before
+ *   the search), if AA finds nothing with its own names, its entry is found again through the object's English keys (Babele original
+ *   name, language table `module/names/<language>.json`, dnd5e identifier, base weapon — core/aa.mjs) and its exact label is put
+ *   first in `overrideNames`. Replaces the "Automated Animation for Babele" module.
  * - **Source order** (the « Animation sources » window, SPEC §23): at the hook `AutomatedAnimations-WorkflowStart` (15848), AA
  *   stops (`stopWorkflow`, read at 15850) before whatever comes first. Does not cover AA's critical-hit animation, played earlier
  *   (108966).
- * - **`aaPlays`** : les consommables, zones et murs que ce module joue lui-même se taisent quand AA les joue (même calcul, mêmes
- *   réglages du monde, chez le MJ).
+ * - **`aaPlays`**: the consumables, areas and walls this module plays itself stay silent when AA plays them (same computation,
+ *   same world settings, on the GM's side).
  */
 
 import { AA, MODULE_ID, aaActive, blfxActive, log } from "./shared.mjs";
@@ -22,32 +22,32 @@ import { summonsWouldPlay } from "./summons.mjs";
 import { identifiersOf, silenced } from "./registry.mjs";
 
 /**
- * « Le rendu des attaques jouera-t-il cet objet ? » (runtime/strikes.mjs, `strikesWouldPlay`), reçu à `registerAA` : ce rendu
- * importe déjà ce fichier (`aaPlays`, `englishKeysOf`), l'importer ici en retour ferait un cycle.
+ * "Will the attack rendering play this object?" (runtime/strikes.mjs, `strikesWouldPlay`), received in `registerAA`: that rendering
+ * already imports this file (`aaPlays`, `englishKeysOf`), importing it back here would make a cycle.
  */
 let strikesWouldPlay = () => false;
 
-/** Marque posée sur les données d'un appel à AA fait par ce module pour un châtiment (lue à `AutomatedAnimations-WorkflowStart`). */
+/** Mark set on the data of an AA call made by this module for a smite (read in `AutomatedAnimations-WorkflowStart`). */
 export const SMITE_MARK = "darshAnimationsSmite";
 
-/** Nom normalisé dans la langue du monde → nom anglais (module/names/<langue>.json, plus ce que d'autres modules ajoutent). */
+/** Normalized name in the world's language → English name (module/names/<language>.json, plus what other modules add). */
 const names = {};
 const added = [];
 
-/** Charge la table de la langue du client (s'il y en a une), puis les ajouts. */
+/** Loads the table of the client's language (if there is one), then the additions. */
 async function loadNames() {
   const lang = game.i18n.lang;
   if ( lang && (lang !== "en") ) {
     try {
       const response = await fetch(foundry.utils.getRoute(`modules/${MODULE_ID}/names/${lang}.json`));
       if ( response.ok ) Object.assign(names, (await response.json())?.names ?? {});
-    } catch { /* pas de table pour cette langue */ }
+    } catch { /* no table for this language */ }
   }
   for ( const map of added ) Object.assign(names, map);
 }
 
 /**
- * Ajoute des noms (nom dans la langue du monde → nom anglais), pour une langue sans table ou des objets maison :
+ * Adds names (name in the world's language → English name), for a language without a table or homebrew objects:
  * `api.aa.addNames({ "Flèche de givre": "Ice Knife" })`.
  */
 export function addNames(map={}) {
@@ -57,7 +57,7 @@ export function addNames(map={}) {
   return Object.keys(normalized).length;
 }
 
-/** Les menus de l'Auto-Rec d'AA (réglages du monde). */
+/** AA's Auto-Rec menus (world settings). */
 function autorec() {
   const out = {};
   for ( const menu of MENUS ) {
@@ -68,7 +68,7 @@ function autorec() {
 
 const setting = key => { try { return game.settings.get(MODULE_ID, key); } catch { return true; } };
 
-/** Les clés anglaises d'un objet et de son activité. */
+/** The English keys of an object and its activity. */
 function keysOf(item, activity=null) {
   // An object that plays as another (per-item choice, journal §34): the identifiers it plays as come first, so a variant reaches its
   // model's entry in AA (a GM's custom one; shipped entries give way to this module anyway).
@@ -80,8 +80,8 @@ function keysOf(item, activity=null) {
 }
 
 /**
- * Toutes les clés anglaises d'un objet, son propre nom compris (normalisées) : pour le rendu des attaques (runtime/strikes.mjs), qui
- * cherche par identifiant, nom d'origine Babele, table de la langue, puis nom.
+ * All the English keys of an object, its own name included (normalized): for the attack rendering (runtime/strikes.mjs), which
+ * searches by identifier, Babele original name, language table, then name.
  */
 export function englishKeysOf(item, activity=null) {
   // An object that plays as another (per-item choice, alias): the identifiers it plays as come first.
@@ -89,7 +89,7 @@ export function englishKeysOf(item, activity=null) {
   return [...new Set([...playsAs, ...keysOf(item, activity), normalize(item?.system?.identifier), normalize(item?.name)].filter(Boolean))];
 }
 
-/** Les noms qu'AA essaie de lui-même : l'activité (sauf « heal » / « summon », 108967), puis l'objet. */
+/** The names AA tries on its own: the activity (except "heal" / "summon", 108967), then the object. */
 function nativeNamesOf(item, activity=null) {
   const out = [];
   if ( activity?.name && !["heal", "summon"].includes(activity.name.trim()) ) out.push(activity.name);
@@ -97,7 +97,7 @@ function nativeNamesOf(item, activity=null) {
   return out;
 }
 
-/** `aa.getRequiredData` : donne à AA le libellé anglais de l'objet, en tête. */
+/** `aa.getRequiredData`: gives AA the object's English label, first. */
 function onRequiredData(data) {
   if ( !setting("aaNames") || data?.activeEffect ) return;
   const item = data?.item;
@@ -112,9 +112,9 @@ function onRequiredData(data) {
 }
 
 /**
- * DAS · Animations (ou BLFX) jouera-t-il cette utilisation ? Alors une entrée **livrée** d'AA se tait (SPEC §21.5 D1–D2) : zones et
- * consommables par le rendu en vigueur (runtime/renderer.mjs), attaques, sorts et aptitudes par runtime/strikes.mjs, apparition d'une
- * créature invoquée par runtime/summons.mjs (au `dnd5e.postSummon` de l'activité d'invocation).
+ * Will DAS · Animations (or BLFX) play this use? Then a **shipped** AA entry stays silent (SPEC §21.5 D1–D2): areas and consumables
+ * by the current renderer (runtime/renderer.mjs), attacks, spells and features by runtime/strikes.mjs, a summoned creature's
+ * appearance by runtime/summons.mjs (at the `dnd5e.postSummon` of the summon activity).
  */
 function dasPlays(item, activity, isTemplate) {
   if ( blfxPlays(item) ) return true;
@@ -125,13 +125,13 @@ function dasPlays(item, activity, isTemplate) {
 }
 
 /**
- * `AutomatedAnimations-WorkflowStart` : AA ne joue que ses animations **personnalisées** (lot 5). Une entrée livrée se tait dès que
- * DAS · Animations ou BLFX joue l'objet. Une animation personnalisée suit sa place dans l'ordre de la fenêtre « Sources d'animation »
- * (SPEC §23) : elle se tait devant BLFX, toujours en tête (pour un objet que BLFX reconnaît), devant une source de ce module placée avant
- * elle (qui a quelque chose pour l'objet), et toujours quand AA est coupé dans la fenêtre.
+ * `AutomatedAnimations-WorkflowStart`: AA only plays its **custom** animations (lot 5). A shipped entry stays silent as soon as
+ * DAS · Animations or BLFX plays the object. A custom animation follows its place in the order of the "Animation sources" window
+ * (SPEC §23): it stays silent before BLFX, always first (for an object BLFX recognizes), before a source of this module placed
+ * ahead of it (which has something for the object), and always when AA is switched off in the window.
  */
 function onWorkflowStart(data, animation) {
-  // Un châtiment que ce module confie lui-même à AA (runtime/smites.mjs) : AA joue.
+  // A smite this module itself entrusts to AA (runtime/smites.mjs): AA plays.
   if ( data?.[SMITE_MARK] || !animation ) return;
   if ( data?.activeEffect ) return onEffectStart(data);
   const item = data?.item;
@@ -160,8 +160,8 @@ function onWorkflowStart(data, animation) {
 }
 
 /**
- * L'objet d'où vient un effet actif : celui qui le porte, sinon celui que nomme son `origin` (un sort lancé sur soi ou sur une
- * cible ; l'origine peut aussi être l'activité de l'objet). null : introuvable.
+ * The object an active effect comes from: the one that carries it, otherwise the one its `origin` names (a spell cast on self or
+ * on a target; the origin may also be the object's activity). null: not found.
  */
 function effectOriginItem(effect) {
   if ( effect?.parent?.documentName === "Item" ) return effect.parent;
@@ -173,9 +173,9 @@ function effectOriginItem(effect) {
 }
 
 /**
- * Une animation d'**effet actif** d'AA (son menu « Active Effects », `createActiveEffect`) : AA passe l'effet lui-même, pas l'objet,
- * à `AutomatedAnimations-WorkflowStart`. Quand BLFX joue l'objet d'où vient l'effet (Détection de la magie, issue #16, SPEC §32), AA se tait,
- * livrée ou personnalisée : BLFX est toujours en tête (SPEC §23).
+ * An AA **active effect** animation (its "Active Effects" menu, `createActiveEffect`): AA passes the effect itself, not the object,
+ * to `AutomatedAnimations-WorkflowStart`. When BLFX plays the object the effect comes from (Detect Magic, issue #16, SPEC §32), AA
+ * stays silent, shipped or custom: BLFX is always first (SPEC §23).
  */
 function onEffectStart(data) {
   const item = effectOriginItem(data.item);
@@ -184,7 +184,7 @@ function onEffectStart(data) {
   log(`Automated Animations: effect ${data.item?.name ?? "?"} of ${item.name} left to BLFX`);
 }
 
-/** Ce qu'AA jouera : "custom", "default" ou null (core/aa.mjs, `aaWhich`). */
+/** What AA will play: "custom", "default" or null (core/aa.mjs, `aaWhich`). */
 export function aaKind(item, { activity=null, isTemplate=false }={}) {
   if ( !aaActive() || (item?.documentName !== "Item") ) return null;
   let autorecDisabled = false;
@@ -197,14 +197,14 @@ export function aaKind(item, { activity=null, isTemplate=false }={}) {
 }
 
 /**
- * AA jouera-t-il cette utilisation **avec une animation personnalisée** ? Alors ce module se tait (attaques, sorts, consommables,
- * zones, murs, châtiments). Une entrée livrée d'AA ne compte pas : c'est elle qui se tait (lot 5). Selon l'ordre de la fenêtre
- * « Sources d'animation » (SPEC §23) : faux quand AA y est coupé, quand BLFX (toujours en tête) reconnaît l'objet, ou quand la source
- * de ce module pour ce domaine (sauf BLFX, compté par son Auto-Rec) est placée avant AA.
+ * Will AA play this use **with a custom animation**? Then this module stays silent (attacks, spells, consumables, areas, walls,
+ * smites). A shipped AA entry does not count: it is the one that stays silent (lot 5). According to the order of the "Animation
+ * sources" window (SPEC §23): false when AA is switched off there, when BLFX (always first) recognizes the object, or when this
+ * module's source for this domain (except BLFX, counted through its Auto-Rec) is placed before AA.
  * @param {Item} item
- * @param {{ activity?: object, isTemplate?: boolean, ignoreBlfx?: boolean, domain?: string }} [options]   `ignoreBlfx` : ne pas se
- *   taire devant BLFX (les châtiments, que BLFX ne joue pas quand il n'a pas d'animation de dégâts pour eux) ; `domain` : celui de la
- *   fenêtre (déduit de l'objet sinon)
+ * @param {{ activity?: object, isTemplate?: boolean, ignoreBlfx?: boolean, domain?: string }} [options]   `ignoreBlfx`: do not stay
+ *   silent before BLFX (smites, which BLFX does not play when it has no damage animation for them); `domain`: that of the window
+ *   (deduced from the object otherwise)
  */
 export function aaPlays(item, { activity=null, isTemplate=false, ignoreBlfx=false, domain=null }={}) {
   if ( !aaActive() || (item?.documentName !== "Item") ) return false;
@@ -217,9 +217,9 @@ export function aaPlays(item, { activity=null, isTemplate=false, ignoreBlfx=fals
 }
 
 /**
- * Les noms à donner à AA quand ce module l'appelle lui-même (`AutomatedAnimations.playAnimation`, dist/autoanimations.js:18736) :
- * cette fonction publique ne passe pas par `aa.getRequiredData`, mais sa recherche lit `overrideNames` (15661). Le libellé anglais
- * trouvé par nos clés en tête (réglage `aaNames`), puis le nom de l'activité comme AA le met de lui-même.
+ * The names to give AA when this module calls it itself (`AutomatedAnimations.playAnimation`, dist/autoanimations.js:18736): this
+ * public function does not go through `aa.getRequiredData`, but its search reads `overrideNames` (15661). The English label found
+ * through our keys first (`aaNames` setting), then the activity name as AA adds it itself.
  */
 export function aaOverrideNames(item, activity=null) {
   const out = [];
@@ -233,8 +233,8 @@ export function aaOverrideNames(item, activity=null) {
 }
 
 /**
- * Pour vérifier (MJ, connecteur MCP) : ce qu'AA trouvera pour un objet. `item` : uuid ; `activity` : id d'activité (facultatif).
- * Rend les clés anglaises, ce qu'AA trouve seul, notre libellé, et si ce module se taira.
+ * To check (GM, MCP connector): what AA will find for an object. `item`: uuid; `activity`: activity id (optional).
+ * Returns the English keys, what AA finds on its own, our label, and whether this module will stay silent.
  */
 export async function aaResolve({ item, activity=null, isTemplate=false }={}) {
   const doc = await fromUuid(item);
@@ -250,7 +250,7 @@ export async function aaResolve({ item, activity=null, isTemplate=false }={}) {
   };
 }
 
-/** @param {{ strikesWouldPlay?: (item: Item, activity?: object) => boolean }} [options]   voir `strikesWouldPlay` plus haut */
+/** @param {{ strikesWouldPlay?: (item: Item, activity?: object) => boolean }} [options]   see `strikesWouldPlay` above */
 export function registerAA({ strikesWouldPlay: wouldPlay=null }={}) {
   if ( wouldPlay ) strikesWouldPlay = wouldPlay;
   game.settings.register(MODULE_ID, "aaNames", {

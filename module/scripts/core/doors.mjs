@@ -1,8 +1,8 @@
 /**
- * Choisir les animations d'une serrure de porte (data/doors.mjs) : pur, testable hors du jeu.
+ * Choosing the animations of a door lock (data/doors.mjs): pure, testable outside the game.
  */
 
-/** Le moment d'un hook du moteur : `noise` d'un forçage → « force » ; `doorUnlocked` → « burst » (forcée) ou « unlock ». */
+/** The moment of an engine hook: `noise` from a forcing → "force"; `doorUnlocked` → "burst" (forced) or "unlock". */
 export function doorMoment(hook, { method=null, cause=null }={}) {
   if ( hook === "noise" ) return (cause === "forceDoor") ? "force" : null;
   if ( hook === "doorUnlocked" ) return (method === "force") ? "burst" : (["pick", "key"].includes(method) ? "unlock" : null);
@@ -14,7 +14,7 @@ const PREFIXES = Object.freeze({
   jb2a: { animation: "jb2a.", sound: "psfx." }
 });
 
-/** Les erreurs de forme d'une partie (vide si elle est bonne). */
+/** The shape errors of a part (empty if it is fine). */
 export function checkDoorPart(part, label, library="blfx") {
   const lib = PREFIXES[library] ?? PREFIXES.blfx;
   const errors = [];

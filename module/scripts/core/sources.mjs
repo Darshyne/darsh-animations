@@ -1,23 +1,23 @@
 /**
- * Les sources d'animation et leur ordre (SPEC §23) : quelle source joue chaque domaine, selon ce qui est installé et l'ordre que le MJ
- * a réglé dans la fenêtre « Sources d'animation ». Pur : la détection des modules est faite par runtime/sources.mjs.
+ * Animation sources and their order (SPEC §23): which source plays each domain, according to what is installed and the order the GM
+ * set in the "Animation sources" window. Pure: module detection is done by runtime/sources.mjs.
  *
- * - **Ordre** : une liste de sources, la première disponible qui sait faire le domaine joue. « Automated Animations » ne joue que ses
- *   animations **personnalisées**, objet par objet : placé avant une source, il passe devant elle ; placé après, elle le fait taire.
- * - **BLFX toujours en tête** (décision utilisateur, 2026-11-07) : il joue de lui-même ce que son Auto-Rec reconnaît (attaques, sorts,
- *   zones, invocations, quelques états), et toute autre source se tait devant lui pour ces objets. Sa case ne règle que ce que ce module
- *   lui demande (consommables, pièges, murs, portes, châtiments).
- * - **Domaine coupé** : rien de DAS · Animations n'y joue (BLFX et AA continuent ce qu'ils font d'eux-mêmes).
+ * - **Order**: a list of sources, the first available one able to handle the domain plays. "Automated Animations" only plays its
+ *   **custom** animations, object by object: placed before a source, it goes over it; placed after, the source silences it.
+ * - **BLFX always first** (user decision, 2026-11-07): it plays on its own what its Auto-Rec recognizes (attacks, spells, areas,
+ *   summons, a few conditions), and every other source stays silent for those objects. Its checkbox only governs what this module
+ *   asks of it (consumables, traps, walls, doors, smites).
+ * - **Domain switched off**: nothing from DAS · Animations plays there (BLFX and AA carry on with what they do on their own).
  */
 
-/** Les sources, dans l'ordre par défaut. BLFX est toujours la première (`PINNED`) ; une animation personnalisée d'AA passe devant le
- * rendu propre de ce module (SPEC §21.5, D2). */
+/** The sources, in default order. BLFX is always the first (`PINNED`); a custom AA animation goes before this module's own
+ * rendering (SPEC §21.5, D2). */
 export const SOURCES = Object.freeze(["blfx", "aa", "jb2a", "tokenmagic", "native"]);
 
-/** La source fixée en tête de l'ordre : elle ne se déplace pas. */
+/** The source pinned at the head of the order: it cannot be moved. */
 export const PINNED = "blfx";
 
-/** Les domaines de la fenêtre, et les sources qui savent les jouer (dans l'ordre par défaut). */
+/** The domains of the window, and the sources able to play them (in default order). */
 export const DOMAINS = Object.freeze({
   strikes: ["aa", "blfx", "jb2a"],
   conditions: ["blfx", "jb2a"],
@@ -29,20 +29,20 @@ export const DOMAINS = Object.freeze({
   summons: ["blfx", "jb2a"]
 });
 
-/** Les domaines où BLFX joue de lui-même (son Auto-Rec), sans que ce module le lui demande. */
+/** The domains where BLFX plays on its own (its Auto-Rec), without this module asking it. */
 export const BLFX_OWN = Object.freeze(["strikes", "conditions", "areas", "summons"]);
 
-/** Les ordres de l'ancien réglage « renderer » (« à partir de… »). */
+/** The orders of the old "renderer" setting ("starting from…"). */
 const LEGACY_CHAIN = Object.freeze(["blfx", "jb2a", "tokenmagic", "native"]);
 
-/** La valeur par défaut : ordre par défaut, tout allumé. */
+/** The default value: default order, everything on. */
 export function defaultSources() {
   return { order: [...SOURCES], off: [], domains: Object.fromEntries(Object.keys(DOMAINS).map(d => [d, true])) };
 }
 
 /**
- * Une valeur lue complétée : ordre sans doublon ni inconnu, sources manquantes ajoutées à leur place par défaut, domaines manquants
- * allumés. Accepte null (rend le défaut).
+ * A read value, completed: order with no duplicate or unknown, missing sources added at their default place, missing domains
+ * switched on. Accepts null (returns the default).
  */
 export function normalizeSources(value) {
   const base = defaultSources();
@@ -50,11 +50,11 @@ export function normalizeSources(value) {
   const order = [...new Set((Array.isArray(value.order) ? value.order : []).filter(s => SOURCES.includes(s)))];
   for ( const s of SOURCES ) {
     if ( order.includes(s) ) continue;
-    // Une source oubliée reprend sa place par défaut : après la source qui la précède dans l'ordre par défaut.
+    // A forgotten source takes its default place back: after the source preceding it in the default order.
     const before = SOURCES.slice(0, SOURCES.indexOf(s)).reverse().find(p => order.includes(p));
     order.splice(before ? order.indexOf(before) + 1 : 0, 0, s);
   }
-  // BLFX toujours en tête.
+  // BLFX always first.
   order.splice(order.indexOf(PINNED), 1);
   order.unshift(PINNED);
   const off = [...new Set((Array.isArray(value.off) ? value.off : []).filter(s => SOURCES.includes(s)))];
@@ -69,7 +69,7 @@ export function normalizeSources(value) {
  */
 export function migrateSources({ renderer="auto", strikes=true, conditions=true }={}) {
   const value = defaultSources();
-  // « À partir de JB2A » : les sources avant lui sont coupées ; « aucun » : les domaines qu'il réglait sont coupés.
+  // "Starting from JB2A": the sources before it are switched off; "none": the domains it governed are switched off.
   if ( renderer === "none" ) {
     for ( const d of ["consumables", "traps", "walls", "areas", "doors", "summons"] ) value.domains[d] = false;
   } else if ( LEGACY_CHAIN.includes(renderer) ) {
@@ -81,17 +81,17 @@ export function migrateSources({ renderer="auto", strikes=true, conditions=true 
   return value;
 }
 
-/** `a` vient-il avant `b` dans l'ordre ? */
+/** Does `a` come before `b` in the order? */
 export function ranksBefore(value, a, b) {
   const order = normalizeSources(value).order;
   return order.indexOf(a) < order.indexOf(b);
 }
 
 /**
- * Les sources utilisables pour un domaine, dans l'ordre réglé : allumées, présentes (`available`) et qui savent le faire. Vide quand
- * le domaine est coupé. « native » est toujours présent.
+ * The sources usable for a domain, in the set order: switched on, present (`available`) and able to do it. Empty when the domain
+ * is switched off. "native" is always present.
  * @param {string} domain
- * @param {object} value                 le réglage `sources`
+ * @param {object} value                 the `sources` setting
  * @param {Record<string, boolean>} available
  */
 export function sourceChain(domain, value, available={}) {
@@ -101,25 +101,25 @@ export function sourceChain(domain, value, available={}) {
 }
 
 /**
- * La source qui joue un domaine **pour ce que ce module joue lui-même** : la première de la chaîne, sans Automated Animations (qui ne
- * joue que ses animations personnalisées, objet par objet). null : rien.
+ * The source that plays a domain **for what this module plays itself**: the first of the chain, without Automated Animations (which
+ * only plays its custom animations, object by object). null: nothing.
  */
 export function pickSource(domain, value, available={}) {
   return sourceChain(domain, value, available).find(s => s !== "aa") ?? null;
 }
 
 /**
- * La source `own` de ce module se tait-elle devant BLFX, pour un objet que l'Auto-Rec de BLFX reconnaît ? Oui dans les domaines où BLFX
- * joue de lui-même : BLFX est toujours en tête, même décoché (sa case ne règle que ce que ce module lui demande).
+ * Does this module's `own` source stay silent before BLFX, for an object BLFX's Auto-Rec recognizes? Yes in the domains where BLFX
+ * plays on its own: BLFX is always first, even unchecked (its checkbox only governs what this module asks of it).
  */
 export function yieldsToBlfx(domain, own) {
   return BLFX_OWN.includes(domain) && (own !== PINNED);
 }
 
 /**
- * Le tableau de la fenêtre : par domaine, la source qui jouera ce que ce module joue, et les remarques. `notes` : "blfxFirst" (BLFX
- * actif joue d'abord ce que son Auto-Rec reconnaît), "aaFirst" (AA personnalisé passe devant), "off",
- * "nothing" (aucune source utilisable).
+ * The window's table: per domain, the source that will play what this module plays, and the remarks. `notes`: "blfxFirst" (active
+ * BLFX first plays what its Auto-Rec recognizes), "aaFirst" (custom AA goes first), "off",
+ * "nothing" (no usable source).
  */
 export function sourceTable(value, available={}) {
   const v = normalizeSources(value);
@@ -136,7 +136,7 @@ export function sourceTable(value, available={}) {
   });
 }
 
-/** Déplace une source d'un cran (`delta` −1 vers le haut, +1 vers le bas). Rend une nouvelle valeur. */
+/** Moves a source one step (`delta` −1 up, +1 down). Returns a new value. */
 export function moveSource(value, source, delta) {
   const v = normalizeSources(value);
   const i = v.order.indexOf(source);
@@ -147,7 +147,7 @@ export function moveSource(value, source, delta) {
   return normalizeSources({ ...v, order });
 }
 
-/** Place une source avant une autre (glisser-déposer). Rend une nouvelle valeur. */
+/** Places a source before another (drag and drop). Returns a new value. */
 export function placeSource(value, source, before) {
   const v = normalizeSources(value);
   if ( (source === before) || !v.order.includes(source) ) return v;
@@ -158,9 +158,9 @@ export function placeSource(value, source, before) {
 }
 
 /**
- * Les modules à montrer sur la ligne d'une source : `groups` est une liste de groupes d'ids, chaque groupe réunissant les versions
- * d'un même contenu (Patreon puis gratuite). D'un groupe, on montre les versions installées ; aucune : la gratuite seule (la
- * dernière), pour ne pas afficher « absent » à côté de la version que le MJ utilise.
+ * The modules to show on a source's line: `groups` is a list of groups of ids, each group gathering the versions of one content
+ * (Patreon then free). From a group, the installed versions are shown; none installed: the free one alone (the last), so that
+ * "missing" is not displayed next to the version the GM uses.
  * @param {string[][]} groups
  * @param {Record<string, { installed?: boolean }>} modules
  * @returns {string[]}
@@ -173,15 +173,15 @@ export function shownModules(groups=[], modules={}) {
 }
 
 /**
- * Les remarques de la détection (pures, à partir de l'état des modules) : `modules` par id → `{ installed, active }`, plus les
- * réglages lus de BLFX. Rend une liste de `{ level: "warn"|"info", key, data? }` (clés de langue `DARSHANIM.Sources.Notes.<key>`).
+ * The detection remarks (pure, from the modules' state): `modules` by id → `{ installed, active }`, plus the settings read from
+ * BLFX. Returns a list of `{ level: "warn"|"info", key, data? }` (language keys `DARSHANIM.Sources.Notes.<key>`).
  * `blfxConditions`: BLFX's setting « BLFX Status Condition Animation » (the conditions it animates follow it, runtime/conditions.mjs).
  */
 export function detectionNotes({ modules={}, sequencer=false, blfxCustomUpdates=true, blfxAutoRec=true, blfxConditions=true }={}) {
   const on = id => !!modules[id]?.active;
   const installedOff = id => !!modules[id]?.installed && !modules[id]?.active;
   const notes = [];
-  // PSFX existe en deux modules (gratuit `psfx`, Patreon `psfx-patreon`) : l'un ou l'autre suffit pour les sons.
+  // PSFX exists as two modules (free `psfx`, Patreon `psfx-patreon`): either one is enough for sounds.
   const psfx = ["psfx", "psfx-patreon"];
   const needSequencer = ["boss-loot-assets-premium", "JB2A_DnD5e", "jb2a_patreon", ...psfx].filter(on);
   if ( needSequencer.length && !sequencer ) notes.push({ level: "warn", key: "NoSequencer" });

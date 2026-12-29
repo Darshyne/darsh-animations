@@ -1,17 +1,17 @@
 /**
- * Choisir l'effet d'un consommable (data/consumables.mjs) : pur, testable hors du jeu.
+ * Choosing a consumable's effect (data/consumables.mjs): pure, testable outside the game.
  */
 
-/** L'ordre des rendus (décisions utilisateur, 2026-10-13 puis 2026-10-18) : BLFX > JB2A + PSFX > Token Magic FX > autonome. */
+/** The order of renderers (user decisions, 2026-10-13 then 2026-10-18): BLFX > JB2A + PSFX > Token Magic FX > standalone. */
 export const ORDER = Object.freeze(["blfx", "jb2a", "tokenmagic", "native"]);
 
-/** Boissons parmi la nourriture : l'eau et les pintes (bière, vin, miel…). */
+/** Drinks among food: water and pints (beer, wine, mead…). */
 const DRINKS = /(^|-)(water|pint|wine|beer|ale|mead|tea|milk)(-|$)/;
 
 /**
- * Un item résumé : `{ type, subtype, identifier, activities: [{ type, damageTypes, healingTypes }] }` (type d'item dnd5e,
- * `system.type.value`, `system.identifier`, et de chaque activité son type, les types de dégâts et de soin).
- * Rend `{ kind, color, mood, damage, signature }`, ou null : pas un consommable qu'on anime.
+ * A summarized item: `{ type, subtype, identifier, activities: [{ type, damageTypes, healingTypes }] }` (dnd5e item type,
+ * `system.type.value`, `system.identifier`, and for each activity its type, damage types and healing types).
+ * Returns `{ kind, color, mood, damage, signature }`, or null: not a consumable we animate.
  * @param {object} item
  * @param {{ kinds: object, byIdentifier: object }} data   data/consumables.mjs KINDS, BY_IDENTIFIER
  */
@@ -24,7 +24,7 @@ export function classify(item, { kinds, byIdentifier }) {
     signature: known.signature ?? null };
 }
 
-/** La sorte d'un consommable sans entrée propre, d'après son sous-type et ses activités. */
+/** The kind of a consumable without its own entry, from its subtype and its activities. */
 function genericKind({ subtype, identifier="", activities=[] }) {
   switch ( subtype ) {
     case "scroll": return "scroll";
@@ -32,18 +32,18 @@ function genericKind({ subtype, identifier="", activities=[] }) {
     case "food": return DRINKS.test(identifier) ? "drink" : "food";
     case "potion": {
       if ( activities.some(a => (a.type === "heal") && (a.healingTypes ?? []).length) ) return "heal";
-      // Une potion qui ne fait que du poison (Poison basique, Potion de poison) empoisonne celui qui la boit.
+      // A potion that only does poison (Basic Poison, Potion of Poison) poisons whoever drinks it.
       const damage = activities.flatMap(a => a.damageTypes ?? []);
       if ( damage.length && damage.every(t => t === "poison") ) return "poison";
       return "potion";
     }
-    default: return null;   // munitions, babioles (lanternes, cordes, torches…), baguettes : d'autres s'en occupent
+    default: return null;   // ammunition, trinkets (lanterns, rope, torches…), wands: others take care of them
   }
 }
 
 /**
- * Le rendu à utiliser. En « auto », le premier disponible de l'ordre ; un rendu demandé mais absent retombe sur le suivant de
- * l'ordre ; le rendu autonome est toujours là. « none » : rien.
+ * The renderer to use. In "auto", the first available in the order; a requested but absent renderer falls back to the next one in
+ * the order; the standalone renderer is always there. "none": nothing.
  * @param {string} setting            "auto" | "blfx" | "jb2a" | "tokenmagic" | "native" | "none"
  * @param {{ blfx?: boolean, jb2a?: boolean, tokenmagic?: boolean }} available
  */
@@ -53,22 +53,22 @@ export function pickBackend(setting, available={}) {
   return ORDER.slice(from).find(b => (b === "native") || available[b]) ?? "native";
 }
 
-/** Remplace `{color}` et `{damage}` dans un nom d'animation (BLFX, ou JB2A avec la variante de couleur). */
+/** Replaces `{color}` and `{damage}` in an animation name (BLFX, or JB2A with the color variant). */
 export function fill(name, { color, damage }={}) {
   return String(name).replaceAll("{color}", color ?? "").replaceAll("{damage}", damage ?? "");
 }
 
 /**
- * Une pulsation Token Magic FX : `cosOscillation` non synchronisée part de `val1`, atteint `val2` à mi-boucle et y revient
- * (fx/Anime.js, `Anime.oscillation`). `syncShift` doit être donné : absent, la valeur devient NaN. Les types sans `loopDuration`
- * (`move`) ne finissent jamais leurs boucles, donc jamais `autoDestroy`.
+ * A Token Magic FX pulse: an unsynchronized `cosOscillation` starts at `val1`, reaches `val2` mid-loop and comes back
+ * (fx/Anime.js, `Anime.oscillation`). `syncShift` must be given: without it the value becomes NaN. Types without `loopDuration`
+ * (`move`) never finish their loops, so never `autoDestroy`.
  */
 const PULSE = Object.freeze({ active: true, loopDuration: 1400, animType: "cosOscillation", syncShift: 0, val1: 0 });
 
 /**
- * Les filtres Token Magic FX d'une recette (data/consumables.mjs TOKENMAGIC_RECIPES) pour une couleur (nombre 0xRRGGBB).
- * Chaque filtre porte `filterId` (pour le retrouver) et `autoDestroy` : Token Magic le retire lui-même après ses boucles
- * (fx/Anime.js, `autoDisableCheck`), chez le client qui l'a posé.
+ * The Token Magic FX filters of a recipe (data/consumables.mjs TOKENMAGIC_RECIPES) for a color (number 0xRRGGBB).
+ * Each filter carries `filterId` (to find it again) and `autoDestroy`: Token Magic removes it itself after its loops
+ * (fx/Anime.js, `autoDisableCheck`), on the client that added it.
  */
 export function tokenMagicFilters(recipe, color, filterId, signature=null) {
   const filters = [];
@@ -85,10 +85,10 @@ export function tokenMagicFilters(recipe, color, filterId, signature=null) {
   if ( recipe?.wave ) filters.push({
     filterType: "shockwave", filterId, autoDestroy: true, time: 0, amplitude: 6, wavelength: 70, radius: 300, brightness: 1.3,
     speed: 25, padding: 0,
-    // Une seule onde, de 0 à 2 sur la boucle (demi-oscillation : monotone).
+    // A single wave, from 0 to 2 over the loop (half oscillation: monotonic).
     animated: { time: { active: true, loopDuration: 1200, animType: "halfCosOscillation", syncShift: 0, val1: 0, val2: 2, loops: 1 } }
   });
-  // Signature (data/consumables.mjs SIGNATURES) : un filtre de plus, sur la même durée que la lueur.
+  // Signature (data/consumables.mjs SIGNATURES): one more filter, over the same duration as the glow.
   const loops = glow?.loops ?? 1;
   if ( signature?.fade !== undefined ) filters.push({
     filterType: "adjustment", filterId, autoDestroy: true, alpha: 1,
@@ -108,7 +108,7 @@ export function tokenMagicFilters(recipe, color, filterId, signature=null) {
   return filters;
 }
 
-/** Durée de l'animation la plus longue d'une liste de filtres, en ms (boucles × durée de boucle). */
+/** Duration of the longest animation in a list of filters, in ms (loops × loop duration). */
 export function filtersDuration(filters) {
   return Math.max(0, ...filters.flatMap(f => Object.values(f.animated ?? {}).map(a => (a.loopDuration ?? 0) * (a.loops ?? 1))));
 }

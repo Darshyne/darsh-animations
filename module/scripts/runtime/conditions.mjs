@@ -1,13 +1,13 @@
 /**
- * SPEC §21, lot 3 bis : une boucle JB2A sur le token tant qu'un état dure (Effrayé, Charmé, Empoisonné, Étourdi, Paralysé, Entravé…),
- * retirée avec l'état. Table : data/conditions.mjs ; choix : core/conditions.mjs.
+ * SPEC §21, lot 3 bis: a JB2A loop on the token as long as a condition lasts (Frightened, Charmed, Poisoned, Stunned, Paralyzed,
+ * Restrained…), removed with the condition. Table: data/conditions.mjs; choice: core/conditions.mjs.
  *
- * Le MJ actif pose et arrête les boucles : des effets Sequencer **persistants** (`persist()`), attachés au token et nommés
- * `darsh-condition-<statut>` — Sequencer les diffuse à tous les clients et les garde au rechargement. À chaque changement d'effet
- * actif d'un acteur, et à chaque affichage de scène, on compare les statuts de l'acteur aux boucles qui tournent sur ses tokens.
+ * The active GM sets and stops the loops: **persistent** Sequencer effects (`persist()`), attached to the token and named
+ * `darsh-condition-<status>` — Sequencer broadcasts them to all clients and keeps them on reload. On each change of an actor's
+ * active effect, and on each scene display, the actor's statuses are compared with the loops running on its tokens.
  * BLFX's own setting decides for the conditions it animates (`blfx: true`): with BLFX active and « BLFX Status Condition Animation » on,
  * they are left to it; off, this module plays them (runtime/blfxmap.mjs, `blfxPlaysConditions`).
- * Sequencer masque un effet selon la vision du spectateur, comme le reste.
+ * Sequencer hides an effect according to the viewer's vision, like the rest.
  */
 import { BLFX, MODULE_ID, jb2aActive, log } from "./shared.mjs";
 import { known } from "./sequencer.mjs";
@@ -19,14 +19,14 @@ import { conditionDiff, conditionName, wantedConditions } from "../core/conditio
 const isExecutor = () => game.users.activeGM?.isSelf === true;
 const pending = new Map();
 
-/** Les états dont la boucle tourne déjà sur ce token. */
+/** The conditions whose loop is already running on this token. */
 function playingOn(token) {
   const manager = globalThis.Sequencer?.EffectManager;
   if ( !manager ) return [];
   return Object.keys(CONDITIONS).filter(status => manager.getEffects({ object: token, name: conditionName(status) }).length);
 }
 
-/** Met les boucles d'un token d'accord avec les statuts de son acteur. Rend `{ add, remove }` (ce qui a changé). */
+/** Brings a token's loops in line with its actor's statuses. Returns `{ add, remove }` (what changed). */
 export async function reconcile(token, { force=false }={}) {
   if ( !token?.actor || (token.scene !== canvas.scene) ) return { add: [], remove: [] };
   // « Animation sources » window: domain « conditions » on and JB2A usable. The conditions BLFX animates follow its own setting.
@@ -49,7 +49,7 @@ export async function reconcile(token, { force=false }={}) {
   return { add: added, remove: diff.remove };
 }
 
-/** Après un changement d'effet actif : les tokens de l'acteur sur la scène affichée, une fois (regroupé). */
+/** After an active effect change: the actor's tokens on the viewed scene, once (grouped). */
 function schedule(actor) {
   if ( !actor || !isExecutor() || !canvas.ready ) return;
   const key = actor.uuid;
@@ -64,13 +64,13 @@ function schedule(actor) {
 
 const actorOf = effect => ((effect?.parent?.documentName === "Actor") ? effect.parent : effect?.parent?.actor) ?? null;
 
-/** Toute la scène affichée (au chargement, et quand un réglage change). */
+/** The whole viewed scene (on load, and when a setting changes). */
 export async function reconcileScene() {
   if ( !isExecutor() || !canvas.ready ) return;
   for ( const token of canvas.tokens.placeables ) await reconcile(token).catch(() => {});
 }
 
-/** Pour vérifier en jeu : pose l'état puis le retire, ou dit ce qui tourne. `previewCondition({ token, status })`. */
+/** To check in game: sets the condition then removes it, or says what is running. `previewCondition({ token, status })`. */
 export async function previewCondition({ token, status=null }={}) {
   const t = canvas.scene?.tokens.find(d => (d.id === token) || (d.name === token))?.object ?? null;
   if ( !t ) throw new Error(`token not found: ${token}`);

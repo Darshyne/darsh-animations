@@ -1,8 +1,8 @@
 /**
- * La fenêtre « Sources d'animation » (SPEC §23), ouverte par un bouton de menu des réglages du module (le MJ seul) ; dans la fenêtre de
- * réglages de la suite DAS, ce bouton devient un outil de l'onglet du module, sans rien déclarer de plus. Trois parties : ce qui est
- * détecté, l'ordre des sources (glisser-déposer ou flèches, case pour couper), et, par domaine, la source qui jouera. Rien n'est
- * écrit avant « Enregistrer ».
+ * The "Animation sources" window (SPEC §23), opened by a menu button of the module's settings (GM only); in the DAS suite's
+ * settings window, this button becomes a tool of the module's tab, without declaring anything more. Three parts: what is detected,
+ * the order of the sources (drag and drop or arrows, checkbox to switch off), and, per domain, the source that will play. Nothing
+ * is written before "Save".
  */
 
 import { MODULE_ID } from "../runtime/shared.mjs";
@@ -13,7 +13,7 @@ import { PINNED, defaultSources, detectionNotes, moveSource, normalizeSources, p
 const t = (key, data) => data ? game.i18n.format(`DARSHANIM.Sources.${key}`, data) : game.i18n.localize(`DARSHANIM.Sources.${key}`);
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 
-/** Les modules derrière chaque source, pour la ligne de détection : des groupes de versions (Patreon, gratuite). */
+/** The modules behind each source, for the detection line: groups of versions (Patreon, free). */
 const SOURCE_MODULES = Object.freeze({
   blfx: [["boss-loot-assets-premium"]],
   aa: [["autoanimations"]],
@@ -60,7 +60,7 @@ const STYLE = `
 .das-sources footer button { flex: 1; }
 `;
 
-/** La fenêtre, construite à la demande (les classes de Foundry n'existent qu'après le chargement). */
+/** The window, built on demand (Foundry's classes only exist after loading). */
 let AppClass = null;
 function SourcesApp() {
   if ( AppClass ) return AppClass;
@@ -103,7 +103,7 @@ function SourcesApp() {
     _onRender(context, options) {
       super._onRender?.(context, options);
       const root = this.element;
-      // Les cases changent la valeur en mémoire et redessinent le tableau.
+      // The checkboxes change the value in memory and redraw the table.
       root.querySelectorAll("input[data-off]").forEach(input => input.addEventListener("change", () => {
         const off = new Set(this.value.off);
         if ( input.checked ) off.delete(input.dataset.off); else off.add(input.dataset.off);
@@ -114,7 +114,7 @@ function SourcesApp() {
         this.value = normalizeSources({ ...this.value, domains: { ...this.value.domains, [input.dataset.domain]: input.checked } });
         this.render();
       }));
-      // Glisser-déposer des sources.
+      // Drag and drop of sources.
       let dragged = null;
       root.querySelectorAll("ol.order li").forEach(li => {
         li.addEventListener("dragstart", event => {
@@ -131,7 +131,7 @@ function SourcesApp() {
           li.classList.remove("over");
           const source = dragged ?? event.dataTransfer.getData("text/plain");
           if ( !source || (source === li.dataset.source) ) return;
-          // Déposé sur la moitié basse : après cette ligne.
+          // Dropped on the lower half: after this row.
           const box = li.getBoundingClientRect();
           const after = event.clientY > box.top + (box.height / 2);
           const rest = this.value.order.filter(s => s !== source);
@@ -145,14 +145,14 @@ function SourcesApp() {
   return AppClass;
 }
 
-/** L'état d'un module, pour un badge. */
+/** A module's state, for a badge. */
 function badge(mod) {
   if ( !mod?.installed ) return `<span class="badge missing">${t("State.Missing")}</span>`;
   if ( !mod.active ) return `<span class="badge idle">${t("State.Inactive")}</span>`;
   return `<span class="badge on">${t("State.Active")}${mod.version ? ` ${esc(mod.version)}` : ""}</span>`;
 }
 
-/** La ligne de détail d'une source : ses modules et leur état. */
+/** A source's detail line: its modules and their state. */
 function sourceDetail(source, det) {
   const groups = SOURCE_MODULES[source];
   if ( !groups.length ) return esc(t("Detail.native"));
@@ -170,7 +170,7 @@ function renderBody(value, det) {
   const rows = v.order.map((source, i) => {
     const usable = det.available[source];
     const on = !v.off.includes(source);
-    // BLFX est fixé en tête : ni poignée, ni flèches, et rien ne se dépose avant lui.
+    // BLFX is pinned first: no handle, no arrows, and nothing can be dropped before it.
     const pinned = source === PINNED;
     const grip = pinned ? `<span class="grip" data-tooltip="${esc(t("Pinned"))}"><i class="fa-solid fa-lock"></i></span>`
       : `<span class="grip"><i class="fa-solid fa-grip-vertical"></i></span>`;
@@ -218,18 +218,18 @@ function renderBody(value, det) {
   </div>`;
 }
 
-/** Ouvre la fenêtre (MJ). */
+/** Opens the window (GM). */
 export function openSources() {
   return new (SourcesApp())().render({ force: true });
 }
 
-/** Le bouton de menu des réglages du module (aussi un outil de la fenêtre de réglages DAS). */
+/** The menu button of the module's settings (also a tool of the DAS settings window). */
 export function registerSourcesMenu() {
   game.settings.registerMenu(MODULE_ID, "sourcesMenu", {
     name: "DARSHANIM.Sources.Menu.Name", label: "DARSHANIM.Sources.Menu.Label", hint: "DARSHANIM.Sources.Menu.Hint",
     icon: "fa-solid fa-layer-group", restricted: true,
     type: class extends foundry.applications.api.ApplicationV2 {
-      // Foundry instancie le type du menu : on ouvre la vraie fenêtre à la place.
+      // Foundry instantiates the menu's type: we open the real window instead.
       render() { openSources(); return this; }
     }
   });

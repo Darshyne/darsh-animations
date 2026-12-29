@@ -1,19 +1,19 @@
 /**
- * L'image animée JB2A posée sur le token d'une invocation, à la place de l'illustration du compendium (SPEC §26, demande de
- * baileywiki) : l'Arme spirituelle devient l'arme spectrale animée de JB2A, la Sphère de feu sa sphère, etc. Seul le token posé
- * change, jamais un acteur (runtime/summon-art.mjs).
+ * The animated JB2A image put on a summon's token, in place of the compendium art (SPEC §26, requested by baileywiki): Spiritual
+ * Weapon becomes JB2A's animated spectral weapon, Flaming Sphere its sphere, etc. Only the placed token changes, never an actor
+ * (runtime/summon-art.mjs).
  *
- * Clé = identifiant dnd5e du sort (celui du Manuel des joueurs 2024) ; `ALIASES` donne l'identifiant du SRD quand il diffère.
- * Une entrée :
- * - `family` : le préfixe Sequencer des variantes. Les variantes proposées au lanceur sont lues À L'EXÉCUTION dans la base de
- *   Sequencer sous ce préfixe : JB2A gratuit en offre quelques-unes, JB2A Premium bien plus, sans qu'aucun nom du Premium soit écrit ici.
- * - `default` : la variante posée d'office (et présélectionnée la première fois). Nom de JB2A GRATUIT, présent aussi dans le Premium.
- * - `scale` : échelle de la texture, en fois la case du token (les fichiers JB2A gardent une marge autour du sujet).
- * - `group` : vrai si le segment qui suit `family` est un choix à part (l'arme de l'Arme spirituelle : masse, épée longue…), proposé
- *   dans une première liste ; la seconde liste donne alors le style et la couleur.
+ * Key = the spell's dnd5e identifier (that of the 2024 Player's Handbook); `ALIASES` gives the SRD identifier when it differs.
+ * An entry:
+ * - `family`: the Sequencer prefix of the variants. The variants offered to the caster are read AT RUNTIME from Sequencer's
+ *   database under this prefix: free JB2A offers a few, JB2A Premium many more, without any Premium name being written here.
+ * - `default`: the variant set automatically (and preselected the first time). A free JB2A name, also present in Premium.
+ * - `scale`: texture scale, in times the token square (JB2A files keep a margin around the subject).
+ * - `group`: true if the segment following `family` is a separate choice (Spiritual Weapon's weapon: mace, longsword…), offered in a
+ *   first list; the second list then gives the style and color.
  *
- * Écartés après relevé (SPEC §26.1) : Œil magique (seul `jb2a.eyes.01` existe, des yeux dans le noir, pas un œil magique invisible),
- * Gardien de la foi, Chien de garde, Serviteur invisible, Lumière et Flamme éternelle (rien dans JB2A, gratuit ou Premium).
+ * Ruled out after survey (SPEC §26.1): Arcane Eye (only `jb2a.eyes.01` exists, eyes in the dark, not an invisible magic eye),
+ * Guardian of Faith, Faithful Hound, Unseen Servant, Light and Continual Flame (nothing in JB2A, free or Premium).
  */
 
 export const SUMMON_ART = Object.freeze({
@@ -26,7 +26,7 @@ export const SUMMON_ART = Object.freeze({
   "dancing-lights": { family: "jb2a.dancing_light", default: "jb2a.dancing_light.yellow", scale: 1.2 }
 });
 
-/** Identifiants du SRD 5.2 (dnd5e) → ceux du Manuel des joueurs, quand ils diffèrent. */
+/** SRD 5.2 identifiers (dnd5e) → those of the Player's Handbook, when they differ. */
 export const SUMMON_ART_ALIASES = Object.freeze({
   "arcane-hand": "bigbys-hand",
   "arcane-sword": "mordenkainens-sword"

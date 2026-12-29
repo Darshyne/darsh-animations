@@ -1,16 +1,16 @@
 /**
- * SPEC §21 : les attaques d'arme (lot 1), les sorts ciblés et les soins (lot 2) joués par ce module (JB2A gratuit ou Premium + sons
- * PSFX), pour se passer d'Automated Animations. Recettes : data/strikes.mjs ; choix : core/strikes.mjs.
+ * SPEC §21: weapon attacks (lot 1), targeted spells and heals (lot 2) played by this module (free or Premium JB2A + PSFX sounds),
+ * to do without Automated Animations. Recipes: data/strikes.mjs; choice: core/strikes.mjs.
  *
- * - **Avec DAS · Core** (niveau Assisté ou Complet, hors Théâtre de l'esprit) : au hook public `dnd5e-combat.resolution`. Une attaque
- *   (arme ou sort) joue une fois son verdict connu **après les réactions** (Bouclier compris : pas d'impact sur la créature) ; un sort à
- *   sauvegarde, une fois toutes les sauvegardes jetées (réussite : impact léger, D8) ; un soin ou des dégâts sans jet, au jet de dégâts.
- *   Une seule fois par résolution. Le Core a déjà attendu les dés 3D.
- * - **Sans lui** : au message d'attaque de dnd5e (touché contre la CA notée), ou à la carte d'utilisation d'une activité de sauvegarde, de
- *   soin ou de dégâts (impact plein), chez son auteur. Jamais les deux voies pour une même action.
- * - On se tait quand BLFX joue l'objet (son Auto-Rec), ou quand Automated Animations le joue (lot 5 : seulement ses animations
- *   personnalisées). Réglage de monde `strikes`. Un joueur coupe les effets chez lui par le réglage de Sequencer.
- * - Sequencer masque un effet selon la vision du spectateur : dans le noir, il ne voit que ce que voient ses tokens (voulu).
+ * - **With DAS · Core** (Assisted or Full level, outside Theatre of the Mind): on the public hook `dnd5e-combat.resolution`. An
+ *   attack (weapon or spell) plays once its verdict is known **after the reactions** (Shield included: no impact on the creature);
+ *   a save spell, once all the saves are rolled (success: light impact, D8); a heal or damage without a roll, on the damage roll.
+ *   Only once per resolution. Core has already waited for the 3D dice.
+ * - **Without it**: on dnd5e's attack message (hit against the noted AC), or on the usage card of a save, heal or damage activity
+ *   (full impact), on its author. Never both paths for the same action.
+ * - We stay silent when BLFX plays the object (its Auto-Rec), or when Automated Animations plays it (lot 5: only its custom
+ *   animations). World setting `strikes`. A player turns effects off on their end through Sequencer's setting.
+ * - Sequencer hides an effect according to the viewer's vision: in the dark, they only see what their tokens see (intended).
  */
 import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
 import { RESOLUTION_HOOK, engineMessageFlags, engineResolves } from "../adapter/engine.mjs";
@@ -25,19 +25,19 @@ import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseActi
   strikeTimeline } from "../core/strikes.mjs";
 
 const played = new Set();
-/** Les utilisations (id du message d'utilisation) dont l'incantation a déjà été jouée, avant les dés. */
+/** The uses (id of the usage message) whose casting has already been played, before the dice. */
 const casts = new Set();
-/** Les utilisations dont l'effet a été joué (par la voie du Core ou par la carte) : jamais deux fois. */
+/** The uses whose effect has been played (through the Core path or the card): never twice. */
 const done = new Set();
-/** Téléportations en cours (Foulée brumeuse) : id du token → ce qui se joue à l'arrivée, jusqu'à `until`. */
+/** Teleports in progress (Misty Step): token id → what plays on arrival, until `until`. */
 const teleports = new Map();
-/** Le délai avant de jouer un utilitaire depuis sa carte quand DAS · Core ne l'a pas résolu (il n'ouvre de résolution qu'avec des cibles). */
+/** The delay before playing a utility from its card when DAS · Core has not resolved it (it only opens a resolution with targets). */
 const UTILITY_FALLBACK_MS = 1200;
 
 const setting = key => { try { return game.settings.get(MODULE_ID, key); } catch { return true; } };
 
 
-/** Le résumé que core/strikes.mjs lit. */
+/** The summary core/strikes.mjs reads. */
 export function strikeSummary(item, activity=null, { attackMode=null }={}) {
   const sys = item?.system ?? {};
   const parts = activity?.damage?.parts ?? [];
@@ -55,10 +55,10 @@ export function strikeSummary(item, activity=null, { attackMode=null }={}) {
   };
 }
 
-/** Le premier nom que Sequencer connaît parmi des candidats. */
+/** The first name Sequencer knows among candidates. */
 const firstKnown = names => (names ?? []).find(known) ?? null;
 
-/** Le token de l'acteur qui agit, sur la scène affichée. */
+/** The token of the acting actor, on the viewed scene. */
 function sourceTokenOf(actor, speaker=null) {
   const scene = canvas.scene;
   if ( !scene ) return null;
@@ -67,10 +67,10 @@ function sourceTokenOf(actor, speaker=null) {
 }
 
 /* -------------------------------------------- */
-/*  Rendus                                       */
+/*  Renderers                                    */
 /* -------------------------------------------- */
 
-/** Un coup, un tir ou un lancer d'arme (lot 1). */
+/** A weapon blow, shot or throw (lot 1). */
 function playWeapon(sequence, choice, source, live, { swooshSound=null, impactSound=null }={}) {
   const file = firstKnown(choice.animation);
   if ( !file ) return { skipped: `no known animation for ${choice.family}`, tried: choice.animation };
@@ -87,7 +87,7 @@ function playWeapon(sequence, choice, source, live, { swooshSound=null, impactSo
     if ( choice.kind === "onTarget" ) fx.atLocation(target).scaleToObject(1.4 * scale);
     else if ( choice.kind === "shot" ) fx.atLocation(source).stretchTo(target).missed(!step.hit);
     else {
-      // Coup : l'arme part de l'attaquant et s'oriente vers la cible, à cinq cases de large par case de token (taille des animations JB2A).
+      // Blow: the weapon starts from the attacker and turns towards the target, five squares wide per token square (size of JB2A animations).
       const size = (source.document.width ?? 1) * 5 * scale;
       fx.atLocation(source).rotateTowards(target).anchor({ x: 0.4, y: 0.5 }).size(size, { gridUnits: true }).randomizeMirrorY()
         .missed(!step.hit);
@@ -106,14 +106,14 @@ function playWeapon(sequence, choice, source, live, { swooshSound=null, impactSo
   return { played: file, back, sounds };
 }
 
-/** Un sort ciblé ou un soin (lot 2) : incantation sur le lanceur, projectile ou effet sur la cible, impact du type de dégâts. */
+/** A targeted spell or heal (lot 2): casting on the caster, projectile or effect on the target, damage type impact. */
 function playSpell(sequence, choice, source, live, { skipCast=false }={}) {
   const file = firstKnown(choice.animation);
   const castFile = skipCast ? null : firstKnown(choice.cast);
   const impactFile = firstKnown(choice.impact?.animation);
   if ( !file && !castFile && !impactFile ) return { skipped: `no known animation for ${choice.family}`, tried: choice.animation };
   const sounds = [];
-  // Téléportation : on disparaît sur place ; la réapparition se joue quand le token arrive (updateToken).
+  // Teleport: vanishing on the spot; the reappearance plays when the token arrives (updateToken).
   if ( choice.kind === "teleport" ) {
     if ( file ) sequence.effect().file(file).atLocation(source).scaleToObject(1.6);
     if ( choice.sound && addSound(sequence, choice.sound) ) sounds.push(choice.sound);
@@ -137,7 +137,7 @@ function playSpell(sequence, choice, source, live, { skipCast=false }={}) {
       if ( choice.kind === "shot" ) fx.atLocation(source).stretchTo(target).missed(!step.hit);
       else fx.atLocation(target).scaleToObject(1.5 * scale * (choice.scale ?? 1));
     }
-    // Le son du sort à chaque projectile (Projectile magique), une fois sinon.
+    // The spell's sound on each projectile (Magic Missile), once otherwise.
     if ( choice.sound && (first || (choice.kind === "shot")) && addSound(sequence, choice.sound, { delay: start,
       volume: step.saved ? SAVED_IMPACT.volume : choice.volume }) ) sounds.push(choice.sound);
     if ( step.impact && impactFile ) {
@@ -163,22 +163,22 @@ function playAlone(item, sound, { local=false }={}) {
 }
 
 /**
- * Joue une action : attaque d'arme, sort ciblé, soin. `targets` : `[{ token: Token, hit, critical, reason, save, times }]`. Rend
- * `{ played, family, … }` ou `{ skipped }`.
+ * Plays an action: weapon attack, targeted spell, heal. `targets`: `[{ token: Token, hit, critical, reason, save, times }]`. Returns
+ * `{ played, family, … }` or `{ skipped }`.
  * @param {{ item: Item, activity?: object, source: Token, targets: object[], attackMode?: string }} action
  */
-/** JB2A est-il une source utilisable des attaques (présent, pas coupé dans la fenêtre « Sources d'animation ») ? */
+/** Is JB2A a usable source for attacks (present, not switched off in the "Animation sources" window)? */
 const ownOn = () => chain("strikes").includes("jb2a");
-/** BLFX joue-t-il cet objet de lui-même, placé avant JB2A ? (Placé après : les deux jouent.) */
+/** Does BLFX play this object on its own, placed before JB2A? (Placed after: both play.) */
 const blfxFirst = item => yieldBlfx("strikes", "jb2a") && blfxPlays(item);
 
-/** Ce qui arrête un rendu avant même de choisir : `{ skipped }`, ou null. */
+/** What stops a rendering before even choosing: `{ skipped }`, or null. */
 function gate({ item, activity, source }, force) {
   if ( !force && !domainOn("strikes") ) return { skipped: "strike animations turned off" };
   if ( !(force ? jb2aActive() : ownOn()) ) return { skipped: "JB2A (free or Premium) and Sequencer needed, and not turned off" };
   if ( !source ) return { skipped: "acting token not on the viewed scene" };
   if ( silenced(item) ) return { skipped: "no animation chosen for this object" };
-  // Sort de zone : la zone est jouée ailleurs (BLFX, ou runtime/areas.mjs) ; pas d'impact par cible en plus.
+  // Area spell: the area is played elsewhere (BLFX, or runtime/areas.mjs); no extra impact per target.
   if ( activity?.target?.template?.type && (activity.type !== "attack") ) return { skipped: "area spell (played with its area)" };
   if ( !force && blfxFirst(item) ) return { skipped: "played by BLFX" };
   if ( !force && aaPlays(item, { activity, domain: "strikes" }) ) return { skipped: "played by Automated Animations" };
@@ -186,8 +186,8 @@ function gate({ item, activity, source }, force) {
 }
 
 /**
- * L'incantation seule, sur le lanceur, dès le lancement d'un sort (avant les dés : décision utilisateur, 2026-11-07). Le reste (projectile,
- * effet, impact) suit au verdict, sans la rejouer. Rien pour une attaque d'arme.
+ * The casting alone, on the caster, as soon as a spell is cast (before the dice: user decision, 2026-11-07). The rest (projectile,
+ * effect, impact) follows at the verdict, without replaying it. Nothing for a weapon attack.
  */
 export function playCast({ item, activity=null, source }, { force=false }={}) {
   const stop = gate({ item, activity, source }, force);
@@ -205,8 +205,8 @@ export function playCast({ item, activity=null, source }, { force=false }={}) {
 }
 
 /**
- * Joue une action : attaque d'arme, sort ciblé, soin. `targets` : `[{ token: Token, hit, critical, reason, save, times }]`. `skipCast` :
- * l'incantation est déjà jouée (playCast). Rend `{ played, family, … }` ou `{ skipped }`.
+ * Plays an action: weapon attack, targeted spell, heal. `targets`: `[{ token: Token, hit, critical, reason, save, times }]`.
+ * `skipCast`: the casting is already played (playCast). Returns `{ played, family, … }` or `{ skipped }`.
  */
 export function playStrike({ item, activity=null, source, targets=[], attackMode=null }, { force=false, skipCast=false, local=false }={}) {
   const stop = gate({ item, activity, source }, force);
@@ -220,7 +220,7 @@ export function playStrike({ item, activity=null, source, targets=[], attackMode
   const live = targets.filter(t => t.token);
   // A per-item recipe "on the caster": played on the caster, whatever was targeted.
   if ( choice.self ) live.splice(0, live.length, { token: source });
-  // Bienfait, soin ou téléportation sans cible désignée : sur le lanceur.
+  // Boon, heal or teleport without a designated target: on the caster.
   if ( !live.length && ["onTarget", "heal", "teleport"].includes(choice.kind)
     && ["utility", "heal", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) live.push({ token: source });
   if ( !live.length ) return { skipped: "no target on the viewed scene" };
@@ -239,8 +239,8 @@ export function playStrike({ item, activity=null, source, targets=[], attackMode
 }
 
 /**
- * Ce rendu jouera-t-il cet objet (pour qu'une entrée livrée d'Automated Animations se taise, runtime/aa.mjs) ? Réglage allumé, JB2A
- * présent, pas une zone, une recette trouvée, BLFX ne le joue pas.
+ * Will this rendering play this object (so that a shipped Automated Animations entry stays silent, runtime/aa.mjs)? Setting on,
+ * JB2A present, not an area, a recipe found, BLFX does not play it.
  */
 export function strikesWouldPlay(item, activity=null) {
   if ( !domainOn("strikes") || !ownOn() ) return false;
@@ -251,7 +251,7 @@ export function strikesWouldPlay(item, activity=null) {
 }
 
 /* -------------------------------------------- */
-/*  Voie DAS · Core                              */
+/*  DAS · Core path                              */
 /* -------------------------------------------- */
 
 async function onResolution(resolution, event) {
@@ -263,17 +263,17 @@ async function onResolution(resolution, event) {
   const activity = await fromUuid(resolution.activity).catch(() => null);
   const item = activity?.item ?? null;
   if ( !item ) return;
-  // Potions et consommables sans jet d'attaque : runtime/consumables.mjs les joue à la carte d'utilisation (comme `playUsage`
-  // sans le Core). Les jouer aussi ici donnait une incantation à l'ouverture, puis un second soin une fois la potion résolue.
+  // Potions and consumables without an attack roll: runtime/consumables.mjs plays them on the usage card (like `playUsage` without
+  // Core). Playing them here too gave a casting on opening, then a second heal once the potion was resolved.
   if ( (item.type === "consumable") && !resolution.plan?.attack ) return;
   const message = game.messages.get(resolution.attack?.messageId ?? resolution.carrier);
   const source = sourceTokenOf(item.actor, message?.speaker);
-  // Incantation dès l'ouverture de la résolution (la carte d'utilisation), avant les dés.
+  // Casting as soon as the resolution opens (the usage card), before the dice.
   if ( opening && !moment ) {
     if ( playCast({ item, activity, source }).skipped ) casts.delete(usage);
     return;
   }
-  if ( opening ) casts.delete(usage);   // ouverte avec son verdict (jet hors carte) : tout se joue d'un coup
+  if ( opening ) casts.delete(usage);   // opened with its verdict (roll outside a card): everything plays at once
   const key = `${resolution.id}:${resolution.attack?.messageId ?? moment}`;
   if ( played.has(key) ) return;
   played.add(key);
@@ -288,10 +288,10 @@ async function onResolution(resolution, event) {
 }
 
 /* -------------------------------------------- */
-/*  Voie dnd5e (sans DAS · Core)                 */
+/*  dnd5e path (without DAS · Core)              */
 /* -------------------------------------------- */
 
-/** Les cibles notées sur un message dnd5e (`system.targets`), sur la scène affichée. */
+/** The targets noted on a dnd5e message (`system.targets`), on the viewed scene. */
 function notedTargets(message) {
   return (message.system?.targets ?? []).map(t => {
     const doc = fromUuidSync(t.token ?? t.actor, { strict: false });
@@ -302,9 +302,9 @@ function notedTargets(message) {
 function onMessage(message) {
   if ( !message.isAuthor || played.has(message.id) ) return;
   if ( message.type === "damage" ) return onRiders(message);
-  if ( !carriesActivity(message) ) return;   // carte de tour, de repos… : pas d'activité à lire (et dnd5e 6.1 lève sur une carte de tour)
+  if ( !carriesActivity(message) ) return;   // turn card, rest card…: no activity to read (and dnd5e 6.1 throws on a turn card)
   awaitPortalArrival(message);
-  // DAS · Core ne résout pas un utilitaire sans cible : la carte le joue, sauf si le Core l'a fait entre-temps.
+  // DAS · Core does not resolve a utility without a target: the card plays it, unless Core did it meanwhile.
   if ( engineResolves() ) {
     const activity = message.getAssociatedActivity?.() ?? null;
     if ( (message.type !== "usage") || !["utility", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) return;
@@ -325,30 +325,30 @@ function onMessage(message) {
     if ( result.skipped ) log(`animation skipped (${item.name}): ${result.skipped}`);
     return;
   }
-  // Carte d'utilisation d'un sort à jet d'attaque : l'incantation tout de suite, avant le jet ; le projectile suivra au message d'attaque.
+  // Usage card of an attack roll spell: the casting right away, before the roll; the projectile will follow on the attack message.
   if ( (message.type === "usage") && (activity?.type === "attack") ) {
     played.add(message.id);
     const item = activity.item;
     if ( !playCast({ item, activity, source: sourceTokenOf(item?.actor, message.speaker) }).skipped ) casts.add(message.id);
     return;
   }
-  // Carte d'utilisation d'une activité sans jet d'attaque : sauvegarde (résultats inconnus ici), soin, dégâts, utilitaire.
+  // Usage card of an activity without an attack roll: save (results unknown here), heal, damage, utility.
   if ( (message.type !== "usage") || !["save", "heal", "damage", "utility", "teleport", "enchant", "transform", "check"].includes(activity?.type) ) return;
   played.add(message.id);
   playUsage(message, activity);
 }
 
-/** Joue l'effet d'une carte d'utilisation (sauvegarde, soin, dégâts, utilitaire), une fois. */
+/** Plays the effect of a usage card (save, heal, damage, utility), once. */
 function playUsage(message, activity) {
   done.add(message.id);
   const item = activity.item;
-  if ( item?.type === "consumable" ) return;   // potions et consommables : runtime/consumables.mjs
+  if ( item?.type === "consumable" ) return;   // potions and consumables: runtime/consumables.mjs
   const targets = notedTargets(message).filter(t => t.token && (t.token.scene === canvas.scene));
   const result = playStrike({ item, activity, source: sourceTokenOf(item.actor, message.speaker), targets });
   if ( result.skipped ) log(`animation skipped (${item.name}): ${result.skipped}`);
 }
 
-/** Dégâts ajoutés au jet d'une arme par DAS · Core (Attaque sournoise : `flags.dnd5e-combat.sneak`), sur la cible. */
+/** Damage added to a weapon's roll by DAS · Core (Sneak Attack: `flags.dnd5e-combat.sneak`), on the target. */
 function onRiders(message) {
   const flags = engineMessageFlags(message);
   for ( const key of ["sneak"] ) {
@@ -385,7 +385,7 @@ function awaitPortalArrival(message) {
     until: Date.now() + 20000 });
 }
 
-/** Arrivée d'une téléportation : la réapparition sur la nouvelle case. */
+/** Arrival of a teleport: the reappearance on the new square. */
 function onTokenMoved(doc, changes) {
   const pending = teleports.get(doc.id);
   if ( !pending || !(("x" in changes) || ("y" in changes)) ) return;
@@ -402,13 +402,13 @@ function onTokenMoved(doc, changes) {
 }
 
 /* -------------------------------------------- */
-/*  Entrées                                      */
+/*  Entries                                      */
 /* -------------------------------------------- */
 
 /**
- * Pour vérifier en jeu (MJ, connecteur MCP), sans jet : `previewStrike({ item, activity, source, targets, miss, critical, saved, times,
- * attackMode })`. `item` : uuid, ou nom / identifiant d'un objet de l'acteur de `source` ; `activity` : id, ou type ("attack", "save",
- * "heal") ; `source`, `targets` : tokens de la scène affichée, par nom ou id.
+ * To check in game (GM, MCP connector), without a roll: `previewStrike({ item, activity, source, targets, miss, critical, saved, times,
+ * attackMode })`. `item`: uuid, or name / identifier of an object of the `source` actor; `activity`: id, or type ("attack", "save",
+ * "heal"); `source`, `targets`: tokens of the viewed scene, by name or id.
  */
 export async function previewStrike({ item, activity=null, source, targets=[], miss=false, critical=false, saved=false, times=1,
   attackMode=null }={}) {

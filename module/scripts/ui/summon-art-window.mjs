@@ -1,9 +1,9 @@
 /**
- * La petite fenêtre « Apparence de l'invocation » (SPEC §26), chez le client qui vient d'invoquer, quand la base de Sequencer offre
- * plus d'une variante (JB2A gratuit en offre quelques-unes, le Premium bien plus). L'image d'office est déjà posée sur le token ;
- * la fenêtre propose d'en changer : une liste des groupes (l'arme, pour l'Arme spirituelle), une liste des variantes du groupe, un
- * aperçu animé. Premier bouton : « Comme la dernière invocation » (ou « Garder celle-ci » la première fois), qui ne change rien.
- * Rend la variante choisie, ou null.
+ * The small "Summon appearance" window (SPEC §26), on the client that has just summoned, when Sequencer's database offers more than
+ * one variant (free JB2A offers a few, Premium many more). The default image is already set on the token; the window offers to
+ * change it: a list of the groups (the weapon, for Spiritual Weapon), a list of the group's variants, an animated preview. First
+ * button: « Comme la dernière invocation » (or « Garder celle-ci » the first time), which changes nothing. Returns the chosen
+ * variant, or null.
  * The window closes by itself once none of its tokens is left on a scene. A token that goes to another scene is replaced there by a new one
  * (region teleport, cut and paste: `replacements`), which takes its place in `tokens`: the caller's list, so that the choice reaches it.
  */
@@ -39,7 +39,7 @@ function content({ variants, current, grouped }) {
 /** Is this token still on its scene? */
 export const onScene = token => !token?.parent?.tokens?.has || token.parent.tokens.has(token.id);
 
-/** Ouvre la fenêtre ; rend la variante choisie (objet de `variants`) ou null (fermée, ou « garder »). */
+/** Opens the window; returns the chosen variant (object from `variants`) or null (closed, or "keep"). */
 export async function askSummonArt({ entry, variants, current, hasLast=false, itemName="", tokens=[] }) {
   const DialogV2 = foundry.applications.api.DialogV2;
   const grouped = !!entry.group;

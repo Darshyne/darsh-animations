@@ -1,11 +1,11 @@
 /**
- * Le rendu autonome (SPEC §14) : quand ni BLFX ni Token Magic FX ne sont là, un anneau qui pulse autour du token, de la couleur de
- * l'humeur (vert positif, rouge négatif, bleu neutre). Rien n'est écrit dans un document : le MJ actif le dessine chez lui et le
- * diffuse par le socket du module (`module.json`, `socket: true`) ; chaque client le dessine sur son canevas, au-dessus des tokens
- * (`canvas.interface`), et seulement sur un token qu'il voit.
+ * The standalone rendering (SPEC §14): when neither BLFX nor Token Magic FX is there, a ring pulsing around the token, in the mood's
+ * color (green positive, red negative, blue neutral). Nothing is written to a document: the active GM draws it at their end and
+ * broadcasts it through the module's socket (`module.json`, `socket: true`); each client draws it on its canvas, above the tokens
+ * (`canvas.interface`), and only on a token it sees.
  *
- * Pas `canvas.ping` : il passe par l'activité de l'utilisateur (`game.user.broadcastActivity`, client/canvas/board.mjs:1871-1895),
- * qui déplace aussi le curseur du MJ chez tous les joueurs.
+ * Not `canvas.ping`: it goes through the user's activity (`game.user.broadcastActivity`, client/canvas/board.mjs:1871-1895),
+ * which also moves the GM's cursor on every player's screen.
  */
 
 import { MODULE_ID } from "./shared.mjs";
@@ -13,7 +13,7 @@ import { NATIVE } from "../data/consumables.mjs";
 
 const SOCKET = `module.${MODULE_ID}`;
 
-/** Dessine les anneaux sur ce client. `tokens` : uuids de tokens ; `color` : 0xRRGGBB. */
+/** Draws the rings on this client. `tokens`: token uuids; `color`: 0xRRGGBB. */
 function draw({ tokens=[], color=0x40a0ff }={}) {
   if ( !canvas?.ready || !canvas.interface ) return 0;
   let drawn = 0;
@@ -26,7 +26,7 @@ function draw({ tokens=[], color=0x40a0ff }={}) {
   return drawn;
 }
 
-/** Un anneau qui s'élargit et s'efface, `NATIVE.rings` fois, autour du token. */
+/** A ring that widens and fades, `NATIVE.rings` times, around the token. */
 function pulse(token, color) {
   const g = new PIXI.Graphics();
   const { x, y } = token.center;
@@ -43,16 +43,16 @@ function pulse(token, color) {
       if ( !g.destroyed ) g.destroy();
       return;
     }
-    const t = (elapsed % NATIVE.duration) / NATIVE.duration;   // 0 → 1 dans chaque anneau
+    const t = (elapsed % NATIVE.duration) / NATIVE.duration;   // 0 → 1 in each ring
     const radius = size * (NATIVE.from + ((NATIVE.to - NATIVE.from) * t));
-    const alpha = Math.sin(Math.PI * t);                       // apparaît, puis s'efface
+    const alpha = Math.sin(Math.PI * t);                       // appears, then fades
     g.beginFill(color, 0.18 * alpha).drawCircle(0, 0, radius).endFill();
     g.lineStyle(NATIVE.width, color, 0.9 * alpha).drawCircle(0, 0, radius);
   };
   canvas.app.ticker.add(tick);
 }
 
-/** Chez le MJ actif : dessine chez soi et chez tous les autres clients. Rend le nombre d'anneaux dessinés ici. */
+/** On the active GM: draws at home and on all other clients. Returns the number of rings drawn here. */
 export function playNative(tokens, color) {
   const payload = { action: "pulse", tokens: tokens.map(t => t.document?.uuid ?? t.uuid).filter(Boolean), color };
   game.socket.emit(SOCKET, payload);

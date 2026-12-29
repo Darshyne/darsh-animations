@@ -1,20 +1,20 @@
 /**
- * Le rendu « JB2A + PSFX » (SPEC §17) : ce que ce module joue lui-même (consommables, pièges, murs de sort, zones) quand BLFX n'est
- * pas là, avec les animations de **JB2A gratuit** (`JB2A_DnD5e`) et, si le module est actif, les sons de **PSFX** (`psfx`), tous
- * deux enregistrés dans la base de Sequencer (`jb2a.*`, `psfx.*`). Seul le contenu **gratuit** est nommé : la version Patreon
- * (`jb2a_patreon`) garde les mêmes noms et en ajoute d'autres, tout marche donc avec les deux. Catalogues : `docs/catalogue-jb2a.json`,
- * `docs/catalogue-psfx.json` (`npm run catalogue:libre`) ; `npm test` vérifie chaque nom d'ici contre eux.
+ * The "JB2A + PSFX" rendering (SPEC §17): what this module plays itself (consumables, traps, spell walls, areas) when BLFX is not
+ * there, with the animations of **free JB2A** (`JB2A_DnD5e`) and, if the module is active, the sounds of **PSFX** (`psfx`), both
+ * registered in Sequencer's database (`jb2a.*`, `psfx.*`). Only **free** content is named: the Patreon version (`jb2a_patreon`)
+ * keeps the same names and adds others, so everything works with both. Catalogues: `docs/catalogue-jb2a.json`,
+ * `docs/catalogue-psfx.json` (`npm run catalogue:libre`); `npm test` checks every name here against them.
  *
- * Un nom peut désigner un groupe (Sequencer tire alors un fichier au hasard, ou, pour un projectile aux clés en pieds — « 05ft »,
- * « 15ft »… —, celui qui va le mieux à la distance quand l'effet est étiré). JB2A gratuit n'a souvent qu'une couleur par animation :
- * `tint` (#rrggbb) la reteinte par Sequencer.
+ * A name may designate a group (Sequencer then picks a file at random, or, for a projectile with keys in feet — "05ft", "15ft"… —,
+ * the one that best suits the distance when the effect is stretched). Free JB2A often has only one color per animation:
+ * `tint` (#rrggbb) retints it through Sequencer.
  *
- * Pièges : JB2A est rangé par pièce de donjon, pas par piège — `TRAPS` reprend les mêmes clés que data/traps.mjs.
+ * Traps: JB2A is arranged by dungeon piece, not by trap — `TRAPS` uses the same keys as data/traps.mjs.
  */
 
 /**
- * La teinte de chaque couleur des consommables (data/consumables.mjs COLORS), et la variante de la lueur de soin de JB2A
- * (`jb2a.healing_generic.400px.<variante>` : bleu, vert, violet, jaune) à reteindre.
+ * The tint of each consumable color (data/consumables.mjs COLORS), and the variant of JB2A's healing glow
+ * (`jb2a.healing_generic.400px.<variant>`: blue, green, purple, yellow) to retint.
  */
 export const COLORS = Object.freeze({
   red: { variant: "yellow", tint: "#ff4050" },
@@ -26,7 +26,7 @@ export const COLORS = Object.freeze({
   poison: { variant: "green", tint: "#9ad000" }
 });
 
-/** Les sons PSFX qui reviennent. */
+/** The recurring PSFX sounds. */
 const S = Object.freeze({
   drink: "psfx.consumables.potions-vials.drink-liquid.002",
   cork: "psfx.consumables.potions-vials.cork-bottle.002",
@@ -39,8 +39,8 @@ const S = Object.freeze({
 });
 
 /**
- * L'impact d'un type de dégâts sur une créature : animation JB2A, échelle, teinte, son PSFX. Sert aux flasques lancées, aux pièges
- * sans entrée propre, aux murs et à leurs créatures touchées.
+ * The impact of a damage type on a creature: JB2A animation, scale, tint, PSFX sound. Serves thrown flasks, traps without their own
+ * entry, walls and the creatures they touch.
  */
 export const IMPACTS = Object.freeze({
   acid: { animation: "jb2a.impact.004.blue", tint: "#6fd02a", sound: "psfx.cantrips.acid-splash.v1.15ft" },
@@ -59,9 +59,9 @@ export const IMPACTS = Object.freeze({
 });
 
 /**
- * Consommables, par sorte (même forme que BLFX_RECIPES de data/consumables.mjs) : `at` "user" ou "targets", `animation` (où
- * `{color}` devient la variante de COLORS), `tint: true` pour reteindre de la couleur du consommable, `throw` + `splash` pour une
- * flasque lancée (puis l'impact de ses dégâts, IMPACTS), `sound`, `scale`, `delay`, `duration`, `below`.
+ * Consumables, by kind (same shape as BLFX_RECIPES of data/consumables.mjs): `at` "user" or "targets", `animation` (where
+ * `{color}` becomes the COLORS variant), `tint: true` to retint with the consumable's color, `throw` + `splash` for a thrown flask
+ * (then the impact of its damage, IMPACTS), `sound`, `scale`, `delay`, `duration`, `below`.
  */
 export const CONSUMABLES = Object.freeze({
   heal: [
@@ -90,7 +90,7 @@ export const CONSUMABLES = Object.freeze({
   ]
 });
 
-/** Les signatures des potions marquantes (data/consumables.mjs SIGNATURES), en JB2A : sur la créature qui boit. */
+/** The signatures of notable potions (data/consumables.mjs SIGNATURES), in JB2A: on the creature that drinks. */
 export const SIGNATURES = Object.freeze({
   vanish: { animation: "jb2a.misty_step.01.blue", scale: 1.6 },
   ethereal: { animation: "jb2a.misty_step.02.blue", scale: 1.8, tint: "#c080ff" },
@@ -105,10 +105,10 @@ export const SIGNATURES = Object.freeze({
   shrink: null
 });
 
-/** Une partie d'impact pour les pièges et les murs (forme de data/traps.mjs). */
+/** An impact part for traps and walls (shape of data/traps.mjs). */
 const impact = (type, extra={}) => ({ at: "targets", ...IMPACTS[type], ...extra });
 
-/** Pièges du DMG 2024, mêmes clés que data/traps.mjs TRAPS. */
+/** DMG 2024 traps, same keys as data/traps.mjs TRAPS. */
 export const TRAPS = Object.freeze({
   dmgPoisonedDarts: [impact("piercing"), impact("poison", { delay: 350, sound: undefined })],
   dmgPoisonedNeedl: [impact("piercing", { scale: 0.9 }), impact("poison", { delay: 300, sound: undefined })],
@@ -153,12 +153,12 @@ export const TRAPS = Object.freeze({
   ]
 });
 
-/** Sans entrée pour le piège : l'impact du premier type de dégâts de son activité. */
+/** Without an entry for the trap: the impact of the first damage type of its activity. */
 export const TRAPS_BY_DAMAGE = Object.freeze(Object.fromEntries(Object.keys(IMPACTS).map(type => [type, [impact(type)]])));
 
 /**
- * Murs de sort posés par points (même forme que data/walls.mjs WALLS). Les murs de JB2A gratuit ont 100 px de haut : `native: 100`,
- * l'épaisseur voulue en cases dans `thickness`. Le Mur de glace n'a pas d'image couchée dans JB2A : seulement son impact.
+ * Spell walls placed by points (same shape as data/walls.mjs WALLS). Free JB2A walls are 100 px high: `native: 100`, the wanted
+ * thickness in squares in `thickness`. Wall of Ice has no lying image in JB2A: only its impact.
  */
 export const WALLS = Object.freeze({
   "wall-of-fire": {
@@ -200,10 +200,10 @@ export const WALLS = Object.freeze({
 });
 
 /**
- * Zones de sort (SPEC §17), quand ni BLFX ni Automated Animations ne les animent : une animation par forme — `circle` (cercle,
- * sphère, émanation, et toute forme sans entrée propre, à la taille de sa boîte), `cone` et `line` (étirées de l'origine vers le
- * bout : JB2A les dessine pour ça) — avec un son. `persist` : la zone dure (Rayon de lune, Toile…) — l'animation boucle tant que la
- * région est là, sous les tokens si `below`. Par identifiant d'abord, puis par le premier type de dégâts, puis le soin.
+ * Spell areas (SPEC §17), when neither BLFX nor Automated Animations animates them: one animation per shape — `circle` (circle,
+ * sphere, emanation, and any shape without its own entry, at the size of its box), `cone` and `line` (stretched from the origin
+ * towards the end: JB2A draws them for that) — with a sound. `persist`: the area lasts (Moonbeam, Web…) — the animation loops while
+ * the region is there, below tokens if `below`. By identifier first, then by the first damage type, then healing.
  */
 export const AREAS_BY_DAMAGE = Object.freeze({
   acid: { circle: "jb2a.liquid.splash.blue", tint: "#6fd02a", line: "jb2a.breath_weapons.acid.line.green",
@@ -231,7 +231,7 @@ export const AREAS_BY_DAMAGE = Object.freeze({
 });
 
 export const AREAS_BY_IDENTIFIER = Object.freeze({
-  // Zones qui durent.
+  // Lasting areas.
   "moonbeam": { circle: "jb2a.moonbeam.01.loop.blue", persist: true, sound: "psfx.2nd-level-spells.moonbeam.intro.v1.001" },
   "spirit-guardians": { circle: "jb2a.spirit_guardians.blueyellow.ring", persist: true },
   "fog-cloud": { circle: "jb2a.fog_cloud.01.white", persist: true },
@@ -239,7 +239,7 @@ export const AREAS_BY_IDENTIFIER = Object.freeze({
   "hunger-of-hadar": { circle: "jb2a.darkness.black", persist: true },
   "web": { circle: "jb2a.web.loop.002.white", persist: true, below: true },
   "grease": { circle: "jb2a.grease.dark_brown.loop", persist: true, below: true },
-  // Huile étalée au sol (DAS · Core 0.242.0) : une nappe sombre, en feu une fois embrasée (BURNING).
+  // Oil spread on the ground (DAS · Core 0.242.0): a dark pool, ablaze once lit (BURNING).
   "oil": { circle: "jb2a.grease.dark_brown.loop", tint: "#2b2214", persist: true, below: true },
   "sleet-storm": { circle: "jb2a.sleet_storm.01.blue", persist: true },
   "ice-storm": { circle: "jb2a.sleet_storm.01.blue", sound: "psfx.impacts.magicaleffects.cold" },
@@ -252,12 +252,12 @@ export const AREAS_BY_IDENTIFIER = Object.freeze({
   "incendiary-cloud": { circle: "jb2a.template_circle.smoke.001.loop.800px.001.greenpurple", tint: "#ff7030", persist: true },
   "insect-plague": { circle: "jb2a.template_circle.smoke.001.loop.800px.001.greenpurple", tint: "#4a3a20", persist: true },
   "evards-black-tentacles": { circle: "jb2a.black_tentacles.dark_purple", persist: true, below: true },
-  // Manuel des joueurs 3.0.0 : `black-tentacles` (les fiches déjà remplies gardent l'ancien identifiant).
+  // Player's Handbook 3.0.0: `black-tentacles` (sheets already filled keep the old identifier).
   "black-tentacles": { circle: "jb2a.black_tentacles.dark_purple", persist: true, below: true },
   "cloud-of-daggers": { circle: "jb2a.cloud_of_daggers.daggers.blue", persist: true },
   "call-lightning": { circle: "jb2a.call_lightning.low_res.blue", persist: true, sound: "psfx.3rd-level-spells.call-lightning.v1.cast" },
   "silence": { circle: "jb2a.template_circle.out_pulse.01.loop.bluewhite", tint: "#a0a0c0", persist: true },
-  // Zones instantanées à l'allure propre.
+  // Instantaneous areas with a look of their own.
   "fireball": { circle: "jb2a.fireball.explosion.orange", sound: "psfx.3rd-level-spells.fireball.v1.001.explosion" },
   "burning-hands": { cone: "jb2a.burning_hands.01.orange", sound: "psfx.1st-level-spells.burning-hands.v1.001" },
   "cone-of-cold": { cone: "jb2a.cone_of_cold.blue", sound: "psfx.5th-level-spells.cone-of-cold.v1.001" },
@@ -270,6 +270,6 @@ export const AREAS_BY_IDENTIFIER = Object.freeze({
   "gust-of-wind": { line: "jb2a.wind_stream.white", sound: "psfx.cantrips.gust.v1" }
 });
 
-/** Une zone que DAS · Core embrase (huile au sol, toile) : le feu, en boucle, tant qu'elle est là. */
+/** An area DAS · Core sets ablaze (oil on the ground, web): fire, looping, as long as it is there. */
 export const BURNING = Object.freeze({ circle: "jb2a.flames.orange.03.2x2", persist: true, below: false,
   sound: "psfx.casting.fire.001" });

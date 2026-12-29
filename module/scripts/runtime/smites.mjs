@@ -1,13 +1,13 @@
 /**
- * SPEC §18 : l'animation BLFX d'un châtiment que DAS · Core a ajouté à une attaque d'arme (issue GitHub #1, Châtiment divin). Le
- * moteur ajoute les dés du sort au jet de dégâts de l'arme et note le châtiment sur la carte de dégâts :
- * `flags.dnd5e-combat.smite = { item, target, name, … }` (uuid de l'objet du châtiment, uuid du token visé ; dnd5e-combat,
- * runtime/smite.mjs, `onPreRollDamage`). BLFX ne voit que l'arme : à la création de cette carte, le client qui a fait le jet joue
- * l'animation « après les dégâts » que BLFX a pour le sort (`ANIMATION_MAP`), avec ses paramètres — Sequencer la diffuse à tous.
- * Les effets que le sort pose ensuite (Ardent, Aveuglé…) restent à BLFX, qui les voit (`afterActiveEffects`).
- * Sans animation BLFX pour ce sort (BLFX absent, Auto-Rec coupée, rien « après les dégâts ») : Automated Animations, par son API
- * publique, s'il a une entrée pour le sort (issue GitHub #5, SPEC §18 bis). Jamais les deux.
- * Sans l'un ni l'autre : notre rendu JB2A + PSFX (SPEC §21, lot 3 : `SMITES` de data/strikes.mjs, sinon l'impact du type de dégâts).
+ * SPEC §18: the BLFX animation of a smite that DAS · Core added to a weapon attack (GitHub issue #1, Divine Smite). The engine adds
+ * the spell's dice to the weapon's damage roll and notes the smite on the damage card:
+ * `flags.dnd5e-combat.smite = { item, target, name, … }` (uuid of the smite object, uuid of the targeted token; dnd5e-combat,
+ * runtime/smite.mjs, `onPreRollDamage`). BLFX only sees the weapon: when this card is created, the client that rolled plays the
+ * "after damage" animation BLFX has for the spell (`ANIMATION_MAP`), with its parameters — Sequencer broadcasts it to all.
+ * The effects the spell applies afterwards (Searing, Blinded…) remain with BLFX, which sees them (`afterActiveEffects`).
+ * Without a BLFX animation for this spell (BLFX absent, Auto-Rec off, nothing "after damage"): Automated Animations, through its
+ * public API, if it has an entry for the spell (GitHub issue #5, SPEC §18 bis). Never both.
+ * Without either: our JB2A + PSFX rendering (SPEC §21, lot 3: `SMITES` of data/strikes.mjs, otherwise the damage type's impact).
  */
 import { BLFX, MODULE_ID, aaActive, blfxActive, log } from "./shared.mjs";
 import { smiteFlag } from "../adapter/engine.mjs";
@@ -28,12 +28,12 @@ async function animationMap() {
   return map;
 }
 
-/** BLFX joue-t-il ses propres animations (Auto-Rec allumée) ? */
+/** Does BLFX play its own animations (Auto-Rec on)? */
 function blfxAutoRec() {
   try { return game.settings.get(BLFX, "blfxAutoRecognition") !== false; } catch { return true; }
 }
 
-/** Notre rendu d'un châtiment, sur la cible (JB2A + PSFX). */
+/** Our rendering of a smite, on the target (JB2A + PSFX). */
 function playOwnSmite(item, targetTokens) {
   if ( !domainOn("strikes") || !chain("strikes").includes("jb2a") ) return null;
   const damageTypes = [...(item.system?.activities ?? [])].flatMap(a => (a.damage?.parts ?? []).flatMap(p => [...(p.types ?? [])]));
@@ -51,8 +51,8 @@ function playOwnSmite(item, targetTokens) {
 }
 
 /**
- * Joue l'animation de ce châtiment : BLFX, sinon Automated Animations, sinon le nôtre. Rend ce qui a été joué, ou la raison.
- * `roll` : les jets de la carte de dégâts, en liste, comme BLFX les donne à ses macros (`roll.at(-1)` lit le type de dégâts).
+ * Plays this smite's animation: BLFX, otherwise Automated Animations, otherwise ours. Returns what was played, or the reason.
+ * `roll`: the rolls of the damage card, as a list, as BLFX gives them to its macros (`roll.at(-1)` reads the damage type).
  */
 export async function playSmite(smite, { roll=[] }={}) {
   const blfxOn = blfxActive() && blfxAutoRec();
@@ -64,8 +64,8 @@ export async function playSmite(smite, { roll=[] }={}) {
   const anim = blfxOn
     ? smiteAnimation(await animationMap(), { type: item.type, name: item.name, identifier: item.system?.identifier })
     : null;
-  // Le premier de l'ordre des attaques (fenêtre « Sources d'animation ») qui a quelque chose : BLFX (que ce module lance lui-même ici),
-  // une animation personnalisée d'AA, sinon le nôtre (JB2A).
+  // The first in the attack order ("Animation sources" window) that has something: BLFX (which this module launches itself here),
+  // a custom AA animation, otherwise ours (JB2A).
   const has = { blfx: !!anim, aa: aaActive() && (aaKind(item, { activity }) === "custom"), jb2a: true };
   const first = domainOn("strikes") ? (chain("strikes").find(s => has[s]) ?? null) : null;
   const backend = ["blfx", "aa"].includes(first) ? first : null;
@@ -83,7 +83,7 @@ export async function playSmite(smite, { roll=[] }={}) {
     await anim.macro({ sourceToken, targetTokens, templateDocument: null, item, roll, activity, effect: null, data: null,
       ...(anim.defaultParams ?? {}) });
   } else {
-    // API publique d'AA (7.1.x) : elle ne passe pas par `aa.getRequiredData`, d'où les noms anglais donnés ici (runtime/aa.mjs).
+    // AA public API (7.1.x): it does not go through `aa.getRequiredData`, hence the English names given here (runtime/aa.mjs).
     await globalThis.AutomatedAnimations.playAnimation(sourceToken, item, {
       targets: targetTokens, hitTargets: targetTokens, hit: true, activity,
       overrideNames: aaOverrideNames(item, activity), [SMITE_MARK]: true

@@ -1,9 +1,9 @@
 /**
- * La géométrie d'un mur posé par le moteur de combat, d'après les formes de sa région : des segments (formes « line » : origine, angle,
- * longueur), ou un anneau (forme « ring » du cœur V14 ; cercle, ou ellipse ronde). Fonctions pures.
+ * The geometry of a wall placed by the combat engine, from the shapes of its region: segments ("line" shapes: origin, angle,
+ * length), or a ring (V14 core "ring" shape; circle, or round ellipse). Pure functions.
  */
 
-/** Les deux extrémités d'une forme « line ». */
+/** Both ends of a "line" shape. */
 export function lineEnds({ x, y, rotation, length }) {
   const r = (rotation * Math.PI) / 180;
   return [{ x, y }, { x: x + (Math.cos(r) * length), y: y + (Math.sin(r) * length) }];
@@ -17,7 +17,7 @@ export function wallShape(shapes) {
   const list = shapes ?? [];
   const lines = list.filter(s => s.type === "line");
   if ( lines.length ) return { segments: lines.map(lineEnds) };
-  // La forme « ring » du cœur V14 : le milieu de la bande, de `radius - innerWidth` à `radius + outerWidth`.
+  // The V14 core "ring" shape: the middle of the band, from `radius - innerWidth` to `radius + outerWidth`.
   const ring = list.find(s => (s.type === "ring") && Number.isFinite(s.radius));
   if ( ring ) return { ring: { x: ring.x, y: ring.y, radius: ring.radius + (((ring.outerWidth ?? 0) - (ring.innerWidth ?? 0)) / 2) } };
   const disc = list.map(s => ((s.type === "ellipse") && (s.radiusX === s.radiusY)) ? { ...s, type: "circle", radius: s.radiusX } : s)
@@ -25,13 +25,13 @@ export function wallShape(shapes) {
   return disc ? { ring: { x: disc.x, y: disc.y, radius: disc.radius } } : null;
 }
 
-/** Un anneau en `n` cordes. */
+/** A ring as `n` chords. */
 export function ringSegments({ x, y, radius }, n=12) {
   const at = i => ({ x: x + (radius * Math.cos((2 * Math.PI * i) / n)), y: y + (radius * Math.sin((2 * Math.PI * i) / n)) });
   return Array.from({ length: n }, (_, i) => [at(i), at(i + 1)]);
 }
 
-/** L'animation dont la longueur (en pieds) est la plus proche de celle du segment. */
+/** The animation whose length (in feet) is closest to the segment's. */
 export function animationFor(animations, feet) {
   const lengths = Object.keys(animations ?? {}).map(Number).sort((a, b) => a - b);
   if ( !lengths.length ) return null;
@@ -40,9 +40,9 @@ export function animationFor(animations, feet) {
 }
 
 /**
- * Où poser les sons d'un mur : au milieu de chaque segment, de quoi l'entendre jusqu'à `reach` pixels au-delà de ses bouts ; un anneau,
- * en son centre, `reach` au-delà du cercle.
- * @returns {Array<{x: number, y: number, radius: number}>}  En pixels.
+ * Where to put a wall's sounds: at the middle of each segment, enough to hear it up to `reach` pixels beyond its ends; a ring, at
+ * its center, `reach` beyond the circle.
+ * @returns {Array<{x: number, y: number, radius: number}>}  In pixels.
  */
 export function soundSpots(shape, reach) {
   if ( shape?.ring ) return [{ x: shape.ring.x, y: shape.ring.y, radius: shape.ring.radius + reach }];
@@ -50,9 +50,9 @@ export function soundSpots(shape, reach) {
 }
 
 /**
- * Les centres des cases d'un mur épais (posé sur les cases) : le long de chaque segment, une case tous les `cell` pixels, au milieu de
- * chacune (les segments du moteur vont de bord de case à bord de case) ; autour d'un anneau, tous les `cell` pixels du cercle. Sans
- * doublon (aux coins, deux segments se recouvrent).
+ * The centers of the squares of a thick wall (placed on the squares): along each segment, one square every `cell` pixels, at the
+ * middle of each (the engine's segments go from square edge to square edge); around a ring, every `cell` pixels of the circle.
+ * No duplicate (at corners, two segments overlap).
  * @returns {Array<{x: number, y: number}>}
  */
 export function cellCenters(shape, cell) {

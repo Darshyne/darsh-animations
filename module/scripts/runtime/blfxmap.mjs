@@ -1,6 +1,6 @@
 /**
- * La table d'Auto-Rec intégrée de BLFX (`ANIMATION_MAP`, scripts/animationMap.js), lue une fois à `ready` sur chaque client : pour
- * savoir si BLFX jouera un objet (zones sans BLFX, Automated Animations qui se tait devant BLFX).
+ * BLFX's built-in Auto-Rec table (`ANIMATION_MAP`, scripts/animationMap.js), read once at `ready` on each client: to know whether
+ * BLFX will play an object (areas without BLFX, Automated Animations staying silent before BLFX).
  */
 import { BLFX, blfxActive, log } from "./shared.mjs";
 import { animations } from "./registry.mjs";
@@ -29,7 +29,7 @@ export function blfxPlaysConditions() {
   try { return game.settings.get(BLFX, BLFX_CONDITION_SETTING) !== false; } catch { return true; }
 }
 
-/** BLFX jouera-t-il cet objet (son Auto-Rec allumée, l'objet dans sa table ou dans l'Auto-Rec personnalisée) ? */
+/** Will BLFX play this object (its Auto-Rec on, the object in its table or in the custom Auto-Rec)? */
 export function blfxPlays(item) {
   if ( !blfxActive() || (item?.documentName !== "Item") ) return false;
   let auto = true;

@@ -1,10 +1,10 @@
 /**
- * Choisir les animations d'un piège (data/traps.mjs) : pur, testable hors du jeu.
+ * Choosing the animations of a trap (data/traps.mjs): pure, testable outside the game.
  */
 
 export const TRAP_PLACES = Object.freeze(["area", "targets"]);
 
-/** Les clés possibles d'un acteur piège : son id, puis l'id de sa source de compendium (`Compendium.….Actor.<id>`). */
+/** The possible keys of a trap actor: its id, then the id of its compendium source (`Compendium.….Actor.<id>`). */
 export function trapKeys({ id=null, sourceId=null }={}) {
   const keys = [];
   if ( id ) keys.push(id);
@@ -14,7 +14,7 @@ export function trapKeys({ id=null, sourceId=null }={}) {
 }
 
 /**
- * Les parties à jouer : l'entrée de l'acteur (par id ou source), sinon celle du premier type de dégâts connu, sinon rien.
+ * The parts to play: the actor's entry (by id or source), otherwise that of the first known damage type, otherwise nothing.
  * @param {{ id?: string, sourceId?: string, damageTypes?: string[] }} trap
  * @param {object} table       data/traps.mjs TRAPS
  * @param {object} byDamage    data/traps.mjs BY_DAMAGE
@@ -25,13 +25,13 @@ export function trapParts(trap, table, byDamage) {
   return [];
 }
 
-/** Les préfixes des noms Sequencer de chaque rendu : BLFX (`blfx.*`), ou JB2A gratuit et PSFX (data/jb2a.mjs). */
+/** The prefixes of the Sequencer names of each renderer: BLFX (`blfx.*`), or free JB2A and PSFX (data/jb2a.mjs). */
 const LIBRARIES = Object.freeze({
   blfx: { animation: ["blfx."], sound: ["blfx.sound."], label: "BLFX" },
   jb2a: { animation: ["jb2a."], sound: ["psfx."], label: "JB2A / PSFX" }
 });
 
-/** Les erreurs de forme d'une partie (vide si elle est bonne). `library` : "blfx" (data/traps.mjs) ou "jb2a" (data/jb2a.mjs). */
+/** The shape errors of a part (empty if it is fine). `library`: "blfx" (data/traps.mjs) or "jb2a" (data/jb2a.mjs). */
 export function checkTrapPart(part, label, library="blfx") {
   const lib = LIBRARIES[library] ?? LIBRARIES.blfx;
   const errors = [];

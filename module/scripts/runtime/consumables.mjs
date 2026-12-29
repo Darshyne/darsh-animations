@@ -1,9 +1,9 @@
 /**
- * Les effets des potions et des consommables (SPEC §13–§14, table data/consumables.mjs). Exception assumée à « BLFX déclenche,
- * pas nous », comme les pièges et les murs : BLFX ne reconnaît aucune potion, et l'effet doit exister sans lui. Une seule entrée
- * pour les trois rendus (runtime/renderer.mjs) : la **carte d'utilisation** (message `usage` de dnd5e), chez le MJ actif — elle
- * existe même quand la potion a été détruite en étant bue (`ChatMessage5e#getAssociatedItem` la relit dans `system.deltas.deleted`,
- * documents/chat-message.mjs:725-740), et le MJ peut poser des filtres sur n'importe quel token.
+ * The effects of potions and consumables (SPEC §13–§14, table data/consumables.mjs). A deliberate exception to "BLFX triggers, not
+ * us", like traps and walls: BLFX recognizes no potion, and the effect must exist without it. A single entry point for the three
+ * renderers (runtime/renderer.mjs): the **usage card** (dnd5e `usage` message), on the active GM — it exists even when the potion
+ * was destroyed by being drunk (`ChatMessage5e#getAssociatedItem` reads it back from `system.deltas.deleted`,
+ * documents/chat-message.mjs:725-740), and the GM can put filters on any token.
  */
 
 import { MODULE_ID, log } from "./shared.mjs";
@@ -20,7 +20,7 @@ import { variantOf } from "./psfx-presets.mjs";
 
 const isExecutor = () => game.users.activeGM?.isSelf === true;
 
-/** Le résumé d'un item que `classify` lit. */
+/** The summary of an item that `classify` reads. */
 function summary(item) {
   const activities = [...(item?.system?.activities ?? [])];
   return {
@@ -33,7 +33,7 @@ function summary(item) {
   };
 }
 
-/** Le token de ce locuteur, ou de cet acteur, sur la scène affichée. */
+/** The token of this speaker, or of this actor, on the viewed scene. */
 function tokenOnScene(message, actor) {
   const scene = canvas.scene;
   if ( !scene ) return null;
@@ -42,7 +42,7 @@ function tokenOnScene(message, actor) {
   return actor?.getActiveTokens?.(false, false)?.find(t => t.scene === scene) ?? null;
 }
 
-/** Les cibles de la carte, sur la scène affichée. */
+/** The card's targets, on the viewed scene. */
 function targetsOf(message) {
   return (message?.system?.targets ?? [])
     .map(t => fromUuidSync(t.token, { strict: false })?.object)
@@ -50,8 +50,8 @@ function targetsOf(message) {
 }
 
 /**
- * Ce qu'il faut jouer pour une utilisation : `{ kind, color, mood, damage, signature, user, targets }`, ou `{ skipped }`.
- * `targets` : les créatures touchées (la cible d'une flasque ; qui boit, ou à qui l'on administre, une potion).
+ * What to play for a use: `{ kind, color, mood, damage, signature, user, targets }`, or `{ skipped }`.
+ * `targets`: the creatures touched (a flask's target; who drinks, or receives, a potion).
  * @param {{ item: Item, activity?: object, user: Token|null, targets: Token[] }} use
  */
 export function planConsumable({ item, activity=null, user=null, targets=[] }, backend) {
@@ -59,30 +59,30 @@ export function planConsumable({ item, activity=null, user=null, targets=[] }, b
   const what = classify(summary(item), { kinds: KINDS, byIdentifier: BY_IDENTIFIER });
   if ( !what ) return { skipped: "not an animated consumable" };
   const identifier = item.system?.identifier;
-  // BLFX joue déjà ces consommables-là, ou l'Auto-Rec personnalisée (notre table) le fait : pas deux fois.
+  // BLFX already plays these consumables, or the custom Auto-Rec (our table) does: not twice.
   if ( (backend === "blfx") && (BLFX_BUILTIN.includes(identifier) || animations()[identifier]) ) {
     return { skipped: "played by BLFX" };
   }
-  // Automated Animations le joue (une entrée de son Auto-Rec, ou des drapeaux sur l'objet) : pas deux fois.
+  // Automated Animations plays it (an entry of its Auto-Rec, or flags on the object): not twice.
   if ( aaPlays(item, { activity, domain: "consumables" }) ) return { skipped: "played by Automated Animations" };
   if ( !user ) return { skipped: "no token on the viewed scene" };
-  // Sur soi : une activité « soi », ou sans cible désignée. Une flasque lancée a besoin d'une cible.
+  // On self: a "self" activity, or with no designated target. A thrown flask needs a target.
   const self = (activity?.target?.affects?.type === "self") || !targets.length;
   const on = (what.kind === "thrown") ? targets : (self ? [user] : targets);
   if ( !on.length ) return { skipped: "no target on the viewed scene" };
   return { ...what, user, targets: on };
 }
 
-/** Les tokens où joue une recette : l'utilisateur, ou les créatures touchées. */
+/** The tokens where a recipe plays: the user, or the creatures touched. */
 const placesOf = (plan, at) => ((at === "user") ? [plan.user] : plan.targets);
 
 /* -------------------------------------------- */
-/*  Rendus Sequencer : BLFX, ou JB2A + PSFX      */
+/*  Sequencer renderers: BLFX, or JB2A + PSFX    */
 /* -------------------------------------------- */
 
 /**
- * Ce qui change d'un rendu Sequencer à l'autre : les recettes, le nom d'une couleur dans les animations, la teinte, l'impact des
- * dégâts d'une flasque, la signature.
+ * What changes from one Sequencer renderer to the other: the recipes, the name of a color in the animations, the tint, the impact of
+ * a flask's damage, the signature.
  */
 const LIBRARIES = {
   blfx: {
@@ -95,8 +95,7 @@ const LIBRARIES = {
   jb2a: {
     recipes: JB2A.CONSUMABLES,
     color: plan => JB2A.COLORS[plan.color]?.variant ?? "blue",
-    // Une flasque (fiole et éclaboussure, une seule couleur dans JB2A gratuit) prend toujours la couleur du consommable ; une lueur,
-    // seulement si JB2A n'a pas la variante.
+    // A flask (vial and splash, only one color in free JB2A) always takes the consumable's color; a glow only if JB2A lacks the variant.
     tint: (plan, part) => {
       if ( part?.tint !== true ) return part?.tint ?? null;
       if ( part.throw ) return `#${COLORS[plan.color].toString(16).padStart(6, "0")}`;
@@ -107,7 +106,7 @@ const LIBRARIES = {
   }
 };
 
-/** Joue la recette Sequencer d'un plan (BLFX ou JB2A), et sa signature. Rend la liste de ce qui a été lancé. */
+/** Plays the Sequencer recipe of a plan (BLFX or JB2A), and its signature. Returns the list of what was launched. */
 function playSequencer(plan, library) {
   const lib = LIBRARIES[library];
   const sequence = new Sequence({ moduleName: MODULE_ID });
@@ -147,17 +146,17 @@ function playSequencer(plan, library) {
 }
 
 /* -------------------------------------------- */
-/*  Rendu Token Magic FX                         */
+/*  Token Magic FX renderer                      */
 /* -------------------------------------------- */
 
 /**
- * Token Magic retire un filtre `autoDestroy` à la fin de ses boucles, mais seulement dans la boucle d'animation du client qui l'a
- * posé (fx/Anime.js, `autoDisableCheck`) : fenêtre du MJ en arrière-plan ou token hors de sa vue, elle ne tourne pas et le filtre
- * resterait. On le retire nous-mêmes à la fin prévue de son animation, plus cette marge.
+ * Token Magic removes an `autoDestroy` filter at the end of its loops, but only in the animation loop of the client that added it
+ * (fx/Anime.js, `autoDisableCheck`): with the GM's window in the background or the token out of its view, it does not run and the
+ * filter would stay. We remove it ourselves at the planned end of its animation, plus this margin.
  */
 const SAFETY_MARGIN_MS = 1500;
 
-/** Pose des filtres Token Magic sur ces tokens, et prévoit leur retrait. Rend la liste des filtres posés. */
+/** Adds Token Magic filters on these tokens, and schedules their removal. Returns the list of filters added. */
 export async function placeTokenMagic(tokens, recipe, color, tag, signature=null) {
   const played = [];
   for ( const token of tokens ) {
@@ -175,20 +174,20 @@ export async function placeTokenMagic(tokens, recipe, color, tag, signature=null
   return played;
 }
 
-/** Pose les filtres de la recette Token Magic FX d'un plan, signature comprise. */
+/** Adds the filters of a plan's Token Magic FX recipe, signature included. */
 function playTokenMagic(plan) {
   const recipe = TOKENMAGIC_RECIPES[plan.kind];
   if ( !recipe ) return [];
-  // La signature va sur les créatures touchées ; si la recette joue sur l'utilisateur, ce sont les mêmes.
+  // The signature goes on the creatures touched; if the recipe plays on the user, they are the same.
   const signature = SIGNATURES[plan.signature]?.tokenmagic ?? null;
   return placeTokenMagic(placesOf(plan, recipe.at), recipe, COLORS[plan.color], plan.kind, signature);
 }
 
 /* -------------------------------------------- */
-/*  Entrées                                      */
+/*  Entries                                      */
 /* -------------------------------------------- */
 
-/** Joue un plan avec ce rendu. Rend `{ backend, kind, color, mood, played }`. */
+/** Plays a plan with this renderer. Returns `{ backend, kind, color, mood, played }`. */
 export async function playConsumable(plan, backend) {
   let played = [];
   if ( (backend === "blfx") || (backend === "jb2a") ) played = playSequencer(plan, backend);
@@ -201,7 +200,7 @@ export async function playConsumable(plan, backend) {
   return { backend, kind: plan.kind, color: plan.color, mood: plan.mood, signature: plan.signature, played };
 }
 
-/** À la carte d'utilisation d'un consommable, chez le MJ actif. */
+/** On a consumable's usage card, on the active GM. */
 async function onUsage(message) {
   if ( (message.type !== "usage") || !isExecutor() ) return;
   const backend = renderer();
@@ -222,9 +221,9 @@ export function registerConsumables() {
 }
 
 /**
- * Pour vérifier en jeu (MJ, ou connecteur MCP) : joue l'effet d'un consommable sans l'utiliser. `item` : uuid (compendium
- * accepté) ; `source`, `targets` : tokens de la scène affichée, par nom ou id ; `backend` : "blfx", "jb2a", "tokenmagic", "native" (défaut :
- * le réglage), avec le même ordre de repli.
+ * To check in game (GM, or MCP connector): plays a consumable's effect without using it. `item`: uuid (compendium accepted);
+ * `source`, `targets`: tokens of the viewed scene, by name or id; `backend`: "blfx", "jb2a", "tokenmagic", "native" (default: the
+ * setting), with the same fallback order.
  */
 export async function previewConsumable({ item, source, targets=[], backend=null }={}) {
   const doc = await fromUuid(item);

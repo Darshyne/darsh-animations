@@ -1,25 +1,26 @@
 /**
- * Le rendu propre des attaques (SPEC §21, lot 1 : armes) : les recettes JB2A + PSFX, sans aucune référence à Foundry. Le choix se
- * fait dans core/strikes.mjs, la lecture dans runtime/strikes.mjs.
+ * The module's own rendering of attacks (SPEC §21, lot 1: weapons): the JB2A + PSFX recipes, with no reference to Foundry. The
+ * choice is made in core/strikes.mjs, the reading in runtime/strikes.mjs.
  *
- * Une recette donne des **listes de noms candidats** : le premier que Sequencer connaît est joué (`entryExists`). Les noms du JB2A
- * Premium (`jb2a_patreon`, noms Sequencer seulement, aucun fichier) viennent en tête, le nom du JB2A gratuit en dernier : un MJ qui a le
- * Premium a la couleur, les autres le blanc du gratuit. Le Premium ne garde pas tous les noms du gratuit (SPEC §21.1) : d'où la liste, et
- * jamais un nom supposé commun. `{color}` est remplacé par la couleur voulue puis ses replis (COLOR_FALLBACKS), `{element}` par la famille de
- * projectile du type de dégâts (ELEMENTS). Les tests vérifient que le dernier candidat de chaque liste existe dans le JB2A gratuit
- * (`docs/catalogue-jb2a.json`), et chaque nom Premium contre `prive/docs/catalogue-jb2a-premium.json` quand `prive/` est là.
+ * A recipe gives **lists of candidate names**: the first one Sequencer knows is played (`entryExists`). The JB2A Premium names
+ * (`jb2a_patreon`, Sequencer names only, no file) come first, the free JB2A name last: a GM who has Premium gets the color, the
+ * others the free white. Premium does not keep every name of the free one (SPEC §21.1): hence the list, and never a name assumed
+ * common. `{color}` is replaced by the wanted color then its fallbacks (COLOR_FALLBACKS), `{element}` by the projectile family of
+ * the damage type (ELEMENTS). The tests check that the last candidate of each list exists in free JB2A
+ * (`docs/catalogue-jb2a.json`), and each Premium name against `prive/docs/catalogue-jb2a-premium.json` when `prive/` is there.
  *
- * Inspiré, pour le seul choix des familles (arme → animation, coup qui s'oriente vers la cible, projectile étiré, morsure sur la cible),
- * du classement de JB2A d'Automated Animations 7.1.10 (MIT) ; aucun code repris. Les sons viennent de PSFX : AA n'en choisit aucun.
+ * Inspired, for the choice of families only (weapon → animation, blow that turns towards the target, stretched projectile, bite on
+ * the target), by the JB2A classification of Automated Animations 7.1.10 (MIT); no code taken. The sounds come from PSFX: AA chooses
+ * none.
  */
 
-/** Couleur voulue par type de dégâts (arme magique : le type de ses dégâts en plus, D7). Absent : pas de teinte (blanc). */
+/** Color wanted by damage type (magic weapon: the type of its extra damage, D7). Absent: no tint (white). */
 export const DAMAGE_COLORS = Object.freeze({
   acid: "green", cold: "blue", fire: "orange", force: "purple", lightning: "blue", necrotic: "dark_purple", poison: "green",
   psychic: "pink", radiant: "yellow", thunder: "blue"
 });
 
-/** Replis d'une couleur, dans l'ordre (JB2A n'a pas toutes les couleurs pour toutes les animations). Le blanc est toujours essayé en dernier. */
+/** Fallbacks of a color, in order (JB2A does not have every color for every animation). White is always tried last. */
 export const COLOR_FALLBACKS = Object.freeze({
   orange: ["orange", "red", "yellow", "dark_orangepurple"],
   blue: ["blue", "bright_blue", "purple"],
@@ -32,12 +33,12 @@ export const COLOR_FALLBACKS = Object.freeze({
   white: ["white"]
 });
 
-/** La famille de projectile d'un type de dégâts (flèches et carreaux du Premium : `arrow.<element>.<couleur>`). */
+/** The projectile family of a damage type (Premium arrows and bolts: `arrow.<element>.<color>`). */
 export const ELEMENTS = Object.freeze({
   fire: "fire", cold: "cold", lightning: "lightning", thunder: "lightning", poison: "poison", acid: "poison"
 });
 
-/** Les sons PSFX. Un groupe (sans suffixe) : Sequencer en tire un au hasard. */
+/** The PSFX sounds. A group (no suffix): Sequencer picks one at random. */
 export const SOUNDS = Object.freeze({
   light: "psfx.weapon-swooshes.light.v1",
   heavy: "psfx.weapon-swooshes.heavy.v1",
@@ -53,25 +54,25 @@ export const SOUNDS = Object.freeze({
   piercing: "psfx.impacts.slashing.v1"
 });
 
-/** Le souffle d'une arme selon le type de dégâts en plus (arme magique), sinon léger / lourd (propriété Lourde). */
+/** A weapon's swoosh according to the extra damage type (magic weapon), otherwise light / heavy (Heavy property). */
 export const SWOOSH_BY_DAMAGE = Object.freeze({
   fire: "fire", cold: "cold", necrotic: "necrotic", psychic: "psychic", lightning: "lightning", thunder: "lightning"
 });
 
-/** L'impact sur la cible touchée, par type de dégâts physiques (JB2A gratuit), et son son. */
+/** The impact on the target hit, by physical damage type (free JB2A), and its sound. */
 export const STRIKE_IMPACTS = Object.freeze({
   slashing: { animation: ["jb2a.impact.008.orange"], scale: 0.9, sound: SOUNDS.slashing },
   piercing: { animation: ["jb2a.impact.007.yellow"], scale: 0.8, sound: SOUNDS.piercing },
   bludgeoning: { animation: ["jb2a.impact.005.orange"], scale: 0.9, sound: SOUNDS.bludgeoning }
 });
 
-/** Coup de contact : arme qui s'oriente de l'attaquant vers la cible. */
+/** Melee blow: a weapon that turns from the attacker towards the target. */
 const melee = (...animation) => ({ kind: "swing", animation });
-/** Projectile étiré de l'attaquant à la cible (flèche, carreau, bille). */
+/** Projectile stretched from the attacker to the target (arrow, bolt, bullet). */
 const shot = (sound, ...animation) => ({ kind: "shot", animation, sound });
-/** Arme lancée : elle tourne jusqu'à la cible ; `back` pour une arme qui revient (propriété « ret »). */
+/** Thrown weapon: it spins up to the target; `back` for a returning weapon ("ret" property). */
 const throwing = (animation, back=null) => ({ kind: "shot", animation, ...(back ? { back } : {}), sound: "light" });
-/** Sur la cible (morsure, griffes). */
+/** On the target (bite, claws). */
 const onTarget = (...animation) => ({ kind: "onTarget", animation });
 
 const SWORD = melee("jb2a.sword.melee.01.{color}", "jb2a.sword.melee.01.white");
@@ -84,7 +85,7 @@ const BOLT = shot("bow", "jb2a.bolt.{element}.{color}", "jb2a.bolt.physical.{col
   "jb2a.bolt.physical.orange");
 const BULLET = shot("light", "jb2a.bullet.01.{color}", "jb2a.bullet.01.orange");
 
-/** Variante « feu » des armes du Premium (`<arme>.melee.fire.<couleur>`) : prise d'abord pour une arme aux dégâts de feu en plus. */
+/** "Fire" variant of the Premium weapons (`<weapon>.melee.fire.<color>`): taken first for a weapon with extra fire damage. */
 const FIRE = Object.freeze({
   sword: "jb2a.sword.melee.fire.{color}", dagger: "jb2a.dagger.melee.fire.{color}", mace: "jb2a.mace.melee.fire.{color}",
   spear: "jb2a.spear.melee.fire.{color}", greataxe: "jb2a.greataxe.melee.fire.{color}", handaxe: "jb2a.handaxe.melee.fire.{color}",
@@ -93,8 +94,8 @@ const FIRE = Object.freeze({
 });
 
 /**
- * Les armes du PHB 2024, par arme de base dnd5e (`system.type.baseItem`). `melee` : le coup ; `thrown` : le lancer (mode « thrown ») ;
- * `ranged` : le tir ; `fire` : la variante feu (FIRE).
+ * The PHB 2024 weapons, by dnd5e base weapon (`system.type.baseItem`). `melee`: the blow; `thrown`: the throw ("thrown" mode);
+ * `ranged`: the shot; `fire`: the fire variant (FIRE).
  */
 export const WEAPONS = Object.freeze({
   club: { melee: melee("jb2a.club.melee.01.{color}", "jb2a.club.melee.01.white") },
@@ -149,11 +150,11 @@ export const WEAPONS = Object.freeze({
   whip: { melee: melee("jb2a.melee_generic.slash.01.{color}", "jb2a.melee_generic.slash.01.orange") }
 });
 
-/** Coup à mains nues (identifiant dnd5e `unarmed-strike`), Déluge de coups. */
+/** Unarmed strike (dnd5e identifier `unarmed-strike`), Flurry of Blows. */
 export const UNARMED = melee("jb2a.unarmed_strike.physical.01.{color}", "jb2a.unarmed_strike.physical.01.blue");
 
 /**
- * Attaques naturelles : mot de l'identifiant anglais (ou du nom anglais) → recette. Le premier mot trouvé l'emporte, dans cet ordre.
+ * Natural attacks: a word of the English identifier (or of the English name) → recipe. The first word found wins, in this order.
  */
 export const NATURAL = Object.freeze([
   ["bite", onTarget("jb2a.bite.400px.{color}", "jb2a.bite.400px.red")],
@@ -173,8 +174,8 @@ export const NATURAL = Object.freeze([
 ]);
 
 /**
- * Repli par type de dégâts, pour une arme sans famille (arme maison sans arme de base) ou une attaque naturelle sans mot reconnu. Le
- * Premium a un coup générique par type, à une ou deux mains (`melee_generic.<type>.one_handed|two_handed`).
+ * Fallback by damage type, for a weapon without a family (homebrew weapon without a base weapon) or a natural attack without a
+ * recognized word. Premium has a generic blow per type, one- or two-handed (`melee_generic.<type>.one_handed|two_handed`).
  */
 export const GENERIC = Object.freeze({
   slashing: melee("jb2a.melee_generic.slashing.{hands}", "jb2a.melee_generic.slash.01.orange"),
@@ -185,14 +186,14 @@ export const GENERIC = Object.freeze({
   thrown: throwing(["jb2a.dagger.throw.01.{color}", "jb2a.dagger.throw.01.white"])
 });
 
-/** Temps (ms) : où tombe le coup dans l'animation (impact, son), l'écart entre deux cibles, et l'échelle d'un critique (D6). */
+/** Timing (ms): when the blow lands in the animation (impact, sound), the gap between two targets, and a critical's scale (D6). */
 export const TIMING = Object.freeze({ swingHit: 450, shotHit: 600, onTargetHit: 250, between: 250, criticalScale: 1.3 });
 
 /* -------------------------------------------- */
-/*  Lot 2 : sorts ciblés et soins                */
+/*  Lot 2: targeted spells and heals              */
 /* -------------------------------------------- */
 
-/** Sons PSFX des sorts. */
+/** PSFX sounds of spells. */
 export const SPELL_SOUNDS = Object.freeze({
   cast: "psfx.casting.generic.002.001",
   castFire: "psfx.casting.fire.001",
@@ -205,7 +206,7 @@ export const SPELL_SOUNDS = Object.freeze({
   magical: "psfx.impacts.magicaleffects.generic.002.001"
 });
 
-/** Projectile d'un sort à jet d'attaque à distance, par type de dégâts (sans exception par identifiant). */
+/** Projectile of a ranged attack roll spell, by damage type (no exception by identifier). */
 export const SPELL_PROJECTILES = Object.freeze({
   fire: ["jb2a.fire_bolt.{color}", "jb2a.fire_bolt.orange"],
   cold: ["jb2a.ray_of_frost.{color}", "jb2a.ray_of_frost.blue"],
@@ -220,7 +221,7 @@ export const SPELL_PROJECTILES = Object.freeze({
   none: ["jb2a.ranged.02.projectile.01.{color}", "jb2a.ranged.02.projectile.01.yellow"]
 });
 
-/** Incantation sur le lanceur d'un sort sans projectile (sauvegarde, contact, soin), par type de dégâts, et son son. */
+/** Casting on the caster of a spell without a projectile (save, touch, heal), by damage type, and its sound. */
 export const SPELL_CASTS = Object.freeze({
   fire: { animation: ["jb2a.cast_generic.fire.01.orange"], sound: SPELL_SOUNDS.castFire },
   cold: { animation: ["jb2a.cast_generic.ice.01.blue", "jb2a.cast_generic.water.02.blue"], sound: SPELL_SOUNDS.castWater },
@@ -234,16 +235,16 @@ export const SPELL_CASTS = Object.freeze({
   none: { animation: ["jb2a.cast_generic.02.blue"], sound: SPELL_SOUNDS.cast }
 });
 
-/** Soin sur chaque soigné (sans exception). */
+/** Heal on each creature healed (without exception). */
 export const HEAL = Object.freeze({
   kind: "heal", animation: ["jb2a.healing_generic.400px.{color}", "jb2a.healing_generic.400px.yellow"], color: "yellow",
   sound: SPELL_SOUNDS.heal
 });
 
 /**
- * Sorts par identifiant dnd5e (exceptions). `kind` : "shot" (projectile du lanceur à la cible), "onTarget" (sur la cible), "heal".
- * `color` : couleur voulue ; `cast` / `castSound` : sur le lanceur ; `sound` : son du sort ; `impact: false` : l'animation porte déjà
- * l'impact (pas d'impact du type de dégâts en plus).
+ * Spells by dnd5e identifier (exceptions). `kind`: "shot" (projectile from caster to target), "onTarget" (on the target), "heal".
+ * `color`: wanted color; `cast` / `castSound`: on the caster; `sound`: spell sound; `impact: false`: the animation already carries
+ * the impact (no extra damage type impact).
  */
 export const SPELLS = Object.freeze({
   "fire-bolt": { kind: "shot", animation: ["jb2a.fire_bolt.{color}", "jb2a.fire_bolt.orange"], color: "orange",
@@ -291,17 +292,17 @@ export const SPELLS = Object.freeze({
   "prayer-of-healing": { kind: "heal", animation: ["jb2a.healing_generic.03.burst.bluegreen"], color: "green", sound: SPELL_SOUNDS.heal }
 });
 
-/** Sauvegarde réussie (D8, défaut retenu) : impact plus petit et plus bas. */
+/** Successful save (D8, default kept): smaller and lower impact. */
 export const SAVED = Object.freeze({ scale: 0.6, volume: 0.35 });
 
-/** Écart entre deux projectiles d'un même sort (Projectile magique, Rayon ardent). */
+/** Gap between two projectiles of the same spell (Magic Missile, Scorching Ray). */
 export const DART_GAP = 220;
 
 /* -------------------------------------------- */
-/*  Lot 3 : aptitudes, marques, bénédictions     */
+/*  Lot 3: features, marks, blessings             */
 /* -------------------------------------------- */
 
-/** Sons PSFX des aptitudes. */
+/** PSFX sounds of features. */
 export const FEATURE_SOUNDS = Object.freeze({
   boon: "psfx.conditions.boon.002.01",
   bane: "psfx.conditions.generic-layer.002",
@@ -315,9 +316,9 @@ export const FEATURE_SOUNDS = Object.freeze({
 });
 
 /**
- * Aptitudes et sorts sans dégâts, par identifiant dnd5e (exceptions, même forme que SPELLS). `kind` "onTarget" : sur chaque cible (le
- * lanceur s'il n'en désigne pas) ; "teleport" : disparition sur place, réapparition à l'arrivée (Foulée brumeuse) ; `noCast` : pas
- * d'incantation (aptitude de classe, réaction).
+ * Features and spells without damage, by dnd5e identifier (exceptions, same shape as SPELLS). `kind` "onTarget": on each target
+ * (the caster if none is designated); "teleport": vanishing in place, reappearing on arrival (Misty Step); `noCast`: no casting
+ * (class feature, reaction).
  */
 export const FEATURES = Object.freeze({
   "hunters-mark": { kind: "onTarget", animation: ["jb2a.hunters_mark.pulse.01.{color}", "jb2a.hunters_mark.pulse.01.green"], color: "green",
@@ -388,8 +389,8 @@ export const FEATURES = Object.freeze({
 });
 
 /**
- * Sort ou aptitude utilitaire sans exception (activité « utility » d'un sort) : bienfait sur un allié ou soi, marque sur un ennemi.
- * Les actions de base (Foncer, Esquiver…) et les objets ne sont jamais animés par cette règle.
+ * Utility spell or feature without exception (a spell's "utility" activity): boon on an ally or self, mark on an enemy. Base actions
+ * (Dash, Dodge…) and objects are never animated by this rule.
  */
 export const UTILITY = Object.freeze({
   boon: { kind: "onTarget", animation: ["jb2a.condition.boon.01.001.green"], color: "green", sound: FEATURE_SOUNDS.boon },
@@ -397,15 +398,15 @@ export const UTILITY = Object.freeze({
 });
 
 /**
- * Dégâts ajoutés au jet d'une arme par DAS · Core (carte de dégâts `flags.dnd5e-combat.<clé>`) : joués sur la cible au jet de dégâts.
- * Les châtiments (`smite`) passent par runtime/smites.mjs (BLFX, sinon AA, sinon `SMITES`).
+ * Damage added to a weapon's roll by DAS · Core (damage card `flags.dnd5e-combat.<key>`): played on the target at the damage roll.
+ * Smites (`smite`) go through runtime/smites.mjs (BLFX, otherwise AA, otherwise `SMITES`).
  */
 export const RIDERS = Object.freeze({
   sneak: { animation: ["jb2a.sneak_attack.{color}", "jb2a.sneak_attack.dark_green"], color: "dark_green", scale: 1.3,
     sound: "psfx.impacts.slashing.v1" }
 });
 
-/** Châtiments joués par ce module quand ni BLFX ni AA ne les jouent, par identifiant ; sinon l'impact de leur type de dégâts. */
+/** Smites played by this module when neither BLFX nor AA plays them, by identifier; otherwise the impact of their damage type. */
 export const SMITES = Object.freeze({
   "divine-smite": { animation: ["jb2a.divine_smite.target.{color}", "jb2a.divine_smite.target.blueyellow"], color: "yellow",
     sound: FEATURE_SOUNDS.smiteTarget },
@@ -415,14 +416,14 @@ export const SMITES = Object.freeze({
 });
 
 /* -------------------------------------------- */
-/*  Lot 4 : exceptions par identifiant            */
+/*  Lot 4: exceptions by identifier               */
 /* -------------------------------------------- */
 
 /**
- * Identifiant → identifiant anglais qui a déjà sa recette (« joue comme ») : une arme (`scimitar`), un mot d'attaque naturelle (`bite`,
- * `claw`), un sort ou une aptitude des tables ci-dessus. Pour les capacités de suppléments (Ravenloft) qui ressemblent à une capacité
- * connue. D'autres modules en ajoutent par le champ `strikes` du hook `darsh-animations.register` (créatures de campagne, identifiants
- * dans leur langue : `cos-morsure` → `bite`), ou y donnent une recette complète (même forme que `FEATURES`).
+ * Identifier → English identifier that already has its recipe ("plays like"): a weapon (`scimitar`), a natural attack word (`bite`,
+ * `claw`), a spell or feature of the tables above. For supplement abilities (Ravenloft) that resemble a known ability. Other
+ * modules add some through the `strikes` field of the `darsh-animations.register` hook (campaign creatures, identifiers in their
+ * language: `cos-morsure` → `bite`), or give a complete recipe there (same shape as `FEATURES`).
  */
 export const ALIASES = Object.freeze({
   "radiant-flame": "guiding-bolt",
@@ -432,16 +433,16 @@ export const ALIASES = Object.freeze({
   "raise-dead": "heal"
 });
 
-/** Les formes de recette qu'une table enregistrée peut donner (rendues par le rendu des sorts). */
+/** The recipe forms a registered table can give (rendered by the spell rendering). */
 export const RECIPE_KINDS = Object.freeze(["shot", "onTarget", "heal", "teleport"]);
 
 /* -------------------------------------------- */
-/*  Écoles de magie (sorts sans dégâts)           */
+/*  Schools of magic (spells without damage)      */
 /* -------------------------------------------- */
 
 /**
- * Par école dnd5e (`system.school`) : le cercle de l'école sur le lanceur, la rune de l'école sur la cible. Pour les sorts sans dégâts ni
- * exception (Injonction, Suggestion, Détection de la magie, Arme magique…), au lieu d'une incantation et d'un impact neutres.
+ * By dnd5e school (`system.school`): the school's circle on the caster, the school's rune on the target. For spells without damage
+ * or exception (Command, Suggestion, Detect Magic, Magic Weapon…), instead of a neutral casting and impact.
  */
 export const SCHOOLS = Object.freeze({
   abj: { name: "abjuration", color: "blue" },
@@ -454,6 +455,6 @@ export const SCHOOLS = Object.freeze({
   trs: { name: "transmutation", color: "yellow" }
 });
 
-/** Le cercle et la rune d'une école (noms Sequencer du JB2A gratuit). */
+/** The circle and rune of a school (free JB2A Sequencer names). */
 export const schoolSign = s => `jb2a.magic_signs.circle.02.${s.name}.complete.${s.color}`;
 export const schoolRune = s => `jb2a.magic_signs.rune.${s.name}.complete.${s.color}`;

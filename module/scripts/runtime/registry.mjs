@@ -1,14 +1,14 @@
 /**
- * Les animations d'autres modules — API publique, deux chemins équivalents :
+ * Animations from other modules — public API, two equivalent paths:
  *
- *   Hooks.once("darsh-animations.register", register => register("mon-module", { animations, without, sources, strikes }));
- *   game.modules.get("darsh-animations")?.api?.register("mon-module", { animations, without, sources });
+ *   Hooks.once("darsh-animations.register", register => register("my-module", { animations, without, sources, strikes }));
+ *   game.modules.get("darsh-animations")?.api?.register("my-module", { animations, without, sources });
  *
- * `animations` : `{ identifiant dnd5e: [animation…] }`, la forme de data/animations.mjs ; `without` (facultatif) : les
- * capacités volontairement sans animation ; `sources` (facultatif) : des compendiums `module.pack` où chercher les items qui
- * portent ces identifiants. Le hook est appelé une fois, à `setup` (s'y inscrire depuis son propre `init`), donc avant la
- * synchronisation de `ready` ; un appel direct plus tard demande `api.sync()` pour être versé. Chaque animation est vérifiée
- * (core/registry.mjs) : une animation fausse est écartée et dite dans la console. Réenregistrer la même source la remplace.
+ * `animations`: `{ dnd5e identifier: [animation…] }`, the shape of data/animations.mjs; `without` (optional): the abilities
+ * deliberately without animation; `sources` (optional): `module.pack` compendiums in which to look for the items that carry these
+ * identifiers. The hook is called once, at `setup` (subscribe to it from your own `init`), so before the `ready` synchronization;
+ * a later direct call requires `api.sync()` to be poured. Every animation is checked (core/registry.mjs): a wrong animation is set
+ * aside and reported in the console. Registering the same source again replaces it.
  */
 
 import { combine, checkRegistration } from "../core/registry.mjs";
@@ -19,7 +19,7 @@ import { MODULE_ID, log } from "./shared.mjs";
 
 export const REGISTER_HOOK = `${MODULE_ID}.register`;
 
-/** source (id du module) → table validée, dans l'ordre d'enregistrement. */
+/** source (module id) → validated table, in registration order. */
 const REGISTERED = new Map();
 let current = combine({ animations: ANIMATIONS, without: WITHOUT, sources: SOURCES, bearer: BEARER }, []);
 
@@ -45,17 +45,17 @@ export function unregister(source) {
   return had;
 }
 
-/** À `setup` : les autres modules donnent leurs animations par le hook. */
+/** At `setup`: the other modules give their animations through the hook. */
 export function collectRegistrations() {
   Hooks.callAll(REGISTER_HOOK, register);
 }
 
-/** La table en vigueur : livrée + enregistrée. */
+/** The table in force: shipped + registered. */
 export const animations = () => current.animations;
 export const sources = () => current.sources;
-/** Les exceptions du rendu propre (SPEC §21, lot 4) enregistrées par d'autres modules : `{ identifiant: like | recette }`. */
+/** The exceptions of the module's own rendering (SPEC §21, lot 4) registered by other modules: `{ identifier: like | recipe }`. */
 export const strikes = () => current.strikes;
-/** `{ source: [identifiants] }`. */
+/** `{ source: [identifiers] }`. */
 /** Per-item choices other modules gave (`{ identifier: choice }`, core/items.mjs). */
 export const items = () => current.items;
 /** Identifier aliases from those choices (`{ identifier: identifier or English key }`). */

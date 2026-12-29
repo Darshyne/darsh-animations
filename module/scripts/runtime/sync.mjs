@@ -1,12 +1,11 @@
 /**
- * La table versée dans l'Auto-Rec personnalisée de BLFX, chez le MJ actif.
+ * The table poured into BLFX's custom Auto-Rec, on the active GM.
  *
- * Point d'entrée public de BLFX (bossLootFx.js:19) : `Hooks.callAll("blfx.register.CustomAutoRec", ressources, module,
- * version)`. BLFX ne l'écoute que si son réglage de monde « BLFX Custom Auto-Rec Updates » (`blfxCustomAutoRecUpdates`,
- * défaut : non) est coché, et seulement pour une version plus récente que la dernière enregistrée
- * (`blfxCustomAutoRecVersion`) ; il REMPLACE alors toute l'Auto-Rec personnalisée (apps/CustomAutoRecApi.js,
- * `importFromJson`). D'où la fusion faite ici (core/blfx.mjs, `mergeInto`) : on lui rend la sienne, plus la nôtre.
- * Fin de l'import : son hook `boss-loot-assets-premium.customAutoRecChanged`.
+ * BLFX's public entry point (bossLootFx.js:19): `Hooks.callAll("blfx.register.CustomAutoRec", resources, module, version)`. BLFX
+ * only listens to it if its world setting « BLFX Custom Auto-Rec Updates » (`blfxCustomAutoRecUpdates`, default: no) is checked,
+ * and only for a version newer than the last recorded one (`blfxCustomAutoRecVersion`); it then REPLACES the whole custom Auto-Rec
+ * (apps/CustomAutoRecApi.js, `importFromJson`). Hence the merge done here (core/blfx.mjs, `mergeInto`): we give it back its own,
+ * plus ours. End of the import: its hook `boss-loot-assets-premium.customAutoRecChanged`.
  */
 
 import { buildEntries, fingerprint, mergeInto, tableForBlfx, TEMPLATES } from "../core/blfx.mjs";
@@ -38,7 +37,7 @@ export async function currentSignature() {
   return `${game.modules.get(MODULE_ID)?.version}+${fingerprint({ animations: table, sources: sources() })}`;
 }
 
-/** Les items qui portent un identifiant de la table : ceux du monde, des acteurs du monde et des compendiums sources. */
+/** The items that carry an identifier of the table: those of the world, of the world actors and of the source compendiums. */
 export async function collectItems(table=animations()) {
   const wanted = new Set(Object.keys(table));
   const found = new Map();
@@ -54,7 +53,7 @@ export async function collectItems(table=animations()) {
   for ( const id of sources() ) {
     const pack = game.packs.get(id);
     if ( !pack ) continue;
-    // Les documents complets : Babele traduit noms et activités au chargement, et c'est le nom traduit que BLFX lira.
+    // The full documents: Babele translates names and activities on load, and it is the translated name BLFX will read.
     for ( const doc of await pack.getDocuments() ) {
       if ( doc.documentName === "Actor" ) for ( const item of doc.items ) take(item);
       else take(doc);
@@ -64,8 +63,8 @@ export async function collectItems(table=animations()) {
 }
 
 /**
- * Le titre par défaut de chaque type d'activité dans chaque langue installée (fichiers de langue du système et des modules actifs) :
- * le nom qu'une activité sans nom prend chez un client de cette langue (core/blfx.mjs, `activityNames`).
+ * The default title of each activity type in each installed language (language files of the system and of the active modules): the
+ * name an activity without a name takes on a client of that language (core/blfx.mjs, `activityNames`).
  */
 export async function activityTitles() {
   const keys = Object.entries(CONFIG.DND5E?.activityTypes ?? {}).map(([type, c]) => [type, c?.documentClass?.metadata?.title]).filter(([, k]) => k);
@@ -83,7 +82,7 @@ export async function activityTitles() {
   return Object.fromEntries(Object.entries(titles).map(([type, list]) => [type, [...new Set(list)]]));
 }
 
-/** Les modèles de l'éditeur BLFX, lus dans son compendium de macros. */
+/** The BLFX editor templates, read from its macro compendium. */
 export async function loadTemplates() {
   const pack = game.modules.get(BLFX)?.packs?.find(p => p.type === "Macro");
   const macros = pack ? await game.packs.get(pack.id)?.getDocuments() : [];
@@ -92,8 +91,8 @@ export async function loadTemplates() {
 }
 
 /**
- * Verse la table dans BLFX. Sans `force`, ne fait rien si elle n'a pas changé depuis la dernière fois.
- * @returns {Promise<object>}  Le compte rendu (aussi écrit dans la console).
+ * Pours the table into BLFX. Without `force`, does nothing if it has not changed since last time.
+ * @returns {Promise<object>}  The report (also written to the console).
  */
 export async function sync({ force=false }={}) {
   if ( !game.user.isActiveGM ) return { skipped: "not the active GM" };
@@ -114,7 +113,7 @@ export async function sync({ force=false }={}) {
   const existing = game.settings.get(BLFX, "blfxCustomAutoRecognition") ?? {};
   const { merged, added, removed, kept } = mergeInto(existing, entries, game.system.id);
 
-  // BLFX exige une version plus récente que la dernière enregistrée : l'heure en dernier segment la rend toujours neuve.
+  // BLFX requires a version newer than the last recorded one: the time as the last segment makes it always new.
   const stamp = `${version}.${Date.now()}`;
   const done = new Promise(resolve => {
     const id = Hooks.once(`${BLFX}.customAutoRecChanged`, resolve);

@@ -1,21 +1,21 @@
 /**
- * Les animations des serrures de porte (DAS · Core, SPEC §244 du moteur) : une porte n'est pas une capacité que BLFX sait jouer —
- * pas d'objet, pas d'activité. Le moteur annonce chez le MJ actif `dnd5e-combat.noise` (chaque essai de forçage, réussi ou non) et
- * `dnd5e-combat.doorUnlocked` (crochetée, forcée, ouverte à la clé) ; on joue alors nous-mêmes, par Sequencer, au milieu de la porte
- * (runtime/doors.mjs). Le cœur joue en plus le son de porte du mur (ouverture, déverrouillage) s'il en a un.
+ * Door lock animations (DAS · Core, engine SPEC §244): a door is not an ability BLFX knows how to play — no object, no activity.
+ * The engine announces on the active GM `dnd5e-combat.noise` (each forcing attempt, successful or not) and
+ * `dnd5e-combat.doorUnlocked` (picked, forced, opened with the key); we then play ourselves, through Sequencer, in the middle of
+ * the door (runtime/doors.mjs). The core also plays the wall's door sound (opening, unlocking) if it has one.
  *
- * Moments :
- *   unlock   la serrure cède au crochetage ou à la clé
- *   force    un coup contre la porte (essai de forçage, réussi ou non)
- *   burst    la porte forcée cède et s'ouvre
+ * Moments:
+ *   unlock   the lock gives way to picking or to the key
+ *   force    a blow against the door (forcing attempt, successful or not)
+ *   burst    the forced door gives way and opens
  *
- * Une partie : `animation` (nom Sequencer ; un groupe vaut), `sound` facultatif, `scale` (fois une case, défaut 1), `delay` (ms),
- * `below` (sous les tokens).
+ * A part: `animation` (Sequencer name; a group will do), optional `sound`, `scale` (times one square, default 1), `delay` (ms),
+ * `below` (below tokens).
  */
 
 export const DOOR_MOMENTS = Object.freeze(["unlock", "force", "burst"]);
 
-/** Avec BLFX : le « Knock » de BLFX (le sort qui déverrouille) et son son de serrure ; des coups de masse ; la poussière. */
+/** With BLFX: BLFX's "Knock" (the spell that unlocks) and its lock sound; hammer blows; dust. */
 export const BLFX_DOORS = Object.freeze({
   unlock: [{ animation: "blfx.misc.enchantment.17.knock1.color1", scale: 1.2, sound: "blfx.sound.spell.cast.arcane_lock" }],
   force: [{ animation: "blfx.spell.impact.damage.bludgeoning.1.color1", scale: 1, sound: "blfx.sound.weapon.melee.maul" }],
@@ -25,7 +25,7 @@ export const BLFX_DOORS = Object.freeze({
   ]
 });
 
-/** Sans BLFX, avec JB2A gratuit (+ les sons de PSFX s'il est actif) : une gerbe de runes, un impact, un nuage de fumée. */
+/** Without BLFX, with free JB2A (+ PSFX sounds if it is active): a spray of runes, an impact, a puff of smoke. */
 export const JB2A_DOORS = Object.freeze({
   unlock: [{ animation: "jb2a.particle_burst.01.rune.bluepurple", scale: 1, sound: "psfx.doors.clean.lock.unlock.wooden.01" }],
   force: [{ animation: "jb2a.impact.007.orange", scale: 1, sound: "psfx.impacts.bludgeoning.v1" }],

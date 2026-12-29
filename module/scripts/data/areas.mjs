@@ -1,13 +1,13 @@
 /**
- * Les effets de zone en Token Magic FX (SPEC §15) : quand BLFX n'est pas là, ou qu'il ne reconnaît pas le sort, la zone posée
- * (Mains brûlantes, Boule de feu, Rayon de lune…) reçoit un préréglage de **région** de Token Magic FX, choisi par le **type de
- * dégâts** de l'activité, sinon par l'identifiant dnd5e du sort (zones sans dégâts : brouillard, toile…).
+ * Area effects in Token Magic FX (SPEC §15): when BLFX is not there, or does not recognize the spell, the placed area (Burning
+ * Hands, Fireball, Moonbeam…) receives a **region** preset of Token Magic FX, chosen by the activity's **damage type**, otherwise
+ * by the spell's dnd5e identifier (areas without damage: fog, web…).
  *
- * `preset` : un nom de la bibliothèque `tmfx-region` de Token Magic FX 0.8.4 (fx/presets/defaultpresets.js) ; `tint` : la teinte
- * (#rrggbb) ; `opacity` : l'opacité de la région (0–1).
+ * `preset`: a name from the `tmfx-region` library of Token Magic FX 0.8.4 (fx/presets/defaultpresets.js); `tint`: the tint
+ * (#rrggbb); `opacity`: the region's opacity (0–1).
  */
 
-/** Par type de dégâts dnd5e (CONFIG.DND5E.damageTypes), plus `healing` pour une zone qui soigne. */
+/** By dnd5e damage type (CONFIG.DND5E.damageTypes), plus `healing` for an area that heals. */
 export const BY_DAMAGE = Object.freeze({
   acid: { preset: "Watery Surface 2", tint: "#4fbf1a", opacity: 0.6 },
   bludgeoning: { preset: "Waves 2", tint: "#b08a60", opacity: 0.5 },
@@ -25,7 +25,7 @@ export const BY_DAMAGE = Object.freeze({
   healing: { preset: "Classic Rays", tint: "#60e090", opacity: 0.4 }
 });
 
-/** Par identifiant de sort : les zones sans dégâts, ou dont le dégât ne dit pas l'allure. */
+/** By spell identifier: areas without damage, or whose damage does not say what they look like. */
 export const BY_IDENTIFIER = Object.freeze({
   "web": { preset: "Spider Web 2", tint: "#d0d0d0", opacity: 0.6 },
   "fog-cloud": { preset: "Thick Fog", tint: "#e0e0e0", opacity: 0.8 },
@@ -33,8 +33,8 @@ export const BY_IDENTIFIER = Object.freeze({
   "cloudkill": { preset: "Smoky Area", tint: "#7fbf2a", opacity: 0.7 },
   "incendiary-cloud": { preset: "Smoky Area", tint: "#ff7030", opacity: 0.7 },
   "grease": { preset: "Watery Surface", tint: "#6b4a1f", opacity: 0.6 },
-  // Huile étalée au sol (DAS · Core 0.242.0) : une nappe sombre tant qu'elle ne brûle pas — sa donnée porte « 5 feu » (la flaque
-  // embrasée), qui l'aurait montrée en feu dès la pose. Embrasée, elle prend l'effet de feu (runtime/areas.mjs, `burning`).
+  // Oil spread on the ground (DAS · Core 0.242.0): a dark pool while it does not burn — its data carries "5 fire" (the flaming
+  // puddle), which would have shown it as fire as soon as it was placed. Once ablaze, it takes the fire effect (runtime/areas.mjs, `burning`).
   "oil": { preset: "Watery Surface", tint: "#2b2214", opacity: 0.7 },
   "sleet-storm": { preset: "Zone : Blizzard", tint: "#c0e4ff", opacity: 0.7 },
   "ice-storm": { preset: "Zone : Blizzard", tint: "#c0e4ff", opacity: 0.7 },
@@ -48,9 +48,9 @@ export const BY_IDENTIFIER = Object.freeze({
   "spirit-guardians": { preset: "Classic Rays", tint: "#fff2a0", opacity: 0.4 },
   "insect-plague": { preset: "Smoky Area", tint: "#4a3a20", opacity: 0.7 },
   "evards-black-tentacles": { preset: "Smoke Filaments", tint: "#101010", opacity: 0.7 },
-  // Manuel des joueurs 3.0.0 : le sort perd le nom d'Evard (`black-tentacles`) ; les fiches déjà remplies gardent l'ancien identifiant.
+  // Player's Handbook 3.0.0: the spell loses Evard's name (`black-tentacles`); sheets already filled keep the old identifier.
   "black-tentacles": { preset: "Smoke Filaments", tint: "#101010", opacity: 0.7 }
 });
 
-/** Combien de temps, au moins, l'effet reste visible : une zone instantanée (Mains brûlantes) est retirée vite par le moteur. */
+/** How long, at least, the effect stays visible: an instantaneous area (Burning Hands) is removed quickly by the engine. */
 export const MIN_VISIBLE_MS = 3000;

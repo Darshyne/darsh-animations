@@ -1,25 +1,25 @@
 /**
- * Les tables d'animations d'autres modules (créatures d'une campagne, options d'un supplément), en fonctions pures : leur
- * validation et leur fusion avec la table livrée (data/animations.mjs). Le registre vivant est dans runtime/registry.mjs.
+ * Animation tables from other modules (a campaign's creatures, a supplement's options), as pure functions: their validation and
+ * their merge with the shipped table (data/animations.mjs). The live registry is in runtime/registry.mjs.
  *
- * Une table enregistrée a la forme de la table livrée :
- *   { animations: { identifiant: [animation…] }, without?: { identifiant: raison }, sources?: [id de compendium…],
- *     strikes?: { identifiant: "clé anglaise" | { like } | recette } }
- * `strikes` (SPEC §21, lot 4) sert au rendu propre JB2A + PSFX (sans BLFX) : « joue comme » une arme, une attaque naturelle, un sort
- * connus, ou une recette (core/strikes.mjs, `checkStrikes`).
+ * A registered table has the shape of the shipped table:
+ *   { animations: { identifier: [animation…] }, without?: { identifier: reason }, sources?: [compendium ids…],
+ *     strikes?: { identifier: "English key" | { like } | recipe } }
+ * `strikes` (SPEC §21, lot 4) serves the module's own JB2A + PSFX rendering (without BLFX): "plays like" a known weapon, natural
+ * attack or spell, or a recipe (core/strikes.mjs, `checkStrikes`).
  *
- * Aucune référence à `game`, `canvas`, `Hooks`, `CONFIG`, `foundry` ici.
+ * No reference to `game`, `canvas`, `Hooks`, `CONFIG`, `foundry` here.
  */
 
 import { TEMPLATES, TRIGGERS } from "./blfx.mjs";
 import { checkStrikes } from "./strikes.mjs";
 import { checkItems, expandItems } from "./items.mjs";
 
-/** Les types d'activité dnd5e 6 qu'une animation peut viser. */
+/** The dnd5e 6 activity types an animation can target. */
 export const ACTIVITY_TYPES = Object.freeze(["attack", "cast", "check", "damage", "enchant", "forward", "heal", "save", "summon",
   "transform", "utility"]);
 
-/** Les erreurs de forme d'une animation (sans le catalogue BLFX, que seuls les tests du dépôt lisent). */
+/** The shape errors of an animation (without the BLFX catalogue, which only the repository tests read). */
 export function checkAnimation(a, at="") {
   const errors = [];
   if ( !a || (typeof a !== "object") ) return [`${at}: object expected`];
@@ -36,7 +36,7 @@ export function checkAnimation(a, at="") {
 }
 
 /**
- * Valide une table enregistrée. Les animations fausses sont écartées, le reste est gardé.
+ * Validates a registered table. Wrong animations are set aside, the rest is kept.
  * @returns {{ table: {animations: object, without: object, sources: string[]}, errors: string[] }}
  */
 export function checkRegistration(data) {
@@ -69,8 +69,8 @@ export function checkRegistration(data) {
 }
 
 /**
- * La table livrée et les tables enregistrées, fusionnées dans l'ordre d'enregistrement : une table enregistrée remplace
- * l'entrée livrée de même identifiant.
+ * The shipped table and the registered tables, merged in registration order: a registered table replaces the shipped entry with
+ * the same identifier.
  * @param {{animations: object, without: object, sources: string[]}} base
  * @param {Iterable<{animations: object, without: object, sources: string[]}>} tables
  */

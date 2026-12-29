@@ -1,7 +1,7 @@
 /**
- * Ce que Sequencer a réellement joué (vérification en jeu, connecteur MCP) : entre `start` et `stop`, les fichiers des effets et des
- * sons créés — crochets `createSequencerEffect` et `createSequencerSound` de Sequencer (dist/sequencer.js, `Hooks.callAll`). Une
- * animation de BLFX dure souvent moins d'une seconde : la liste des effets en cours ne suffit pas à dire qu'elle a eu lieu.
+ * What Sequencer actually played (in-game check, MCP connector): between `start` and `stop`, the files of the effects and sounds
+ * created — Sequencer's `createSequencerEffect` and `createSequencerSound` hooks (dist/sequencer.js, `Hooks.callAll`). A BLFX
+ * animation often lasts less than a second: the list of running effects is not enough to say it happened.
  */
 
 let recording = null;
@@ -13,8 +13,8 @@ const fileOf = x => {
 };
 
 /**
- * Où un effet se pose (source, cible) : Sequencer garde l'objet lui-même (token, région) ou une position ; on rend l'uuid du
- * document, ou « x,y ».
+ * Where an effect is placed (source, target): Sequencer keeps the object itself (token, region) or a position; we return the
+ * document uuid, or "x,y".
  */
 const placeOf = p => {
   if ( !p ) return null;
@@ -23,7 +23,7 @@ const placeOf = p => {
 };
 const placesOf = x => [x?.data?.source, x?.data?.target].map(placeOf).filter(Boolean);
 
-/** Commence un enregistrement (le précédent est oublié). */
+/** Starts a recording (the previous one is forgotten). */
 export function startRecording() {
   recording = { effects: [], sounds: [], places: [], started: Date.now() };
   if ( !hooks ) hooks = {
@@ -33,7 +33,7 @@ export function startRecording() {
   return { recording: true };
 }
 
-/** Arrête l'enregistrement et rend ce qui a été joué. */
+/** Stops the recording and returns what was played. */
 export function stopRecording() {
   const out = recording ?? { effects: [], sounds: [], places: [], started: Date.now() };
   recording = null;

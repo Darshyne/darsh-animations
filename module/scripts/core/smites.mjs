@@ -1,18 +1,18 @@
 /**
- * SPEC §18 : les châtiments que DAS · Core ajoute à une attaque d'arme (Châtiment divin, Châtiment ardent…). Le moteur ajoute leurs
- * dés au jet de dégâts de l'arme et note le châtiment sur la carte de dégâts (`flags.dnd5e-combat.smite`) : BLFX, qui attend une
- * utilisation du sort, ne voit que l'arme et ne joue jamais l'animation du sort (issue GitHub darsh-animations #1). Ce qui se décide
- * sans Foundry : l'animation « après les dégâts » de BLFX pour ce châtiment.
+ * SPEC §18: the smites DAS · Core adds to a weapon attack (Divine Smite, Searing Smite…). The engine adds their dice to the
+ * weapon's damage roll and notes the smite on the damage card (`flags.dnd5e-combat.smite`): BLFX, which waits for a use of the
+ * spell, only sees the weapon and never plays the spell's animation (GitHub issue darsh-animations #1). What is decided without
+ * Foundry: the BLFX "after damage" animation for that smite.
  */
 import { slugify } from "./blfx.mjs";
 
-/** Le déclencheur de BLFX rejoué : celui du jet de dégâts, où le châtiment a lieu. */
+/** The BLFX trigger replayed: the damage roll's, where the smite happens. */
 export const SMITE_TRIGGER = "afterDamage";
 
 /**
- * L'animation de BLFX pour l'objet du châtiment, rendue comme dans sa table (`{ macro, defaultParams }`), ou null. Sa clé comme BLFX
- * la calcule : l'identifiant s'il est dans la table, sinon le nom en slug.
- * @param {object|null} map  `ANIMATION_MAP` de BLFX (scripts/animationMap.js)
+ * The BLFX animation for the smite's object, returned as in its table (`{ macro, defaultParams }`), or null. Its key as BLFX
+ * computes it: the identifier if it is in the table, otherwise the name as a slug.
+ * @param {object|null} map  BLFX's `ANIMATION_MAP` (scripts/animationMap.js)
  * @param {{ type: string, name?: string, identifier?: string }} item
  */
 export function smiteAnimation(map, { type, name="", identifier=null }={}) {
