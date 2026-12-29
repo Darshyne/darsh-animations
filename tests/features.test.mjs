@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const read = file => JSON.parse(fs.readFileSync(file, "utf8")).entries;
 const free = new Set([...read(path.join(root, "docs/catalogue-jb2a.json")), ...read(path.join(root, "docs/catalogue-psfx.json"))]
   .map(e => e.name));
-// Un nom vaut s'il est une entrée ou un groupe (préfixe d'entrées).
+// A name counts if it is an entry or a group (prefix of entries).
 const prefixes = new Set();
 for ( const n of free ) { const p = n.split("."); for ( let i = 1; i <= p.length; i++ ) prefixes.add(p.slice(0, i).join(".")); }
 const exists = name => prefixes.has(name);

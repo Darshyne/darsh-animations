@@ -8,7 +8,7 @@ import { BLFX_BUILTIN, BLFX_RECIPES, BY_IDENTIFIER, COLORS, IMPACT, KINDS, MOODS
 const data = { kinds: KINDS, byIdentifier: BY_IDENTIFIER };
 const consumable = (subtype, identifier, activities=[]) => ({ type: "consumable", subtype, identifier, activities });
 
-// Formes relevées dans les compendiums du SRD, du Manuel des joueurs et du Guide du maître (2026-10-13).
+// Shapes taken from the SRD, Player's Handbook and Dungeon Master's Guide compendiums (2026-10-13).
 describe("classement d'un consommable", () => {
   it("potion de soin : soin, rouge", () => {
     expect(classify(consumable("potion", "potion-of-healing", [{ type: "heal", healingTypes: ["healing"] }]), data))
@@ -124,7 +124,7 @@ describe("filtres Token Magic FX", () => {
         expect(f.autoDestroy).toBe(true);
         expect(f.filterId).toBe("darsh-animations.test");
         for ( const [key, anim] of Object.entries(f.animated) ) {
-          // Sans durée de boucle, Token Magic ne compte jamais ses boucles (fx/Anime.js, cycleCheck) : le filtre resterait.
+          // Without a loop duration, Token Magic never counts its loops (fx/Anime.js, cycleCheck): the filter would stay.
           expect(anim.loopDuration > 0, `${f.filterType}.${key}`).toBe(true);
           expect(Number.isInteger(anim.loops) && (anim.loops > 0), `${f.filterType}.${key}`).toBe(true);
           expect(anim.syncShift, `${f.filterType}.${key}`).toBe(0);
@@ -189,8 +189,8 @@ describe.skipIf(!autorec)("ce que BLFX joue déjà (prive/docs/blfx-autorec.json
   });
 });
 
-// Les potions relevées dans les compendiums du SRD, du Manuel des joueurs et du Guide du maître (2026-10-13) : chacune a son entrée,
-// pour qu'aucune ne tombe sur la couleur par défaut sans l'avoir voulu (« poison-basic » : la sorte générique « poison » suffit).
+// The potions found in the SRD, Player's Handbook and Dungeon Master's Guide compendiums (2026-10-13): each has its entry,
+// so that none falls on the default color without meaning to ("poison-basic": the generic "poison" kind is enough).
 const SURVEYED_POTIONS = ["acid","alchemists-fire","antitoxin","cloud-potion-of-giant-strength","elixir-of-health","fire-potion-of-giant-strength","frost-potion-of-giant-strength","greater-potion-of-healing","hill-potion-of-giant-strength","holy-water","keoghtoms-ointment","oil","oil-of-etherealness","oil-of-sharpness","oil-of-slipperiness","philter-of-love","poison-basic","potion-of-animal-friendship","potion-of-clairvoyance","potion-of-climbing","potion-of-comprehension","potion-of-diminution","potion-of-fire-breath","potion-of-flying","potion-of-gaseous-form","potion-of-giant-strength","potion-of-greater-invisibility","potion-of-growth","potion-of-healing","potion-of-heroism","potion-of-invisibility","potion-of-invulnerability","potion-of-longevity","potion-of-mind-reading","potion-of-poison","potion-of-pugilism","potion-of-resistance","potion-of-speed","potion-of-vitality","potion-of-water-breathing","stone-potion-of-giant-strength","storm-potion-of-giant-strength","superior-potion-of-healing","supreme-potion-of-healing","truth-serum"];
 
 describe("toutes les potions relevées", () => {

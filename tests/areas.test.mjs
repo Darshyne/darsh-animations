@@ -4,7 +4,7 @@ import { BY_DAMAGE, BY_IDENTIFIER } from "../module/scripts/data/areas.mjs";
 
 const tables = { byIdentifier: BY_IDENTIFIER, byDamage: BY_DAMAGE };
 const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
-// Les préréglages de région de Token Magic FX 0.8.4 (fx/presets/defaultpresets.js, bibliothèque `tmfx-region`).
+// The region presets of Token Magic FX 0.8.4 (fx/presets/defaultpresets.js, `tmfx-region` library).
 const TMFX_REGION = ["Watery Surface", "Protoplasm", "Watery Surface 2", "Smoky Area", "Shock", "Annihilating Rays", "Classic Rays",
   "Smoke Filaments", "Flames", "Thick Fog", "Glowing Outline", "Waves", "Waves 2", "Waves 3", "Zone : Fire", "Zone : Electricity",
   "Zone : Blizzard", "Bulging Out", "Blurred Texture", "Bloomed Texture", "Wild Magic", "Spider Web 1", "Spider Web 2"];

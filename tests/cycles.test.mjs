@@ -1,6 +1,6 @@
 /**
- * Aucun cycle d'imports dans `module/scripts/` : deux fichiers qui s'importent l'un l'autre ne tiennent que tant qu'aucun des deux
- * ne lit l'autre à son chargement, et l'ordre d'évaluation dépend alors du premier importé.
+ * No import cycle in `module/scripts/`: two files that import each other only hold as long as neither reads the other on load, and
+ * the evaluation order then depends on which was imported first.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -18,7 +18,7 @@ describe("imports", () => {
     const files = walk(ROOT);
     const graph = new Map(files.map(f => [f, [...readFileSync(f, "utf8").matchAll(IMPORT)].map(m => resolve(dirname(f), m[1]))]));
     const cycles = new Set();
-    const state = new Map();   // 1 : en cours de visite, 2 : visité
+    const state = new Map();   // 1: being visited, 2: visited
     const visit = (file, stack) => {
       if ( state.get(file) === 2 ) return;
       if ( state.get(file) === 1 ) {

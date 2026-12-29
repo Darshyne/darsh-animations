@@ -7,15 +7,15 @@ import { TRAPS as BLFX_TRAPS } from "../module/scripts/data/traps.mjs";
 import { WALLS as BLFX_WALLS } from "../module/scripts/data/walls.mjs";
 import { checkTrapPart } from "../module/scripts/core/traps.mjs";
 
-// Les catalogues de JB2A gratuit et de PSFX (modules gratuits) sont publiés dans docs/ (`npm run catalogue:libre`).
+// The free JB2A and PSFX catalogues (free modules) are published in docs/ (`npm run catalogue:libre`).
 const read = file => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../docs", file), "utf8")).entries;
 const jb2a = read("catalogue-jb2a.json");
 const psfx = read("catalogue-psfx.json");
 const leaves = new Set([...jb2a, ...psfx].map(e => e.name));
-// Un nom vaut s'il est une entrée, ou un groupe d'entrées (Sequencer en tire une, ou celle de la distance).
+// A name counts if it is an entry, or a group of entries (Sequencer picks one, or the one for the distance).
 const exists = name => leaves.has(name) || [...leaves].some(l => l.startsWith(`${name}.`));
 
-/** Tous les noms Sequencer cités par la table (avec `{color}` remplacé par chaque variante). */
+/** All the Sequencer names quoted by the table (with `{color}` replaced by each variant). */
 function names(node, out=[]) {
   if ( typeof node === "string" ) {
     if ( /^(jb2a|psfx)\./.test(node) ) {

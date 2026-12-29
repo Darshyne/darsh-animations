@@ -1,4 +1,4 @@
-/** Un extrait minimal de l'`ANIMATION_MAP` de BLFX (scripts/animationMap.js) pour les tests : un sort qu'il reconnaît. */
+/** A minimal excerpt of BLFX's `ANIMATION_MAP` (scripts/animationMap.js) for the tests: a spell it recognizes. */
 export const ANIMATION_MAP = {
   dnd5e: {
     spell: {

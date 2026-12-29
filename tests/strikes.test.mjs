@@ -8,10 +8,10 @@ const root = path.resolve(import.meta.dirname, "..");
 const read = file => JSON.parse(fs.readFileSync(file, "utf8")).entries;
 const leavesOf = entries => new Set(entries.map(e => e.name));
 const free = leavesOf([...read(path.join(root, "docs/catalogue-jb2a.json")), ...read(path.join(root, "docs/catalogue-psfx.json"))]);
-// Le catalogue du Premium est privé (prive/, contenu payant) : ses tests sont sautés sans lui (CI comprise).
+// The Premium catalogue is private (prive/, paid content): its tests are skipped without it (CI included).
 const premiumFile = path.join(root, "prive/docs/catalogue-jb2a-premium.json");
 const premium = fs.existsSync(premiumFile) ? leavesOf(read(premiumFile)) : null;
-// Un nom vaut s'il est une entrée ou un groupe (préfixe d'entrées) : tous les préfixes, calculés une fois par catalogue.
+// A name counts if it is an entry or a group (prefix of entries): all prefixes, computed once per catalogue.
 const prefixes = new Map();
 const existsIn = set => {
   if ( !prefixes.has(set) ) {
@@ -22,7 +22,7 @@ const existsIn = set => {
   return name => prefixes.get(set).has(name);
 };
 
-/** Toutes les recettes de la table (coups, tirs, lancers, retours). */
+/** All the recipes of the table (blows, shots, throws, returns). */
 function recipes() {
   const out = [];
   for ( const [key, weapon] of Object.entries(S.WEAPONS) ) {
@@ -114,7 +114,7 @@ describe("attaques d'arme : choix", () => {
     expect(chooseStrike({ ...natural, keys: ["claws"], damageTypes: ["slashing"] }).animation.at(-1)).toBe("jb2a.claws.400px.red");
     expect(chooseStrike({ ...natural, keys: ["unarmedstrike"] }).family).toBe("unarmed");
     expect(chooseStrike({ ...natural, keys: ["mysterious-appendage"], damageTypes: ["bludgeoning"] }).family).toBe("natural:bludgeoning");
-    // Une aptitude de créature (objet « feat ») avec une attaque d'arme, sans arme : attaque naturelle.
+    // A creature feature ("feat" object) with a weapon attack, without a weapon: natural attack.
     expect(chooseStrike({ ...natural, itemType: "feat", weaponType: undefined }).family).toBe("natural:bite");
   });
   it("un sort à jet d'attaque n'est pas une attaque d'arme (lot 2)", () => {

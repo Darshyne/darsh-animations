@@ -15,7 +15,7 @@ describe("sources : valeur", () => {
 
   it("normalise : inconnus et doublons retirés, sources oubliées remises à leur place", () => {
     const v = normalizeSources({ order: ["jb2a", "zzz", "jb2a", "blfx"], off: ["tokenmagic", "bad"], domains: { traps: false, nope: false } });
-    // Une source oubliée suit sa plus proche devancière de l'ordre par défaut (Token Magic suit JB2A, AA suit BLFX) ; BLFX en tête.
+    // A forgotten source follows its closest predecessor in the default order (Token Magic follows JB2A, AA follows BLFX); BLFX first.
     expect(v.order).toEqual(["blfx", "jb2a", "tokenmagic", "native", "aa"]);
     expect(new Set(v.order)).toEqual(new Set(SOURCES));
     expect(v.off).toEqual(["tokenmagic"]);
@@ -27,7 +27,7 @@ describe("sources : valeur", () => {
   it("monter, descendre, glisser", () => {
     let v = moveSource(defaultSources(), "jb2a", -1);
     expect(v.order.slice(0, 3)).toEqual(["blfx", "jb2a", "aa"]);
-    // BLFX reste en tête : rien ne passe avant lui, il ne descend pas.
+    // BLFX stays first: nothing goes before it, it does not move down.
     expect(moveSource(v, "jb2a", -1).order[0]).toBe("blfx");
     expect(moveSource(v, "blfx", 1).order[0]).toBe("blfx");
     v = placeSource(defaultSources(), "native", "blfx");
@@ -95,7 +95,7 @@ describe("sources : BLFX de lui-même", () => {
     const v = defaultSources();
     expect(yieldsToBlfx("strikes", "jb2a")).toBe(true);
     expect(yieldsToBlfx("summons", "jb2a")).toBe(true);
-    // Les consommables, BLFX ne les joue que si ce module le lui demande.
+    // Consumables: BLFX only plays them if this module asks it to.
     expect(yieldsToBlfx("consumables", "jb2a")).toBe(false);
   });
   it("BLFX décoché : JB2A prend le domaine, mais se tait encore devant l'Auto-Rec de BLFX (signalé)", () => {

@@ -2,9 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Foundry propose à l'installation tout module « requires » ou « recommends », cases cochées, et descend dans leurs
-// propres « requires » qu'il marque « nécessaires » (BLFX → blfx-assets-pack01). Aucune source d'animation n'est
-// obligatoire : le manifeste n'en déclare aucune (SPEC §24).
+// Foundry offers at installation every "requires" or "recommends" module, boxes checked, and goes down into their own
+// "requires", which it marks "necessary" (BLFX → blfx-assets-pack01). No animation source is mandatory: the manifest declares
+// none (SPEC §24).
 const manifest = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../module/module.json"), "utf8"));
 
 describe("manifeste", () => {

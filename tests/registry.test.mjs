@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkRegistration, combine } from "../module/scripts/core/registry.mjs";
 
-// Exemple synthétique d'un module tiers qui enregistre ses animations (hook `darsh-animations.register`).
+// Synthetic example of a third-party module registering its animations (`darsh-animations.register` hook).
 const REGISTRATION = {
   animations: {
     "exemple-griffe": [{ trigger: "afterAttack", activity: "attack", alias: "weapon.claw" }],

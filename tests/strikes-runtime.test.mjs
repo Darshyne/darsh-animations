@@ -1,18 +1,18 @@
 /**
- * Le rendu des attaques, sorts et soins à côté de celui des consommables (runtime/strikes.mjs, runtime/consumables.mjs), sur un
- * Foundry, un Sequencer et un DAS · Core simulés, chez le MJ actif : une même utilisation ne se joue qu'une fois.
+ * The rendering of attacks, spells and heals next to that of consumables (runtime/strikes.mjs, runtime/consumables.mjs), on a
+ * simulated Foundry, Sequencer and DAS · Core, on the active GM: one use plays only once.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ENGINE = "dnd5e-combat";
 
-/** Les séquences jouées : pour chacune, les fichiers de ses effets et de ses sons. */
+/** The sequences played: for each, the files of its effects and sounds. */
 let plays;
 let hooks;
 let scene;
 let documents;
 
-/** Une séquence de Sequencer : toute méthode se chaîne ; `play` note les fichiers demandés. */
+/** A Sequencer sequence: every method chains; `play` notes the requested files. */
 class Sequence {
   #files = [];
   #section() {
@@ -27,13 +27,13 @@ class Sequence {
   play() { plays.push([...this.#files]); }
 }
 
-/** Appelle tous les gestionnaires d'un hook, puis laisse finir ceux qui attendent. */
+/** Calls all the handlers of a hook, then lets those that are waiting finish. */
 async function call(name, ...args) {
   for ( const fn of hooks[name] ?? [] ) fn(...args);
   await new Promise(resolve => setTimeout(resolve, 0));
 }
 
-/** Une activité de soin sur un objet de ce type, portée par l'acteur du token de la scène. */
+/** A heal activity on an object of this type, carried by the actor of the scene's token. */
 function healing(type, system) {
   const activity = { type: "heal", name: "", uuid: `Activity.${type}`, healing: { types: ["healing"] },
     target: { affects: { type: "creature" }, template: { type: "" } } };
@@ -43,7 +43,7 @@ function healing(type, system) {
   return activity;
 }
 
-/** La carte d'utilisation de l'activité, par le token de la scène. */
+/** The activity's usage card, by the scene's token. */
 function usageOf(activity) {
   const message = { id: "usage1", type: "usage", isAuthor: true, speaker: { scene: scene.id, token: "t1" }, system: { targets: [] },
     rolls: [], getAssociatedItem: () => activity.item, getAssociatedActivity: () => activity };
@@ -51,11 +51,11 @@ function usageOf(activity) {
   return message;
 }
 
-/** La résolution d'un soin sans jet d'attaque ni sauvegarde que DAS · Core ouvre pour cette carte, sur celui qu'on soigne. */
+/** The resolution of a heal without attack roll or save that DAS · Core opens for this card, on the one being healed. */
 const resolutionOf = (activity, step) => ({ id: "r1", origin: "usage1", carrier: "usage1", activity: activity.uuid, step,
   plan: { attack: null, save: null, darts: 0 }, targets: [{ token: "Token.t1", unaffected: false }] });
 
-/** Une utilisation complète avec DAS · Core : la carte, l'ouverture de la résolution, puis le soin appliqué. */
+/** A complete use with DAS · Core: the card, the opening of the resolution, then the heal applied. */
 async function use(activity) {
   await call("createChatMessage", usageOf(activity));
   await call(`${ENGINE}.resolution`, resolutionOf(activity, "awaitingDamage"), { type: "opened" });

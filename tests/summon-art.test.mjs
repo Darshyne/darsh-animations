@@ -9,11 +9,11 @@ import { askSummonArt } from "../module/scripts/ui/summon-art-window.mjs";
 
 vi.mock("../module/scripts/ui/summon-art-window.mjs", async original => ({ ...await original(), askSummonArt: vi.fn().mockResolvedValue(null) }));
 
-// Catalogue de JB2A GRATUIT (publié, docs/) : chaque nom de la table y est, et les variantes se lisent comme Sequencer les donne.
+// FREE JB2A catalogue (published, docs/): every name of the table is in it, and the variants are read as Sequencer gives them.
 const free = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../docs/catalogue-jb2a.json"), "utf8")).entries;
 const names = new Set(free.map(e => e.name));
-// Ce que Sequencer met dans `Database.flattenedEntriesAdvanced` : un chemin, un fichier (avec le dossier du module devant) ; une
-// entrée à plusieurs fichiers revient sous le même chemin (`flatten_object` puis `split(".file")[0]`, sequencer 4.3.0).
+// What Sequencer puts in `Database.flattenedEntriesAdvanced`: a path, a file (with the module folder in front); an entry with
+// several files comes back under the same path (`flatten_object` then `split(".file")[0]`, sequencer 4.3.0).
 const flat = free.flatMap(e => e.files.map(file => ({ path: e.name, file: `modules/JB2A_DnD5e/${file}` })));
 
 describe("image animée des invocations (SPEC §26)", () => {
@@ -130,7 +130,7 @@ describe("image animée des invocations (SPEC §26)", () => {
     const sourceSrc = "modules/dnd-players-handbook/assets/tokens/spiritual-weapon.webp";
     expect(isOriginalArt({ tokenSrc: sourceSrc, sourceSrc })).toBe(true);
     expect(isOriginalArt({ tokenSrc: "worlds/x/mon-arme.webp", sourceSrc })).toBe(false);
-    // Acteurs du SRD de dnd5e : texture vide, Foundry pose l'image de l'acteur ou le token par défaut.
+    // dnd5e SRD actors: empty texture, Foundry sets the actor's image or the default token.
     const srd = { sourceSrc: "", sourceImg: "", defaultToken: "icons/svg/mystery-man.svg" };
     expect(isOriginalArt({ ...srd, tokenSrc: "icons/svg/mystery-man.svg" })).toBe(true);
     expect(isOriginalArt({ ...srd, tokenSrc: "" })).toBe(true);
@@ -146,7 +146,7 @@ describe("image animée des invocations (SPEC §26)", () => {
       "ring.enabled": false });
     const flag = update["flags.darsh-animations.summonArt"];
     expect(flag).toMatchObject({ key: "flaming-sphere", name: variant.name, from: { src: "empty.webp", tint: "#ea5a2a", ring: true } });
-    // Une seconde pose garde l'image d'origine, pas la première variante.
+    // A second set keeps the original image, not the first variant.
     const again = artUpdate(entry, { name: "b", file: "b.webm" }, { ...token, texture: { src: variant.file }, flags: { "darsh-animations": { summonArt: flag } } });
     expect(again["flags.darsh-animations.summonArt"].from.src).toBe("empty.webp");
     const back = restoreUpdate({ flags: { "darsh-animations": { summonArt: flag } } });

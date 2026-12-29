@@ -6,7 +6,7 @@ import { aaNative, aaSearch, aaWhich, englishKeys, keySearch, normalize, resolve
 
 const here = import.meta.dirname;
 const defaults = JSON.parse(fs.readFileSync(path.join(here, "fixtures/aa-defaults.json"), "utf8"));
-/** Les menus d'AA tels que ses réglages les gardent : `{ melee: [{ label, menu }], … }`. */
+/** AA's menus as its settings keep them: `{ melee: [{ label, menu }], … }`. */
 const menus = Object.fromEntries(Object.entries(defaults).filter(([k]) => !k.startsWith("_"))
   .map(([menu, labels]) => [menu, labels.map(label => ({ label, menu }))]));
 const fr = JSON.parse(fs.readFileSync(path.join(here, "../module/names/fr.json"), "utf8")).names;
@@ -81,7 +81,7 @@ describe("le libellé donné à AA", () => {
     const livre = { ...menus, preset: menus.preset.map(e => ({ ...e, metaData: { default: true } })) };
     const base = { keys: ["fireball"], nativeNames: ["Boule de feu"], itemName: "Boule de feu" };
     expect(aaWhich({ ...base, settings: livre })).toBe("default");
-    expect(aaWhich({ ...base, settings: menus })).toBe("custom");   // la même entrée, enregistrée par le MJ : plus de marque
+    expect(aaWhich({ ...base, settings: menus })).toBe("custom");   // the same entry, saved by the GM: no more mark
     expect(aaWhich({ ...base, settings: livre, itemFlags: { isCustomized: true } })).toBe("custom");
     expect(aaWhich({ ...base, settings: livre, itemFlags: { killAnim: true } })).toBeNull();
     expect(aaWhich({ ...base, settings: livre, keys: [], nativeNames: ["Rien"] })).toBeNull();

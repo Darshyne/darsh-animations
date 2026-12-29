@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activityNames, aliasCommand, applyParams, buildEntries, fingerprint, isOurs, mergeInto, slugify, tableForBlfx, TAG } from "../module/scripts/core/blfx.mjs";
 import { ANIMATIONS, PORTAL_ARRIVAL } from "../module/scripts/data/animations.mjs";
 
-// Un en-tête de modèle à la manière de ceux de BLFX (pas une copie : le leur est sous licence).
+// A template header in the manner of BLFX's (not a copy: theirs is under license).
 const TEMPLATE = [
   "const ANIMATION1 = 'blfx.a'; // commentaire",
   "const SCALE1 = 1;",

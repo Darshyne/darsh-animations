@@ -1,6 +1,6 @@
 /**
- * Automated Animations devant ce que ce module joue lui-même (runtime/aa.mjs, hook `AutomatedAnimations-WorkflowStart`), sur un Foundry,
- * un Sequencer et un AA simulés : une entrée livrée d'AA se tait dès que ce module anime l'utilisation.
+ * Automated Animations facing what this module plays itself (runtime/aa.mjs, hook `AutomatedAnimations-WorkflowStart`), on a
+ * simulated Foundry, Sequencer and AA: a shipped AA entry stays silent as soon as this module animates the use.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,17 +8,17 @@ const AA = "autoanimations";
 
 let hooks;
 let modules;
-/** Les menus de l'Auto-Rec d'AA (réglages `aaAutorec-<menu>`). */
+/** AA's Auto-Rec menus (`aaAutorec-<menu>` settings). */
 let autorec;
 
-/** Un sort d'invocation et son activité, comme AA les reçoit. */
+/** A summoning spell and its activity, as AA receives them. */
 function summonSpell(name, identifier) {
   const activity = { type: "summon", name: "" };
   const item = { documentName: "Item", type: "spell", name, flags: {}, system: { identifier, activities: [activity] } };
   return { item, activity };
 }
 
-/** Ce qu'AA annonce avant de jouer : rend les données, que le module a pu arrêter (`stopWorkflow`). */
+/** What AA announces before playing: returns the data, which the module may have stopped (`stopWorkflow`). */
 function workflowStart(use) {
   const data = { ...use };
   hooks["AutomatedAnimations-WorkflowStart"](data, { label: "entry" });
@@ -67,7 +67,7 @@ describe("Automated Animations et les invocations", () => {
 });
 
 describe("l'apparition d'une créature invoquée devant une animation personnalisée d'AA (issue #8)", () => {
-  /** Le rendu des invocations seul, avec un Sequencer qui compte ce qui part. */
+  /** The summons rendering alone, with a Sequencer that counts what goes out. */
   async function summons(leftToAa) {
     const played = [];
     const section = { file: () => section, atLocation: () => section, scaleToObject: () => section, delay: () => section,
@@ -105,7 +105,7 @@ describe("l'apparition d'une créature invoquée devant une animation personnali
 
 describe("l'animation d'effet actif d'AA devant BLFX (issue #16)", () => {
   const BLFX = "boss-loot-assets-premium";
-  /** Les documents que `fromUuidSync` retrouve. */
+  /** The documents `fromUuidSync` finds. */
   let docs;
 
   beforeEach(async () => {
@@ -119,7 +119,7 @@ describe("l'animation d'effet actif d'AA devant BLFX (issue #16)", () => {
     await loadBlfxMap();
   });
 
-  /** Un sort sur la fiche d'un acteur, et l'effet qu'il pose sur cet acteur (origine : l'uuid du sort). */
+  /** A spell on an actor's sheet, and the effect it sets on that actor (origin: the spell's uuid). */
   function spellAndEffect(name, identifier) {
     const item = { documentName: "Item", uuid: `Actor.a.Item.${identifier}`, type: "spell", name, flags: {}, system: { identifier, activities: [] } };
     docs[item.uuid] = item;

@@ -6,8 +6,8 @@ import { TEMPLATES, TRIGGERS } from "../module/scripts/core/blfx.mjs";
 import { ACTIVITY_TYPES, checkAnimation } from "../module/scripts/core/registry.mjs";
 import { ANIMATIONS } from "../module/scripts/data/animations.mjs";
 
-// Le catalogue et l'index de l'Auto-Rec de BLFX (module premium) ne sont pas publiés : `npm run catalogue` les écrit sous
-// prive/docs/ (ignoré par git). Sans eux, les tests qui les lisent sont sautés ; la forme de la table reste vérifiée.
+// The catalogue and the index of BLFX's Auto-Rec (premium module) are not published: `npm run catalogue` writes them under
+// prive/docs/ (ignored by git). Without them, the tests that read them are skipped; the table's shape is still checked.
 const docs = path.resolve(import.meta.dirname, "../prive/docs");
 const readDoc = name => {
   const file = path.join(docs, name);
@@ -16,7 +16,7 @@ const readDoc = name => {
 const catalogueList = readDoc("catalogue-blfx.json");
 const autorec = readDoc("blfx-autorec.json");
 const names = (catalogueList ?? []).map(c => c.name);
-// Un nom de groupe vaut aussi : pour un rayon, Sequencer choisit la longueur (`…05ft`, `…30ft`) selon la distance.
+// A group name counts too: for a ray, Sequencer chooses the length (`…05ft`, `…30ft`) according to the distance.
 // Pack 02 names (`blfx02.*`) are not in the catalogue: read from BLFX's installed assets pack 02 (premium, never copied), if any.
 const PACK02 = path.join(process.env.FOUNDRY_DATA ?? "F:/Foundry V14/Data", "modules/blfx-assets-pack02/scripts/resources.js");
 const pack02 = await (async () => {

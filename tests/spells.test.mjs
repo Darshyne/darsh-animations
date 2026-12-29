@@ -10,7 +10,7 @@ const free = new Set([...read(path.join(root, "docs/catalogue-jb2a.json")), ...r
   .map(e => e.name));
 const premiumFile = path.join(root, "prive/docs/catalogue-jb2a-premium.json");
 const premium = fs.existsSync(premiumFile) ? new Set(read(premiumFile).map(e => e.name)) : null;
-// Un nom vaut s'il est une entrée ou un groupe (préfixe d'entrées) : tous les préfixes, calculés une fois par catalogue.
+// A name counts if it is an entry or a group (prefix of entries): all prefixes, computed once per catalogue.
 const prefixes = new Map();
 const existsIn = set => {
   if ( !prefixes.has(set) ) {
@@ -22,7 +22,7 @@ const existsIn = set => {
 };
 const COLORS = [...new Set(["white", ...Object.values(S.DAMAGE_COLORS), "dark_green"])];
 
-/** Les listes de candidats des sorts : exceptions, projectiles par type, incantations, soin. */
+/** The candidate lists of spells: exceptions, projectiles by type, castings, heal. */
 function lists() {
   const out = [];
   for ( const [key, spell] of Object.entries(S.SPELLS) ) {
@@ -92,11 +92,11 @@ describe("sorts : choix", () => {
     const neutral = chooseAction(spell({ keys: ["sortinconnu"], activityType: "save" }));
     expect(neutral.cast).toEqual(["jb2a.cast_generic.02.blue"]);
     expect(neutral.impact.animation).toEqual(["jb2a.impact.011.blue"]);
-    // Avec une école : son cercle sur le lanceur, sa rune sur la cible (Injonction, enchantement).
+    // With a school: its circle on the caster, its rune on the target (Command, enchantment).
     const command = chooseAction(spell({ keys: ["command"], activityType: "save", school: "enc" }));
     expect(command.cast).toEqual(["jb2a.magic_signs.circle.02.enchantment.complete.pink"]);
     expect(command.impact.animation).toEqual(["jb2a.magic_signs.rune.enchantment.complete.pink"]);
-    // Immobilisation de personne a sa propre animation (chaînes).
+    // Hold Person has its own animation (chains).
     expect(chooseAction(spell({ keys: ["holdperson"], activityType: "save", school: "enc" })).animation[0])
       .toBe("jb2a.markers.chain.spectral_standard.complete.02.blue");
   });

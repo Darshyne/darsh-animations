@@ -25,11 +25,11 @@ describe("châtiments ajoutés par DAS · Core (SPEC §18)", () => {
 
 describe("smites and Automated Animations", () => {
   it("le libellé anglais donné à AA pour un châtiment traduit (son API publique saute la traduction)", () => {
-    // AA n'a pas d'entrée de châtiment par défaut : celle que le MJ ajoute.
+    // AA has no smite entry by default: the one the GM adds.
     const settings = { ontoken: [{ label: "Divine Smite", menu: "ontoken" }] };
     expect(resolveLabel(settings, { keys: ["divinesmite"], nativeNames: ["Châtiment divin"], itemName: "Châtiment divin" })?.label)
       .toBe("Divine Smite");
-    // AA le trouve seul (nom anglais, ou entrée du MJ dans sa langue) : rien à ajouter.
+    // AA finds it on its own (English name, or the GM's entry in their language): nothing to add.
     expect(resolveLabel(settings, { keys: ["divinesmite"], nativeNames: ["Divine Smite"], itemName: "Divine Smite" })).toBeNull();
   });
 });

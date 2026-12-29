@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { lineEnds, wallShape, ringSegments, animationFor, soundSpots, cellCenters } from "../module/scripts/core/walls.mjs";
 import { WALLS } from "../module/scripts/data/walls.mjs";
 
-// Le catalogue du pack BLFX (premium) n'est pas publié : vérifié seulement là où `npm run catalogue` l'a écrit.
+// The BLFX pack catalogue (premium) is not published: checked only where `npm run catalogue` wrote it.
 const file = path.resolve(import.meta.dirname, "../prive/docs/catalogue-blfx.json");
 const names = fs.existsSync(file) ? new Set(JSON.parse(fs.readFileSync(file, "utf8")).map(c => c.name)) : null;
 
@@ -29,7 +29,7 @@ describe("murs posés par points", () => {
     expect(lineEnds({ x: 1, y: 2, rotation: 0, length: 3 })[1]).toEqual({ x: 4, y: 2 });
   });
   it("un mur épais : le centre de chaque case, sans doublon aux coins", () => {
-    // Une rangée de 3 cases (de bord à bord) puis 2 vers le bas, depuis la dernière : le coin recouvert une seule fois.
+    // A row of 3 squares (edge to edge) then 2 downwards, from the last one: the covered corner only once.
     const shape = { segments: [[{ x: 0, y: 50 }, { x: 300, y: 50 }], [{ x: 250, y: 0 }, { x: 250, y: 200 }]] };
     expect(cellCenters(shape, 100)).toEqual([{ x: 50, y: 50 }, { x: 150, y: 50 }, { x: 250, y: 50 }, { x: 250, y: 150 }]);
     expect(cellCenters({ ring: { x: 0, y: 0, radius: 100 } }, 100).length).toBe(6);
