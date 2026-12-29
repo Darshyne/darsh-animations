@@ -1,10 +1,10 @@
-// Relevé des CHOIX d'animations d'Automated Animations (MIT) — données, pas code : rien de ce qui est relevé n'est repris
-// dans module/ (consigne utilisateur 2026-11-06 : « ne pas reprendre son code mais ses recettes, dans le choix des animations »).
-// Lit l'installation locale d'AA (dist/autoanimations.js), exécute hors Foundry ses seules parties de données :
-//  - sa base JB2A classée par usage (section → type → animation → variante → couleur), Premium puis gratuit, migrations comprises ;
-//  - ses entrées Auto-Rec par défaut (libellé, menu, vidéo principale / secondaire / explosion / source / cible, bascule contact).
-// Écrit dans prive/docs/ (la base Premium cite des fichiers payants) : aa-classement-jb2a.json, aa-autorec-defauts.json.
-// Données Foundry : FOUNDRY_DATA, sinon F:/Foundry V14/Data.
+// Survey of the animation CHOICES of Automated Animations (MIT) — data, not code: nothing surveyed is taken into module/
+// (user instruction 2026-11-06: "do not take its code but its recipes, in the choice of animations").
+// Reads the local installation of AA (dist/autoanimations.js), runs outside Foundry only its data parts:
+//  - its JB2A database sorted by use (section → type → animation → variant → color), Premium then free, migrations included;
+//  - its default Auto-Rec entries (label, menu, main / secondary / explosion / source / target video, melee switch).
+// Writes to prive/docs/ (the Premium database quotes paid files): aa-classement-jb2a.json, aa-autorec-defauts.json.
+// Foundry data: FOUNDRY_DATA, otherwise F:/Foundry V14/Data.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,12 +19,12 @@ const version = JSON.parse(fs.readFileSync(path.join(AA, "module.json"), "utf8")
 const lines = fs.readFileSync(path.join(AA, "dist", "autoanimations.js"), "utf8").split("\n");
 const find = re => { const i = lines.findIndex(l => re.test(l)); if ( i < 0 ) throw new Error(`introuvable : ${re}`); return i; };
 
-// Bloc 1 : bases JB2A + dbMerge (du début à la fin de `const dbMerge = {…};`).
+// Block 1: JB2A databases + dbMerge (from the start to the end of `const dbMerge = {…};`).
 const dbEnd = find(/^function debug\$1\(/);
-// Bloc 2 : gabarits d'entrées par défaut (de `function sound(` à la fin de `function loadDefault`).
+// Block 2: default entry templates (from `function sound(` to the end of `function loadDefault`).
 const defStart = find(/^function sound\(\{ enable = false/);
 const defEnd = find(/^function defaultData\(\)/);
-// Bloc 3 : sortDatabase / removeFreeMarker (tri gratuit / Premium appelé par les migrations).
+// Block 3: sortDatabase / removeFreeMarker (free / Premium sorting called by the migrations).
 const sortStart = find(/^async function sortDatabase\(/);
 const freeMark = find(/^async function removeFreeMarker\(/);
 const sortEnd = freeMark + 1 + lines.slice(freeMark + 1).findIndex(l => /^(const|let|var|function|async function|class) /.test(l));
@@ -51,7 +51,7 @@ fs.writeFileSync(copy, src);
 const ver = id => { try { return JSON.parse(fs.readFileSync(path.join(DATA, "modules", id, "module.json"), "utf8")).version; } catch { return ""; } };
 const { P, F, D } = await (await import(pathToFileURL(copy).href)).build(ver("JB2A_DnD5e"), ver("jb2a_patreon"));
 
-// Classement : section.type.animation → { variantes → couleurs }, et marque des chemins gratuits.
+// Classification: section.type.animation → { variants → colors }, and marking of the free paths.
 const index = (db) => {
   const out = {};
   for ( const [section, types] of Object.entries(db) ) {
@@ -72,7 +72,7 @@ const index = (db) => {
   return out;
 };
 const iP = index(P), iF = index(F);
-// Nom JB2A (base Sequencer « jb2a.* » du Premium) qui porte le même fichier : on écrira nos recettes avec ces noms-là, pas ceux d'AA.
+// JB2A name (Sequencer database "jb2a.*" of Premium) that carries the same file: our recipes are written with those names, not AA's.
 const premiumCat = JSON.parse(fs.readFileSync(path.join(OUT, "catalogue-jb2a-premium.json"), "utf8")).entries;
 const byFile = new Map();
 for ( const e of premiumCat ) for ( const f of e.files ) if ( !byFile.has(f) ) byFile.set(f, e.name);
@@ -97,7 +97,7 @@ fs.writeFileSync(path.join(OUT, "aa-classement-jb2a.json"), JSON.stringify({
   count: Object.keys(classement).length, entries: classement
 }, null, 1) + "\n");
 
-// Entrées par défaut : seulement les choix (vidéo, options utiles), pas la mécanique.
+// Default entries: only the choices (video, useful options), not the mechanics.
 const pick = s => (s && s.video && (s.enable !== false) ? { ...s.video, ...(s.options?.size ? { size: s.options.size } : {}) } : null);
 const defaults = [];
 for ( const [menu, entries] of Object.entries(D) ) for ( const e of entries ) {

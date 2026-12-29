@@ -1,11 +1,11 @@
-// Régénère, depuis l'installation locale, le catalogue des modules d'animation GRATUITS que ce module sait utiliser sans BLFX :
-//  - docs/catalogue-jb2a.json : toutes les entrées « jb2a.* » de JB2A gratuit (`JB2A_DnD5e`, scripts/jb2a_sequencer.js,
-//    `jb2aFreeDatabase`) — la version Patreon (`jb2a_patreon`) en ajoute d'autres sous le même préfixe, mais garde celles-ci ;
-//    on ne vise que le gratuit, pour marcher partout ;
-//  - docs/catalogue-psfx.json : toutes les entrées « psfx.* » de PSFX (`psfx`, scripts/psfx_sequencer.js, `registerPSFXDatabase`).
-// Chaque entrée : { name, files } (plusieurs fichiers : Sequencer en tire un au hasard), et pour JB2A `template` (le gabarit de
-// taille déclaré par la base : « ranged », « melee »… — une animation à étirer d'une source à une cible) quand il y en a un.
-// Données Foundry : FOUNDRY_DATA, sinon F:/Foundry V14/Data (PC).
+// Regenerates, from the local installation, the catalogue of the FREE animation modules this module can use without BLFX:
+//  - docs/catalogue-jb2a.json: all the "jb2a.*" entries of free JB2A (`JB2A_DnD5e`, scripts/jb2a_sequencer.js,
+//    `jb2aFreeDatabase`) — the Patreon version (`jb2a_patreon`) adds others under the same prefix, but keeps these;
+//    only the free one is targeted, so that it works everywhere;
+//  - docs/catalogue-psfx.json: all the "psfx.*" entries of PSFX (`psfx`, scripts/psfx_sequencer.js, `registerPSFXDatabase`).
+// Each entry: { name, files } (several files: Sequencer picks one at random), and for JB2A `template` (the size template declared
+// by the database: "ranged", "melee"… — an animation to stretch from a source to a target) when there is one.
+// Foundry data: FOUNDRY_DATA, otherwise F:/Foundry V14/Data (PC).
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,7 +18,7 @@ const DOCS = path.join(ROOT, "docs");
 fs.mkdirSync(WORK, { recursive: true });
 fs.mkdirSync(DOCS, { recursive: true });
 
-/** Copie le script de base hors de Foundry (il n'importe rien) et l'exécute avec un préfixe vide. */
+/** Copies the database script out of Foundry (it imports nothing) and runs it with an empty prefix. */
 async function load(module, script, fn, exported) {
   const file = path.join(DATA, "modules", module, script);
   const manifest = JSON.parse(fs.readFileSync(path.join(DATA, "modules", module, "module.json"), "utf8"));
@@ -29,7 +29,7 @@ async function load(module, script, fn, exported) {
   return { database: mod[exported], version: manifest.version };
 }
 
-/** Parcourt une base Sequencer : les clés « _… » sont des métadonnées (gabarit, repères, horodatages). */
+/** Walks a Sequencer database: the "_…" keys are metadata (template, markers, timestamps). */
 function walk(database, prefix, strip) {
   const out = [];
   const visit = (node, keys, template) => {
@@ -50,9 +50,9 @@ const psfx = await load("psfx", "scripts/psfx_sequencer.js", "registerPSFXDataba
 const catJb2a = walk(jb2a.database, "jb2a", /^@\/JB2A_DnD5e\//);
 const catPsfx = walk(psfx.database, "psfx", /^@\//);
 
-// Taille (px) et durée (ms) du premier fichier de chaque entrée, par ffprobe s'il est là — cache dans work/ (relancer avec
-// --sans-mesure pour s'en passer). Sert à régler l'échelle d'une animation (un mur couché : son épaisseur en pixels) et à savoir
-// si elle boucle ou combien de temps elle dure.
+// Size (px) and duration (ms) of the first file of each entry, through ffprobe if it is there — cache in work/ (run again with
+// --sans-mesure to skip it). Used to set an animation's scale (a lying wall: its thickness in pixels) and to know whether it loops
+// or how long it lasts.
 const PROBE = !process.argv.includes("--sans-mesure");
 const cacheFile = path.join(WORK, "mesures-libres.json");
 const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, "utf8")) : {};

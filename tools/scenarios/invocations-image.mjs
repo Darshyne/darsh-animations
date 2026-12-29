@@ -1,15 +1,15 @@
 /**
- * SPEC §26 : l'image animée JB2A sur le token d'une invocation, jouée par le vrai chemin (activité d'invocation de dnd5e → hook
- * `dnd5e.postSummon`), dans l'« Arène des sorts » du moteur. Lancer depuis le moteur : `node tools/scenario.mjs "<ce fichier>"`.
- *  1. Arme spirituelle du Manuel → le token prend une vidéo JB2A d'arme spirituelle (pas un acteur : l'acteur garde son image),
- *     anneau coupé, teinte blanche, drapeau de retour ; le fichier se charge (HTTP 200, vidéo qui joue) ; la fenêtre « Apparence » s'ouvre.
- *  2. Dans la fenêtre : une autre arme choisie → le token la prend, le Lanceur la retient (« dernière invocation »).
- *  3. Seconde invocation → la dernière apparence est posée d'office.
- *  4. Le moteur pilote toujours l'arme : déplacement, puis attaque de l'arme sur la Cible (la seconde arme : sort à concentration).
- *  5. Réglage de monde coupé → l'image du compendium reste. 6. JB2A retiré des sources « Invocations » → idem.
- *  7. Sphère de feu, Main de Bigby, Lumières dansantes, Main de mage, Épée de Mordenkainen → chacune prend sa vidéo.
+ * SPEC §26: the animated JB2A image on a summon's token, played through the real path (dnd5e summon activity → hook
+ * `dnd5e.postSummon`), in the engine's "spell arena". Run from the engine: `node tools/scenario.mjs "<this file>"`.
+ *  1. Spiritual Weapon of the Handbook → the token takes a JB2A spiritual weapon video (not an actor: the actor keeps its image),
+ *     ring off, white tint, return flag; the file loads (HTTP 200, playing video); the "Appearance" window opens.
+ *  2. In the window: another weapon chosen → the token takes it, the Cleric remembers it ("last summon").
+ *  3. Second summon → the last appearance is set by default.
+ *  4. The engine still drives the weapon: movement, then the weapon attacks the Target (the second weapon: concentration spell).
+ *  5. World setting off → the compendium image stays. 6. JB2A removed from the "Summons" sources → same.
+ *  7. Flaming Sphere, Bigby's Hand, Dancing Lights, Mage Hand, Mordenkainen's Sword → each takes its video.
  *  8. The token deleted while its window is open → the window closes by itself.
- * Sans JB2A : non applicable.
+ * Without JB2A: not applicable.
  */
 const MODULE = "darsh-animations";
 const PHB = id => `Compendium.dnd-players-handbook.spells.Item.${id}`;
@@ -58,7 +58,7 @@ export default {
       return s?.tokens ?? [];
     };
 
-    // 1. Arme spirituelle, image d'office.
+    // 1. Spiritual Weapon, default image.
     const [w1] = await summon(PHB("phbsplSpiritualW"), { x: p.x + grid, y: p.y });
     if ( !ctx.expect(!!w1, "l'Arme spirituelle est posée") ) return;
     const s1 = await tokenState(w1.id);
@@ -68,14 +68,14 @@ export default {
     ctx.expect(s1.ring === false && /ffffff/i.test(s1.tint), "anneau dynamique coupé, teinte blanche");
     ctx.expect(!/\.webm$/.test(s1.protoSrc ?? "") && !/\.webm$/.test(s1.actorImg ?? ""), `l'acteur garde ses images (${s1.protoSrc})`);
     ctx.expect(s1.http === 200, `le fichier se charge (HTTP ${s1.http})`);
-    // Foundry garde les vidéos en attente jusqu'au premier geste de l'utilisateur sur la page (`game.video.locked`, VideoHelper#play) :
-    // un client sans clic (le Chrome du banc) a la vidéo en file, un joueur réel la voit jouer.
+    // Foundry keeps videos waiting until the user's first gesture on the page (`game.video.locked`, VideoHelper#play): a client
+    // without a click (the bench's Chrome) has the video queued, a real player sees it play.
     ctx.expect(!!s1.video && s1.video.ready >= 2 && (!s1.video.paused || (s1.video.locked && s1.video.pending)),
       `la vidéo joue sur la toile, ou attend le premier geste (${JSON.stringify(s1.video)})`);
     const open = await dialogs();
     ctx.expect(open.length === 1 && open[0].options.length > 1, `la fenêtre « Apparence » s'ouvre, ${open[0]?.options.length ?? 0} armes`);
 
-    // 2. Choisir une autre arme dans la fenêtre.
+    // 2. Choose another weapon in the window.
     const wanted = (open[0]?.options ?? []).find(g => g === "greatsword") ?? open[0]?.options.find(g => g !== "mace");
     const picked = await script(`const app = [...foundry.applications.instances.values()].find(a => a.element?.querySelector?.(".das-summon-art"));
       const g = app.element.querySelector("select[name=group]"); g.value = "${wanted}"; g.dispatchEvent(new Event("change"));
@@ -88,7 +88,7 @@ export default {
     const remembered = await script(`return canvas.scene.tokens.get("${caster.id}").actor.getFlag("${MODULE}", "summonArt") ?? null;`);
     ctx.expect(remembered?.["spiritual-weapon"] === picked, `le Lanceur retient son choix (${JSON.stringify(remembered)})`);
 
-    // 3. Seconde invocation : la dernière apparence d'office.
+    // 3. Second summon: the last appearance by default.
     const [w2] = await summon(PHB("phbsplSpiritualW"), { x: p.x + 2 * grid, y: p.y });
     const s3 = w2 ? await tokenState(w2.id) : null;
     ctx.expect(s3?.flag?.name === picked, `seconde invocation : « comme la dernière » d'office (${s3?.flag?.name})`);
@@ -96,7 +96,7 @@ export default {
     ctx.expect(again.length === 1, "la fenêtre propose encore d'en changer");
     await closeDialogs();
 
-    // 4. Le moteur pilote toujours l'arme (la seconde : l'Arme spirituelle est à concentration, relancer le sort a fait partir la première).
+    // 4. The engine still drives the weapon (the second: Spiritual Weapon is concentration, casting the spell again removed the first).
     const w1b = w2;
     const before = await tokenState(w1b.id);
     await ctx.engine("move", { tokenId: w1b.id, point: { x: before.x + grid * 1.5, y: before.y + grid * 0.5 } })
@@ -113,14 +113,14 @@ export default {
       if ( used?.usageMessageId ) await ctx.settle(used.usageMessageId, { timeoutMs: 30000 }).catch(() => null);
     }
 
-    // 5. Réglage coupé.
+    // 5. Setting off.
     await script(`await game.settings.set("${MODULE}", "summonArt", false); return true;`);
     const [w3] = await summon(PHB("phbsplSpiritualW"), { x: p.x + 3 * grid, y: p.y });
     const s5 = w3 ? await tokenState(w3.id) : null;
     ctx.expect(!!s5 && !/\.webm$/.test(s5.src) && !s5.flag, `réglage coupé : image du compendium (${s5?.src})`);
     await script(`await game.settings.set("${MODULE}", "summonArt", true); return true;`);
 
-    // 6. JB2A retiré des sources du domaine « Invocations » (même chemin que JB2A absent : chain("summons") sans jb2a).
+    // 6. JB2A removed from the sources of the "Summons" domain (same path as JB2A absent: chain("summons") without jb2a).
     const sources = await api("sources");
     const off = { ...sources, off: [...new Set([...(sources.off ?? []), "jb2a"])] };
     await api("sourcesSetting", { value: off });
@@ -130,7 +130,7 @@ export default {
     ctx.expect(!!s6 && !/\.webm$/.test(s6.src) && !s6.flag, `sans JB2A dans les sources : image du compendium (${s6?.src})`);
     await api("sourcesSetting", { value: sources });
 
-    // 7. Les autres sorts de la table.
+    // 7. The other spells of the table.
     // Mage Hand first, 10 ft away: DAS · Core makes one placed beyond its 30 ft range vanish at once.
     const others = [["phbsplMageHand00", "Arcane_Hand"], ["phbsplFlamingSph", "Flaming_Sphere"], ["phbsplBigbysHand", "Arcane_Hand"],
       ["phbsplDancingLig", "Dancing_Lights"], ["phbswdMordenkain", "Spiritual_Weapon"]];

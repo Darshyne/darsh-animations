@@ -1,9 +1,9 @@
-// Régénère depuis l'installation locale de BLFX, sous prive/docs/ (non publié : index d'un module premium) :
-//  - prive/docs/catalogue-blfx.json : toutes les animations et tous les sons enregistrés dans Sequencer sous « blfx.* »
-//    (blfx-assets-pack01, scripts/resources.js, `createDatabase`) — la référence où l'on choisit, vérifiée par `npm test` ;
-//  - prive/docs/blfx-autorec.json : ce que l'Auto-Rec de BLFX reconnaît déjà, par type d'item, avec ses déclencheurs
-//    (boss-loot-assets-premium, scripts/animationMap.js) — les alias possibles.
-// Données Foundry : FOUNDRY_DATA, sinon F:/Foundry V14/Data (PC).
+// Regenerates from the local installation of BLFX, under prive/docs/ (not published: index of a premium module):
+//  - prive/docs/catalogue-blfx.json: all the animations and sounds registered in Sequencer under "blfx.*"
+//    (blfx-assets-pack01, scripts/resources.js, `createDatabase`) — the reference one chooses from, checked by `npm test`;
+//  - prive/docs/blfx-autorec.json: what BLFX's Auto-Rec already recognizes, by item type, with its triggers
+//    (boss-loot-assets-premium, scripts/animationMap.js) — the possible aliases.
+// Foundry data: FOUNDRY_DATA, otherwise F:/Foundry V14/Data (PC).
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,7 +15,7 @@ const DOCS = path.join(ROOT, "prive/docs");
 fs.mkdirSync(WORK, { recursive: true });
 fs.mkdirSync(DOCS, { recursive: true });
 
-// 1. Catalogue : resources.js importe sa constante MODULE_NAME ; on la pose en dur dans une copie.
+// 1. Catalogue: resources.js imports its MODULE_NAME constant; it is hardcoded in a copy.
 const resources = fs.readFileSync(path.join(DATA, "modules/blfx-assets-pack01/scripts/resources.js"), "utf8")
   .replace(/^import \{ MODULE_NAME \} from '\.\/constants\.js';/m, "const MODULE_NAME = 'blfx-assets-pack01';");
 const copy = path.join(WORK, "blfx-resources.mjs");
@@ -32,7 +32,7 @@ const walk = (node, keys) => {
 walk(database, []);
 fs.writeFileSync(path.join(DOCS, "catalogue-blfx.json"), JSON.stringify(catalogue, null, 1) + "\n");
 
-// 2. Auto-Rec de BLFX : lu par l'indentation de animationMap.js (le fichier importe des macros qui supposent Foundry).
+// 2. BLFX's Auto-Rec: read through the indentation of animationMap.js (the file imports macros that assume Foundry).
 const lines = fs.readFileSync(path.join(DATA, "modules/boss-loot-assets-premium/scripts/animationMap.js"), "utf8").split("\n");
 const map = {};
 let type = null, key = null, inDnd = false;

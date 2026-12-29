@@ -1,9 +1,9 @@
-// Régénère module/names/fr.json : pour chaque nom français du SRD (objets, sorts, capacités, activités) le nom anglais d'origine,
-// tiré des traductions Babele du module « dnd5e_fr-FR » (MIT, https://github.com/adgranger/foundryvtt-dnd5e-lang-fr-fr). Sert à
-// Automated Animations, qui reconnaît les objets par leur nom anglais (runtime/aa.mjs) : un objet sans `flags.babele.originalName`
-// ni identifiant anglais (créé à la main dans un monde en français) est retrouvé par son nom.
-// Clé : le nom normalisé (core/aa.mjs, `normalize` : sans accents, minuscules, lettres et chiffres seulement).
-// Données Foundry : FOUNDRY_DATA, sinon F:/Foundry V14/Data (PC).
+// Regenerates module/names/fr.json: for each French SRD name (objects, spells, features, activities) the original English name,
+// taken from the Babele translations of the "dnd5e_fr-FR" module (MIT, https://github.com/adgranger/foundryvtt-dnd5e-lang-fr-fr).
+// Used by Automated Animations, which recognizes objects by their English name (runtime/aa.mjs): an object without
+// `flags.babele.originalName` or English identifier (created by hand in a French world) is found by its name.
+// Key: the normalized name (core/aa.mjs, `normalize`: no accents, lowercase, letters and digits only).
+// Foundry data: FOUNDRY_DATA, otherwise F:/Foundry V14/Data (PC).
 import fs from "node:fs";
 import path from "node:path";
 import { normalize } from "../module/scripts/core/aa.mjs";
@@ -13,7 +13,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const dir = path.join(DATA, "modules/dnd5e_fr-FR/compendium_fr");
 const manifest = JSON.parse(fs.readFileSync(path.join(DATA, "modules/dnd5e_fr-FR/module.json"), "utf8"));
 
-// Les paquets du SRD 2024 d'abord (les noms 2014 ne remplacent jamais un nom 2024).
+// The 2024 SRD packs first (2014 names never replace a 2024 name).
 const PACKS = ["spells24", "equipment24", "feats24", "origins24", "classes24", "monsterfeatures24", "actors24",
   "spells", "items", "classfeatures", "monsterfeatures", "monsters", "classes", "subclasses", "races", "backgrounds"];
 
@@ -22,7 +22,7 @@ const clashes = [];
 function add(fr, en) {
   if ( (typeof fr !== "string") || (typeof en !== "string") ) return;
   const key = normalize(fr);
-  if ( !key || (key === normalize(en)) ) return;   // nom identique dans les deux langues : AA le trouve déjà
+  if ( !key || (key === normalize(en)) ) return;   // identical name in both languages: AA already finds it
   if ( names[key] && (names[key] !== en) ) { clashes.push(`${fr}: ${names[key]} / ${en}`); return; }
   names[key] = en;
 }

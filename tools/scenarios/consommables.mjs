@@ -1,14 +1,15 @@
 /**
- * Effets des potions et consommables (SPEC §13), par le vrai chemin : une utilisation crée la carte `usage`, le MJ actif
- * l'intercepte et joue l'effet.
- *  - le Paladin boit une Potion de soins (consommée : la potion est détruite, l'effet la relit dans la carte), rendu BLFX ;
- *  - la même chose avec le rendu Token Magic FX : la lueur est posée sur son token, puis retirée ;
- *  - le Paladin lance un Feu grégeois sur le Zombi : flasque lancée, éclaboussure de feu.
- *  - la même potion avec le rendu autonome : un anneau vert sur le Paladin ;
- *  - un Poison basique sur le Zombi, rendu autonome : un anneau rouge.
- * Le réglage « renderer » est remis à sa valeur.
+ * Effects of potions and consumables (SPEC §13), through the real path: a use creates the `usage` card, the active GM intercepts
+ * it and plays the effect.
+ *  - the Paladin drinks a Potion of Healing (consumed: the potion is destroyed, the effect reads it back from the card), BLFX
+ *    rendering;
+ *  - the same with the Token Magic FX rendering: the glow is put on their token, then removed;
+ *  - the Paladin throws an Alchemist's Fire at the Zombie: thrown flask, splash of fire.
+ *  - the same potion with the standalone rendering: a green ring on the Paladin;
+ *  - a Basic Poison on the Zombie, standalone rendering: a red ring.
+ * The "renderer" setting is put back to its value.
  *
- * Se lance avec le lanceur du moteur : `node tools/scenario.mjs "../Foundry dnd5e animations/tools/scenarios"` (depuis le dépôt du moteur).
+ * Run with the engine's launcher: `node tools/scenario.mjs "../Foundry dnd5e animations/tools/scenarios"` (from the engine repository).
  */
 const MODULE = "darsh-animations";
 const POTION = "Compendium.dnd-players-handbook.equipment.Item.phbagPotionofHea";
@@ -49,7 +50,7 @@ export default {
       return after.find(l => re.test(l)) ?? null;
     };
 
-    // 1. Rendu BLFX (si actif dans ce monde).
+    // 1. BLFX rendering (if active in this world).
     const backend = await api("renderer");
     await api("rendererSetting", { value: "blfx" });
     if ( (await api("renderer")) === "blfx" ) {
@@ -57,7 +58,7 @@ export default {
       ctx.expect(!!line && line.includes("by blfx"), `BLFX : effet de soin joué (${line ?? "rien"})`);
     } else ctx.log("BLFX inactif : partie sautée");
 
-    // 2. Rendu Token Magic FX.
+    // 2. Token Magic FX rendering.
     await api("rendererSetting", { value: "tokenmagic" });
     if ( (await api("renderer")) === "tokenmagic" ) {
       const line = await drink("Token Magic FX");
@@ -69,7 +70,7 @@ export default {
       ctx.expect(!left.length, `Token Magic FX : lueur retirée après l'animation (${left.join(", ") || "plus rien"})`);
     } else ctx.log("Token Magic FX inactif : partie sautée");
 
-    // 3. Flasque lancée, rendu automatique.
+    // 3. Thrown flask, automatic rendering.
     await api("rendererSetting", { value: "auto" });
     const fireId = await ctx.ensureItem(paladin, FIRE);
     const seen = (await lines()).length;
@@ -78,7 +79,7 @@ export default {
     const thrown = (await lines()).slice(seen).find(l => /: thrown \(orange, negative\) by /.test(l));
     ctx.expect(!!thrown, `Feu grégeois : flasque lancée sur le Zombi (${thrown ?? "rien"} ; rendu ${backend})`);
 
-    // 4. Rendu autonome : la potion (anneau vert), puis un poison sur le Zombi (anneau rouge).
+    // 4. Standalone rendering: the potion (green ring), then a poison on the Zombie (red ring).
     await api("rendererSetting", { value: "native" });
     const ring = await drink("autonome");
     ctx.expect(!!ring && ring.includes("by native, 1 part"), `autonome : anneau vert sur le Paladin (${ring ?? "rien"})`);

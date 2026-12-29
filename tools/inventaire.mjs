@@ -1,8 +1,8 @@
-// Inventaire : capacités Ravenloft + créatures CoS Reloaded, et l'animation que BLFX (3.5.2) ou notre table leur donne.
-// Reproduit BlfxMacroExecutor.getAutoRecognitionAnimation / getBaseItem (apps/BlfxMacroExecutor.js). Lit les dépôts frères
-// (données anglaises extraites de Ravenloft, traductions FR, sources CoS, sorts du PHB). Écrit prive/docs/inventaire.md et
-// prive/docs/table.md (non publiés). Compte aussi les tables que d'autres modules enregistrent en jeu (hook
-// `darsh-animations.register`) quand leur dépôt est à côté : EXTRA_TABLES, fichiers purs qui exportent ANIMATIONS (et WITHOUT).
+// Inventory: Ravenloft abilities + CoS Reloaded creatures, and the animation BLFX (3.5.2) or our table gives them.
+// Reproduces BlfxMacroExecutor.getAutoRecognitionAnimation / getBaseItem (apps/BlfxMacroExecutor.js). Reads the sibling
+// repositories (English data extracted from Ravenloft, FR translations, CoS sources, PHB spells). Writes prive/docs/inventaire.md
+// and prive/docs/table.md (not published). Also counts the tables other modules register in game (`darsh-animations.register`
+// hook) when their repository is next to this one: EXTRA_TABLES, pure files that export ANIMATIONS (and WITHOUT).
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,16 +34,16 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(d =>
   d.isDirectory() ? walk(path.join(dir, d.name)) : (d.name.endsWith(".json") && !d.name.startsWith("_") ? [path.join(dir, d.name)] : []));
 const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
 
-// Sorts du PHB et sorts de Xanathar du module CoS : id → identifiant (pour les activités « lancer un sort »).
+// PHB spells and the Xanathar spells of the CoS module: id → identifier (for the "cast a spell" activities).
 const phbSpells = {};
 for ( const f of [...walk(PHB), ...walk(`${COS}/sorts`)] ) { const d = read(f); if ( d._id && d.system?.identifier ) phbSpells[d._id] = d.system.identifier; }
 
-// Traductions Babele de Ravenloft (noms FR).
+// Babele translations of Ravenloft (FR names).
 const fr = pack => { try { return read(`${RHW}/module/compendium/fr/dnd-ravenloft-horrors-within.${pack}.json`).entries; } catch { return {}; } };
 const FR = { options: fr("options"), items: fr("items"), bastions: fr("bastions"), actors: fr("actors") };
 
 function blfx(item, frName) {
-  const identifier = item.system?.identifier || slugify(frName);   // dnd5e : identifiant tiré du nom (traduit) s'il manque
+  const identifier = item.system?.identifier || slugify(frName);   // dnd5e: identifier derived from the (translated) name if missing
   const type = identifier.startsWith("blfx-") ? "custom" : item.type;
   const valid = (MAP[type] ?? {})[identifier] ? identifier : null;
   const base = item.system?.type?.baseItem || valid || slugify(frName);
@@ -60,7 +60,7 @@ function activitiesOf(item) {
   }));
 }
 
-// Une suggestion : un mot du nom anglais qui est une clé BLFX du même type, ou d'un type voisin.
+// A suggestion: a word of the English name that is a BLFX key of the same type, or of a neighboring type.
 function hint(item, enName) {
   const words = slugify(enName).split("-");
   const pools = [["weapon", MAP.weapon], ["feat", MAP.feat], ["spell", MAP.spell]];
@@ -71,7 +71,7 @@ function hint(item, enName) {
 const rows = [];
 function add(source, owner, item, enName, frName) {
   const acts = activitiesOf(item);
-  if ( !acts.length ) return;                                         // passif : rien à animer
+  if ( !acts.length ) return;                                         // passive: nothing to animate
   const b = blfx(item, frName);
   const castSpells = acts.filter(a => a.spell).map(a => a.spell);
   const castCovered = castSpells.length && castSpells.every(s => MAP.spell[s] || ANIMATIONS[s]);
@@ -82,7 +82,7 @@ function add(source, owner, item, enName, frName) {
     hint: (b.triggers || castCovered) ? null : hint(item, enName) });
 }
 
-// Ravenloft : options, items, bastions (items isolés), acteurs (items embarqués).
+// Ravenloft: options, items, bastions (standalone items), actors (embedded items).
 for ( const pack of ["options", "items", "bastions"] ) {
   for ( const f of walk(`${RHW}/work/rhw-en/${pack}`) ) {
     const d = read(f);
@@ -96,14 +96,14 @@ for ( const f of walk(`${RHW}/work/rhw-en/actors`) ) {
   const tr = FR.actors[d.name] ?? {};
   for ( const i of d.items ) add("ravenloft.actors", tr.name ?? d.name, i, i.name, tr.items?.[i._id]?.name ?? tr.items?.[i.name]?.name ?? i.name);
 }
-// CoS Reloaded : déjà en français ; pas de nom anglais (le nom sert d'indice faute de mieux).
+// CoS Reloaded: already in French; no English name (the name serves as a clue for lack of better).
 for ( const f of walk(`${COS}/creatures`) ) {
   const d = read(f);
   for ( const i of d.items ?? [] ) add("cos.creatures", d.name, i, i.system?.identifier ?? i.name, i.name);
 }
 for ( const f of walk(`${COS}/sorts`) ) { const d = read(f); add("cos.sorts", "", d, d.system?.identifier ?? d.name, d.name); }
 
-// --- Rapport ---
+// --- Report ---
 const skip = x => /multiattack|attaques-multiples|legendary|legendaires|reactions-multiples/.test(x.identifier) || /Multiattack|Attaques multiples/.test(x.en + x.fr);
 const kind = x => {
   const a = x.activities;
@@ -144,7 +144,7 @@ lines.push("## Sorts lancés par ces capacités, inconnus de BLFX", "", "BLFX re
 fs.writeFileSync(OUT, lines.join("\n") + "\n");
 console.log(`prive/docs/inventaire.md : ${rows.filter(r => r.covered).length} couvertes sur ${rows.length}, dont ${rows.filter(r => r.ours).length} par notre table`);
 
-// --- La table, lisible : prive/docs/table.md ---
+// --- The table, readable: prive/docs/table.md ---
 const names = new Map();
 for ( const r of rows ) {
   const n = names.get(r.identifier) ?? { fr: r.fr, owners: new Set() };

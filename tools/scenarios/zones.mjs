@@ -1,11 +1,11 @@
 /**
- * Effets de zone en Token Magic FX (SPEC §15) — à jouer **sans BLFX** (ou avec le réglage « renderer » sur Token Magic FX) :
- *  - Mains brûlantes de l'Ensorceleur sur le Zombi (instantané) : une région compagne « Zone : Fire » apparaît, avec ses filtres Token
- *    Magic ; elle disparaît après la zone, pas avant 3 s ;
- *  - Rayon de lune du Magicien (qui dure) : sa compagne suit la zone déplacée et part avec elle.
- * La zone du moteur n'est jamais touchée. Sans Token Magic FX : non applicable.
+ * Area effects in Token Magic FX (SPEC §15) — to be played **without BLFX** (or with the "renderer" setting on Token Magic FX):
+ *  - the Sorcerer's Burning Hands on the Zombie (instantaneous): a companion region « Zone : Fire » appears, with its Token Magic
+ *    filters; it disappears after the area, not before 3 s;
+ *  - the Wizard's Moonbeam (which lasts): its companion follows the moved area and leaves with it.
+ * The engine's area is never touched. Without Token Magic FX: not applicable.
  *
- * Se lance avec le lanceur du moteur : `node tools/scenario.mjs "../Foundry dnd5e animations/tools/scenarios/zones.mjs"`.
+ * Run with the engine's launcher: `node tools/scenario.mjs "../Foundry dnd5e animations/tools/scenarios/zones.mjs"`.
  */
 const MODULE = "darsh-animations";
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -34,7 +34,7 @@ export default {
     const regions = async () => (await ctx.call("list-scene-objects", { types: ["Region"] })).objects.Region ?? [];
     const before = (await regions()).map(r => r.id);
 
-    // 1. Mains brûlantes, instantané.
+    // 1. Burning Hands, instantaneous.
     const box = await ctx.box(zombi);
     const used = await ctx.use({ tokenId: sorc.id, identifier: "burning-hands", activityType: "save", area: { shape: "rectangle", ...box } });
     ctx.expect(used.used && !!used.regionId, "Mains brûlantes posées sur le Zombi");
@@ -55,7 +55,7 @@ export default {
     ctx.expect(gone !== null, `zone et compagne retirées (${gone} ms après la pose)`);
     ctx.expect(gone === null || gone >= 2900, "la compagne est restée au moins 3 s");
 
-    // 2. Rayon de lune, qui dure : la compagne suit la zone, puis part avec elle.
+    // 2. Moonbeam, which lasts: the companion follows the area, then leaves with it.
     const zb = await ctx.box(zombi);
     const centre = { x: zb.x + zb.width / 2, y: zb.y + zb.height / 2 };
     const beam = await ctx.use({ tokenId: mage.id, identifier: "moonbeam", activityType: "save", area: { shape: "circle", ...centre, radius: zb.width } });
@@ -72,7 +72,7 @@ export default {
     let moon = null;
     for ( let i = 0; (i < 10) && !moon?.fx; i++ ) { await pause(300); moon = await api("areaState", { regionId: beam.regionId }).catch(() => null); }
     ctx.expect(moon?.plan?.key === "moonbeam" && !!moon?.fx, `Rayon de lune : compagne « ${moon?.plan?.preset} » (${moon?.fx?.filters?.join(", ")})`);
-    // Déplacer la zone : la compagne suit.
+    // Move the area: the companion follows.
     const zone = await ctx.call("get-scene-object", { type: "Region", objectId: beam.regionId });
     const shapes = (zone.data?.shapes ?? []).map(s => ({ ...s, x: (s.x ?? 0) + 280 }));
     await ctx.call("update-scene-object", { type: "Region", objectId: beam.regionId, data: { shapes } });

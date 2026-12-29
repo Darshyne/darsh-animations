@@ -1,9 +1,9 @@
-// Catalogue du JB2A PREMIUM (`jb2a_patreon`, contenu payant) — écrit dans prive/docs/, JAMAIS dans docs/ (dépôt public).
-// Même format que docs/catalogue-jb2a.json (tools/catalogue-libre.mjs) : { name, files, template?, size?, ms? }, plus
-// `free: true` quand la même entrée existe dans le JB2A gratuit (`JB2A_DnD5e`). Écrit aussi prive/docs/jb2a-premium-apports.md :
-// ce que le Premium ajoute (familles absentes du gratuit, couleurs et variantes en plus dans les familles communes).
-// Ce script ne contient aucune donnée du Premium : il lit l'installation locale.
-// Données Foundry : FOUNDRY_DATA, sinon F:/Foundry V14/Data (PC). --sans-mesure : pas de ffprobe (11 855 fichiers, long).
+// Catalogue of PREMIUM JB2A (`jb2a_patreon`, paid content) — written to prive/docs/, NEVER to docs/ (public repository).
+// Same format as docs/catalogue-jb2a.json (tools/catalogue-libre.mjs): { name, files, template?, size?, ms? }, plus
+// `free: true` when the same entry exists in free JB2A (`JB2A_DnD5e`). Also writes prive/docs/jb2a-premium-apports.md:
+// what Premium adds (families absent from the free one, extra colors and variants in the common families).
+// This script contains no Premium data: it reads the local installation.
+// Foundry data: FOUNDRY_DATA, otherwise F:/Foundry V14/Data (PC). --sans-mesure: no ffprobe (11,855 files, long).
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -78,8 +78,8 @@ fs.writeFileSync(path.join(OUT, "catalogue-jb2a-premium.json"), JSON.stringify({
   free: cat.filter(e => e.free).length, entries: cat
 }, null, 1) + "\n");
 
-// --- Apports du Premium ------------------------------------------------------------------------------------------------
-// Couleur = dernier segment du nom quand il est une couleur connue de JB2A (sinon l'entrée n'a pas de couleur à ce niveau).
+// --- What Premium adds -------------------------------------------------------------------------------------------------
+// Color = last segment of the name when it is a known JB2A color (otherwise the entry has no color at this level).
 const COLORS = new Set(["blue", "bluegreen", "blueyellow", "dark_blue", "darkblue", "dark_green", "darkgreen", "dark_purple",
   "darkpurple", "dark_red", "darkred", "green", "greenorange", "grey", "lightblue", "light_blue", "lightgreen", "light_green",
   "orange", "pink", "purple", "purplepink", "rainbow", "red", "white", "yellow", "yellowblue", "dark_black", "black",
@@ -88,7 +88,7 @@ const COLORS = new Set(["blue", "bluegreen", "blueyellow", "dark_blue", "darkblu
   "darkorange", "dark_orange", "greenteal", "bluepurple", "brown", "darkbrown", "light_brown", "sepia", "lightorange", "lightpurple",
   "lightyellow", "mint", "silver", "gold", "magenta", "cyan", "violet", "pinkblue", "purpleblue", "purplered", "whiteblue"]);
 const family = e => e.name.split(".")[1];
-// Les projectiles finissent par une distance (« .30ft ») : retirée avant de chercher la couleur.
+// Projectiles end with a distance (".30ft"): removed before looking for the color.
 const parts = e => { const p = e.name.split("."); return /^\d+ft$/.test(p.at(-1)) ? p.slice(0, -1) : p; };
 const colorOf = e => { const p = parts(e); return COLORS.has(p.at(-1)) ? p.at(-1) : null; };
 const stem = e => { const p = parts(e); return COLORS.has(p.at(-1)) ? p.slice(0, -1).join(".") : p.join("."); };
@@ -102,7 +102,7 @@ for ( const e of cat ) {
   if ( c ) { s.colors.add(c); if ( e.free ) s.freeColors.add(c); }
   s.folders.add(e.files[0].split("/").slice(1, 3).join("/"));
 }
-// Variantes (chemin sans la couleur) propres au Premium dans une famille commune.
+// Variants (path without the color) specific to Premium in a common family.
 const stems = new Map();
 for ( const e of cat ) {
   const s = stem(e);
