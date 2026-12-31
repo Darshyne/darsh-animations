@@ -9,6 +9,9 @@
  * `triggers`: BLFX trigger → `{ kind, … }`:
  *  - "teleport": `depart` where the token leaves, `arrive` where it lands, both once it has really moved.
  *  - "strike": `line` from the caster to each creature attacked, `impact` on it; then `teleport`, as above, for the move that follows.
+ *  - "silent": BLFX's macro only acts, there is nothing to see: nothing is played.
+ *  - "like": another entry of BLFX plays ("type.key.trigger", one that does not act: prive/docs/blfx-actions.md), with its own
+ *    parameters, or with `params` in place of them; `variants`: `{ effect, params }`, more parameters when the effect placed is this one of the item (its id in the book's item).
  * A step: `{ file, scale (times the token's size), sound, delay, hue, facing }` — `facing`: this file looks along +y or -y (90 / -90),
  * turned toward the other end of the teleport.
  */
@@ -23,6 +26,10 @@ const blink = color => ({ kind: "teleport",
 
 const DOOR = "blfx.spell.misc.portal.3.dimension_door.1.color1";
 const DUST = { file: "blfx.spell.template.circle.explosion3.dust.smoke.puff.color1", scale: 1.5, sound: "blfx.sound.spell.cast.fire_bolt.4" };
+
+/** The entry whose macro plays on whoever gets an effect, for as long as it lasts, and writes nothing. */
+const ON_EFFECT = "spell.guidance.afterActiveEffects";
+const SILENT = Object.freeze({ kind: "silent" });
 
 export const BLFX_GUARDS = Object.freeze({
   "spell.misty-step": { name: "Misty Step", activities: ["Cast", "Use", "Teleport"], triggers: { afterItemUse: blink("color6") } },
@@ -39,5 +46,32 @@ export const BLFX_GUARDS = Object.freeze({
   "spell.steel-wind-strike": { name: "Steel Wind Strike", activities: ["Cast", "Attack", "Use"], triggers: { afterAttack: { kind: "strike",
     line: { file: "blfx.spell.template.line.gust_of_wind1.color1.width-30ft", sound: "blfx.sound.spell.cast.fire_bolt" },
     impact: { file: "blfx.spell.impact.damage.slashing.1.color1", scale: 1.2, sound: "blfx.sound.weapon.melee.sword.slash", delay: 350 },
-    teleport: { depart: [DUST], arrive: [DUST] } } } }
+    teleport: { depart: [DUST], arrive: [DUST] } } } },
+
+  // Pushes and pulls: DAS · Core moves the creature (content/triggers.mjs and spell-rules.mjs there).
+  "spell.thunderwave": { name: "Thunderwave", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
+  "spell.thunderous-smite": { name: "Thunderous Smite", activities: ["Damage", "Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
+  "spell.gust-of-wind": { name: "Gust of Wind", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
+  "spell.thorn-whip": { name: "Thorn Whip", activities: ["Attack", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
+  "feat.vine-attack": { name: "Vine Attack", activities: ["Attack", "Use"], triggers: { afterAttack: { kind: "like", like: "spell.thorn-whip.afterAttack" } } },
+
+  // Lights: DAS · Core's effect carries the light (content/lights.mjs there). BLFX's end of the effect is kept: it only puts back a light
+  // BLFX wrote itself, on an effect older than this guard.
+  "spell.shining-smite": { name: "Shining Smite", activities: ["Damage", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
+  "spell.fire-shield": { name: "Fire Shield", activities: ["Cast", "Use", "Damage"], triggers: { afterActiveEffects: { kind: "like", like: ON_EFFECT,
+    params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.cast.fire.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.swirl1.fire1.yellow",
+      WAIT_UNTIL_FINISHED1: -1100, SOUND_ENABLED3: true, SOUND3: "blfx.sound.misc.impact.fire1.3",
+      ANIMATION3: "blfx.spell.melee.shield1.flame1.loop.orange", SCALE3: 5 },
+    variants: [{ effect: "CMEUOmIT16kjGT5J", params: { COLORMATRIX_HUE1: 170, COLORMATRIX_HUE3: 170, MIRRORX3: true } }] } } },
+
+  // The duplicate hit: DAS · Core rolls and removes it. BLFX's own duplicates around the token are left to it, they only play.
+  "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: SILENT } },
+
+  // The damage shared: DAS · Core deals it to the caster. BLFX posted a card to apply by hand.
+  "spell.warding-bond": { name: "Warding Bond", activities: ["Cast", "Use"], triggers: { applyDamage: SILENT,
+    afterActiveEffects: { kind: "like", like: ON_EFFECT, params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.magic_light1.5", ENABLED1: true,
+      ANIMATION1: "blfx.spell.cast.impact.holy_light2.color1", WAIT_UNTIL_FINISHED1: -1000, SOUND_ENABLED2: true,
+      SOUND2: "blfx.sound.misc.impact.summon1.4", ENABLED2: true, ANIMATION2: "blfx.spell.range.beam.loop.sinusoidal1.color1", PERSIST2: true,
+      SOUND_ENABLED3: true, SOUND3: "blfx.sound.spell.magic_light1.6", ANIMATION3: "blfx.spell.cast.impact.holy_light2.color1", SCALE3: 2,
+      PERSIST3: false } } } }
 });

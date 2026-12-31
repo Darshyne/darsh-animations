@@ -7,6 +7,7 @@ import { MODULE_ID, log } from "./shared.mjs";
 import { engineActive, engineAimsTeleport } from "../adapter/engine.mjs";
 import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
+import { loadBlfxMap } from "./blfxmap.mjs";
 
 /** Teleports whose token has not moved yet: token uuid → `{ step, item, message, blink, departed, until }`. */
 const awaited = new Map();
@@ -79,13 +80,26 @@ function playStrike(guard, { sourceToken, targets, item }) {
   log(`${item?.name}: ${targets.map(t => t.name).join(", ")}`);
 }
 
+/** Another entry of BLFX, one that only plays: as it is, or with our parameters in place of its own. */
+async function playLike({ like, params=null, variants=[] }, scope) {
+  const [type, key, trigger] = like.split(".");
+  const anim = (await loadBlfxMap())?.dnd5e?.[type]?.[key]?.[trigger];
+  if ( !(anim?.macro instanceof Function) ) return void log(`BLFX animation "${like}" not found: nothing played`);
+  // The effect on the creature is a copy: the item's own effect of the same name tells which one it is.
+  const placed = scope.effect ? scope.item?.effects?.find(e => e.name === scope.effect.name)?.id : null;
+  const more = variants.find(v => v.effect === placed)?.params;
+  await anim.macro({ ...scope, ...(params ?? anim.defaultParams ?? {}), ...more });
+}
+
 /**
  * The entry of BLFX's custom Auto-Rec for a guarded trigger. False: BLFX's own macro is to run (DAS · Core is not there to do the
  * mechanic, or this module no longer guards the entry).
  */
-export async function playGuarded({ key, trigger, sourceToken=null, targetTokens=[], item=null, activity=null, roll=null }={}) {
+export async function playGuarded({ key, trigger, sourceToken=null, targetTokens=[], item=null, activity=null, roll=null, effect=null, data=null }={}) {
   const guard = BLFX_GUARDS[key]?.triggers[trigger];
   if ( !guard || !engineActive() ) return false;
+  if ( guard.kind === "silent" ) return true;
+  if ( guard.kind === "like" ) { await playLike(guard, { sourceToken, targetTokens, item, activity, roll, effect, data }); return true; }
   if ( !sourceToken?.document ) return true;
   if ( guard.kind === "strike" ) {
     // BLFX gives the damage and attack rolls as they come: one, or the list of the message.

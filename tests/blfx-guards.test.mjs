@@ -55,6 +55,13 @@ describe("the entries filed", () => {
     expect(entries.teleport["expend-use"].afterItemUse).toBeDefined();
     expect(entries["fey-step"]).toBeUndefined();   // this BLFX does not have it
   });
+  it("for an effect, also under no activity: BLFX does not always find the one it comes from", () => {
+    const map = { dnd5e: { spell: { "warding-bond": { afterActiveEffects: none, applyDamage: none, afterItemUse: none } } } };
+    const entries = guardEntries({ guards: BLFX_GUARDS, map, version: "1", ships: false, items: [item("spell", "Warding Bond", "warding-bond", "Cast")] });
+    expect(Object.keys(entries["warding-bond"])).toEqual(["cast", ""]);
+    expect(Object.keys(entries["warding-bond"][""]).sort()).toEqual(["afterActiveEffects", "applyDamage"]);
+    expect(entries["warding-bond"].cast.applyDamage.animationData.command).toContain("playGuarded");
+  });
   it("an activity without a name, under its title in every language", () => {
     const entries = file({ items: [{ ...item("spell", "Misty Step", "misty-step", "Use", null) }], titles: { utility: ["Utility", "Utiliser"] }, ships: false });
     expect(Object.keys(entries["misty-step"])).toEqual(["use", "utility", "utiliser"]);
@@ -116,6 +123,11 @@ describe("the names played exist in BLFX (prive/docs, skipped when absent)", () 
     for ( const [key, guard] of Object.entries(BLFX_GUARDS) ) {
       const [type, id] = key.split(".");
       expect(autorec[type]?.[id], key).toEqual(expect.arrayContaining(Object.keys(guard.triggers)));
+      for ( const { like } of Object.values(guard.triggers).filter(t => t.like) ) {
+        const [likeType, likeId, trigger] = like.split(".");
+        expect(autorec[likeType]?.[likeId], like).toContain(trigger);
+        expect(BLFX_GUARDS[`${likeType}.${likeId}`]?.triggers[trigger], `${like} must not act itself`).toBeUndefined();
+      }
     }
   });
 });
@@ -237,6 +249,44 @@ describe("who plays", () => {
   });
   it("an entry no longer guarded goes back to BLFX", async () => {
     expect(await playGuarded({ key: "spell.unknown", trigger: "afterItemUse", sourceToken: tokenAt() })).toBe(false);
+  });
+});
+
+describe("what BLFX did beside the image", () => {
+  const macros = {};
+  beforeEach(() => {
+    const entry = name => ({ macro: vi.fn(async args => { macros[name] = args; }), defaultParams: { OWN: name } });
+    for ( const k of Object.keys(macros) ) delete macros[k];
+    engine.map = { dnd5e: { spell: { guidance: { afterActiveEffects: entry("effect") }, "thorn-whip": { afterAttack: entry("whip") } } } };
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map }));
+  });
+  const fresh = async () => { vi.resetModules(); return (await import("../module/scripts/runtime/blfx-guards.mjs")).playGuarded; };
+  it("a push, a light, a damage card: nothing runs, nothing plays", async () => {
+    const play = await fresh();
+    for ( const [key, trigger] of [["spell.thunderwave", "afterActiveEffects"], ["spell.shining-smite", "afterActiveEffects"], ["spell.warding-bond", "applyDamage"], ["spell.mirror-image", "afterRollFormula"]] ) {
+      expect(await play({ key, trigger, sourceToken: tokenAt(), item: {} })).toBe(true);
+    }
+    expect(plays).toEqual([]);
+    expect(macros).toEqual({});
+  });
+  it("without DAS · Core, BLFX does it as before", async () => {
+    engine.active = false;
+    expect(await (await fresh())({ key: "spell.thunderwave", trigger: "afterActiveEffects", sourceToken: tokenAt() })).toBe(false);
+  });
+  it("the vine lashes with Thorn Whip's own image", async () => {
+    await (await fresh())({ key: "feat.vine-attack", trigger: "afterAttack", sourceToken: "vine", targetTokens: ["t"] });
+    expect(macros.whip).toMatchObject({ sourceToken: "vine", targetTokens: ["t"], OWN: "whip" });
+  });
+  it("Fire Shield in the colour of the shield placed, whatever its name's language, without the other entry's parameters", async () => {
+    const play = await fresh();
+    const item = { effects: [{ id: "CMEUOmIT16kjGT5J", name: "Bouclier froid" }, { id: "YbUr13GTnMrootmf", name: "Bouclier chaud" }] };
+    const cast = name => play({ key: "spell.fire-shield", trigger: "afterActiveEffects", sourceToken: "s", targetTokens: ["s"], item, effect: { name } });
+    await cast("Bouclier chaud");
+    expect(macros.effect.COLORMATRIX_HUE3).toBeUndefined();
+    expect(macros.effect.SCALE3).toBe(5);
+    expect(macros.effect.OWN).toBeUndefined();
+    await cast("Bouclier froid");
+    expect(macros.effect.COLORMATRIX_HUE3).toBe(170);
   });
 });
 

@@ -36,11 +36,20 @@ export function guardCommand(key, trigger, previous=null) {
   return `// ${TAG}: "${key}" (${trigger}) without BLFX's macro, which acts on the game
 if ( item?.type === ${JSON.stringify(type)} ) {
   const play = game.modules.get(${JSON.stringify(TAG)})?.api?.playGuarded;
-  if ( play && (await play({ key: ${JSON.stringify(key)}, trigger: ${JSON.stringify(trigger)}, sourceToken, targetTokens, item, activity, roll })) ) return;
+  if ( play && (await play({ key: ${JSON.stringify(key)}, trigger: ${JSON.stringify(trigger)}, sourceToken, targetTokens, item, activity, roll, effect, data })) ) return;
 ${aliasCommand(key, trigger)}
 } else {
 ${previous ?? "// nothing filed here"}
 }`;
+}
+
+/** The triggers BLFX sends for an effect: its activity is not always found, and the entry is then looked for under an empty name. */
+const OF_EFFECTS = new Set(["afterActiveEffects", "deleteActiveEffects", "applyDamage"]);
+
+/** The activity names an item is filed under for a trigger: `{ slug, name }`. */
+function slotsOf(item, titles, trigger) {
+  const names = item.activities.flatMap(a => activityNames(a, titles)).map(name => ({ slug: slugify(name), name }));
+  return OF_EFFECTS.has(trigger) ? [...names, { slug: "", name: "" }] : names;
 }
 
 /** The items under their English names, for a creature or a spell that reaches the world later. */
@@ -78,10 +87,10 @@ export function guardEntries({ items, guards, map, entries={}, version, titles={
     if ( !key || !itemSlug || skip.has(itemSlug) ) continue;
     const [type, base] = key.split(".");
     const note = `${TAG} ${version} · ${key}`;
-    for ( const activity of item.activities ) for ( const activityName of activityNames(activity, titles) ) {
-      const slot = ((out[itemSlug] ??= {})[slugify(activityName)] ??= {});
-      for ( const trigger of Object.keys(map.dnd5e[type][base]) ) {
-        const guarded = !!guards[key].triggers[trigger];
+    for ( const trigger of Object.keys(map.dnd5e[type][base]) ) {
+      const guarded = !!guards[key].triggers[trigger];
+      for ( const { slug, name: activityName } of slotsOf(item, titles, trigger) ) {
+        const slot = ((out[itemSlug] ??= {})[slug] ??= {});
         const already = slot[trigger];
         if ( already && (!guarded || (already.note === note)) ) continue;
         slot[trigger] = {
