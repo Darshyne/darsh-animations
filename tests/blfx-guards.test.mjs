@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TAG, isOurs, mergeInto, slugify } from "../module/scripts/core/blfx.mjs";
-import { filedByGM, guardKeyOf, layGuards } from "../module/scripts/core/blfx-guards.mjs";
+import { filedByGM, fromSrd2014, guardKeyOf, layGuards } from "../module/scripts/core/blfx-guards.mjs";
 import { BLFX_GUARDS } from "../module/scripts/data/blfx-guards.mjs";
 
 const none = { macro: () => {} };
@@ -322,7 +322,7 @@ describe("what BLFX did beside the image", () => {
     const entry = name => ({ macro: vi.fn(async args => { macros[name] = args; }), defaultParams: { OWN: name } });
     for ( const k of Object.keys(macros) ) delete macros[k];
     engine.map = { dnd5e: { spell: { guidance: { afterActiveEffects: entry("effect") }, "thorn-whip": { afterAttack: entry("whip") } } } };
-    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map }));
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map, loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
   });
   const fresh = async () => { vi.resetModules(); return (await import("../module/scripts/runtime/blfx-guards.mjs")).playGuarded; };
   it("a push, a light, a damage card: nothing runs, nothing plays", async () => {
@@ -365,7 +365,7 @@ describe("what DAS · Core learns to do later (`needs`)", () => {
     for ( const k of Object.keys(macros) ) delete macros[k];
     const entry = name => ({ macro: async args => { macros[name] = args; }, defaultParams: { OWN: name } });
     engine.map = { dnd5e: { spell: { guidance: { afterActiveEffects: entry("effect") }, levitate: { afterActiveEffects: entry("lift") }, "blinding-smite": { afterActiveEffects: entry("blinded") } } } };
-    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map }));
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map, loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
     rules = {};
     engine.api = { content: { of: () => ({ entry: rules }) } };
     vi.resetModules();
@@ -412,7 +412,7 @@ describe("Fly: the creature is lifted while it flies, not when the spell lands",
   beforeEach(async () => {
     lifted = []; ended = [];
     const map = { dnd5e: { spell: { fly: { afterActiveEffects: {} }, levitate: { afterActiveEffects: { macro: async a => lifted.push(a), defaultParams: { playIntro: true } } } } } };
-    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => map }));
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => map, loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
     engine.api = { content: { of: () => ({ entry: { takesFlight: {} } }) } };
     spell = { documentName: "Item", type: "spell", name: "Vol", system: { identifier: "fly" } };
     effect = { id: "e1", name: "Vol", active: true, system: { origin: { item: spell } } };
@@ -497,6 +497,50 @@ describe("Steel Wind Strike", () => {
   });
 });
 
+describe("a spell of the 2014 SRD, which BLFX animates from another table", () => {
+  const T = { dnd5e: { spell: { fly: { afterActiveEffects: none, deleteActiveEffects: none }, "mirror-image": { afterActiveEffects: none, afterRollFormula: none } } } };
+  let played, play, rule;
+  const spellOf = (name, slug) => ({ name, type: "spell", system: { identifier: name.toLowerCase().replace(" ", "-"), source: { slug } } });
+  beforeEach(async () => {
+    vi.resetModules();
+    played = []; rule = null;
+    const former = { dnd5e: { spell: { fly: { afterItemUse: { macro: p => played.push(["fly", p.playIntro]), defaultParams: { playIntro: false } } }, "mirror-image": { afterItemUse: { macro: () => played.push(["mirror"]) } } } } };
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => T, blfxLegacy: () => former }));
+    engine = { active: true, api: { content: { of: () => ({ entry: rule ? { [rule]: {} } : {} }) } } };
+    play = (await import("../module/scripts/runtime/blfx-guards.mjs")).playGuarded;
+  });
+  const ask = (key, trigger, item) => play({ key, trigger, item, sourceToken: tokenAt(), targetTokens: [] });
+
+  it("both editions are asked to this module, at every trigger of the two tables", () => {
+    const list = {};
+    layGuards(list, { items: [], guards: BLFX_GUARDS, map: T, legacy: { dnd5e: { spell: { fly: { afterItemUse: none } } } }, version: "1" });
+    expect(names(list.dnd5e.fly.cast).sort()).toEqual(["afterActiveEffects", "afterItemUse", "deleteActiveEffects"]);
+    expect(names(list.dnd5e.fly.cast).every(t => list.dnd5e.fly.cast[t].animationData.command.includes("playGuarded"))).toBe(true);
+  });
+  it("2014: its own images at the use, never the macro that acts on the game", async () => {
+    for ( const [key, name] of [["spell.fly", "Fly"], ["spell.mirror-image", "Mirror Image"]] ) {
+      expect(await ask(key, "afterItemUse", spellOf(name, "srd-51"))).toBe(true);
+      expect(await ask(key, "afterActiveEffects", spellOf(name, "srd-51"))).toBe(true);
+    }
+    expect(played).toEqual([["fly", false], ["mirror"]]);
+  });
+  it("2024: BLFX's own triggers as before, nothing at the one it does not have", async () => {
+    expect(await ask("spell.mirror-image", "afterItemUse", spellOf("Mirror Image", "srd-52"))).toBe(true);
+    expect(await ask("spell.mirror-image", "afterActiveEffects", spellOf("Mirror Image", "srd-52"))).toBe(false);
+    expect(await ask("spell.fly", "deleteActiveEffects", spellOf("Fly", "srd-52"))).toBe(false);
+    expect(played).toEqual([]);
+  });
+  it("2014 once DAS · Core has the rule: Fly as in 2024, nothing more at the use", async () => {
+    rule = "takesFlight";
+    expect(await ask("spell.fly", "afterItemUse", spellOf("Fly", "srd-51"))).toBe(true);
+    expect(await ask("spell.fly", "afterActiveEffects", spellOf("Fly", "srd-51"))).toBe(true);
+    expect(played).toEqual([]);
+  });
+  it("told as BLFX tells it: by its slug, else by its label", () => {
+    expect([{ slug: "srd-51" }, { label: "SRD 5.1" }, { slug: "srd-52" }, { label: "PHB 2024" }, {}, null].map(fromSrd2014)).toEqual([true, true, false, false, false, false]);
+  });
+});
+
 describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
   const EXECUTOR = "modules/boss-loot-assets-premium/scripts/apps/BlfxMacroExecutor.js";
   let list, executor, warned, runtime, world, level, areas;
@@ -505,7 +549,7 @@ describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
     list = {}; warned = []; world = [];
     executor = { getCustomAutoRecognition: () => list };
     vi.doMock(EXECUTOR, () => ({ BlfxMacroExecutor: executor }));
-    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => MAP }));
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => MAP, loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
     vi.stubGlobal("foundry", { utils: { getRoute: p => p } });
     vi.stubGlobal("ui", { notifications: { warn: m => warned.push(m) } });
     Object.assign(game, { system: { id: "dnd5e" }, user: { isGM: true }, i18n: { localize: k => k }, actors: [], scenes: [], items: world,

@@ -7,9 +7,9 @@ import { MODULE_ID, log } from "./shared.mjs";
 import { engineActive, engineAimsTeleport, engineHasRule } from "../adapter/engine.mjs";
 import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
-import { guardKeyOf } from "../core/blfx-guards.mjs";
+import { fromSrd2014, guardKeyOf } from "../core/blfx-guards.mjs";
 import { itemFrom } from "./items.mjs";
-import { loadBlfxMap } from "./blfxmap.mjs";
+import { blfxLegacy, loadBlfxMap } from "./blfxmap.mjs";
 
 /** Teleports whose token has not moved yet: token uuid → `{ step, item, actor, message, blink, departed }`; `actor`: who uses the item. */
 const awaited = new Map();
@@ -102,10 +102,30 @@ async function playLike(guard, scope) {
 }
 
 /**
+ * A spell BLFX also has in its table for the 2014 SRD: that item keeps those images, which only play, until DAS · Core has the rule its
+ * guard waits for. True: this trigger is settled, played or not.
+ */
+async function playLegacy(former, { key, trigger, ...scope }) {
+  const { triggers } = BLFX_GUARDS[key];
+  const ruled = engineActive() && Object.values(triggers).some(g => g.needs && engineHasRule(scope.item, g.needs));
+  if ( fromSrd2014(scope.item?.system?.source) && !ruled ) {
+    const anim = former[trigger];
+    if ( anim?.macro instanceof Function ) await anim.macro({ ...scope, templateDocument: null, ...(anim.defaultParams ?? {}) });
+    return true;
+  }
+  // A trigger of the other table only: BLFX plays nothing there for this item.
+  const [type, base] = key.split(".");
+  return !triggers[trigger] && !(await loadBlfxMap())?.dnd5e?.[type]?.[base]?.[trigger];
+}
+
+/**
  * The entry of BLFX's custom Auto-Rec for a guarded trigger. False: BLFX's own macro is to run (DAS · Core is not there to do the
  * mechanic, or has no such rule yet, or this module no longer guards the entry).
  */
 export async function playGuarded({ key, trigger, sourceToken=null, targetTokens=[], item=null, activity=null, roll=null, effect=null, data=null }={}) {
+  const [type, base] = String(key).split(".");
+  const former = BLFX_GUARDS[key] ? blfxLegacy()?.dnd5e?.[type]?.[base] : null;
+  if ( former && (await playLegacy(former, { key, trigger, sourceToken, targetTokens, item, activity, roll, effect, data })) ) return true;
   const guard = BLFX_GUARDS[key]?.triggers[trigger];
   if ( !guard || !engineActive() || (guard.needs && !engineHasRule(item, guard.needs)) ) return false;
   if ( guard.kind === "silent" ) return true;

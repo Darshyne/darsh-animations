@@ -27,6 +27,15 @@ export function guardKeyOf(item, guards, map) {
 }
 
 /**
+ * Is this item of the 2014 SRD, as BLFX tells it (`helpers.getItemSource`)? It then animates some spells from another table
+ * (`ANIMATION_MAP_LEGACY`), whose macros only play: Fly, Mirror Image…
+ * @param {{ slug?: string, label?: string }} source   `item.system.source`
+ */
+export function fromSrd2014(source) {
+  return (source?.slug || String(source?.label ?? "").replace(/(\d)\.(?=\d)/g, "$1").toLowerCase().replace(/[^a-z0-9]+/g, "-")) === "srd-51";
+}
+
+/**
  * The macro of a guarded trigger. On an item of the guarded type: this module plays; if it is not there, or DAS · Core is not (nobody
  * would do the mechanic), BLFX's own macro as before. On another type of item under the same name (the spell Teleport beside the
  * monsters' feature): what was filed there (`previous`), or nothing.
@@ -87,10 +96,12 @@ const inside = (target, key) => Object.hasOwn(target, key) ? target[key] : put(t
  * @param {object|null} args.map
  * @param {string} args.version
  * @param {string} [args.system]
+ * @param {object|null} [args.legacy]  BLFX's `ANIMATION_MAP_LEGACY`: a spell it has there is asked to this module at every trigger of both
+ *   tables, the two editions of the item sharing one name (runtime/blfx-guards.mjs, `playLegacy`).
  * @param {boolean} [args.ships]      Also the English names of data/blfx-guards.mjs.
  * @returns {number}  How many entries were laid.
  */
-export function layGuards(list, { items, guards, map, version, system="dnd5e", ships=true }) {
+export function layGuards(list, { items, guards, map, legacy=null, version, system="dnd5e", ships=true }) {
   const skip = filedByGM(list, system);
   let laid = 0;
   for ( const item of [...(ships ? shipped(guards, map) : []), ...items] ) {
@@ -98,8 +109,9 @@ export function layGuards(list, { items, guards, map, version, system="dnd5e", s
     const itemSlug = slugify(item.name);
     if ( !key || !itemSlug || skip.has(itemSlug) ) continue;
     const [type, base] = key.split(".");
-    for ( const trigger of Object.keys(map.dnd5e[type][base]) ) {
-      const guarded = !!guards[key].triggers[trigger];
+    const former = legacy?.dnd5e?.[type]?.[base] ?? null;
+    for ( const trigger of new Set([...Object.keys(map.dnd5e[type][base]), ...Object.keys(former ?? {})]) ) {
+      const guarded = !!former || !!guards[key].triggers[trigger];
       for ( const { slug, name: activityName } of slotsOf(item, trigger) ) {
         const slot = inside(inside(inside(list, system), itemSlug), slug);
         const already = Object.hasOwn(slot, trigger) ? slot[trigger] : null;

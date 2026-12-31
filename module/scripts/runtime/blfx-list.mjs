@@ -10,7 +10,7 @@
 import { guardKeyOf, layGuards } from "../core/blfx-guards.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
 import { engineActive, engineResolves } from "../adapter/engine.mjs";
-import { loadBlfxMap } from "./blfxmap.mjs";
+import { blfxLegacy, loadBlfxLegacy, loadBlfxMap } from "./blfxmap.mjs";
 import { BLFX, MODULE_ID, blfxActive, loc, log } from "./shared.mjs";
 
 let executor = null;
@@ -52,7 +52,7 @@ function lay(items=[]) {
     const fresh = list !== laidIn;
     const guarded = [...(fresh ? everyItem() : items)].map(summaryOf).filter(Boolean);
     if ( !fresh && !guarded.length ) return;
-    const added = layGuards(list, { items: guarded, guards: BLFX_GUARDS, map, version: game.modules.get(MODULE_ID).version, ships: fresh });
+    const added = layGuards(list, { items: guarded, guards: BLFX_GUARDS, map, legacy: blfxLegacy(), version: game.modules.get(MODULE_ID).version, ships: fresh });
     // A copy given back instead of the list itself: what was laid in it is lost.
     if ( executor.getCustomAutoRecognition() !== list ) return failed("BLFX gives a copy of its list");
     laidIn = list;
@@ -82,6 +82,7 @@ export async function guardBlfx() {
   try { executor = (await import(foundry.utils.getRoute(`modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js`))).BlfxMacroExecutor; }
   catch(err) { return failed("BLFX's Auto-Rec unreadable", err); }
   map = await loadBlfxMap();
+  await loadBlfxLegacy();
   if ( !map || !executor?.getCustomAutoRecognition ) return failed("BLFX's Auto-Rec has changed");
   lay();
 }

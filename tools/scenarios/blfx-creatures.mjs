@@ -7,6 +7,7 @@
  *     picker took the refused click and moved the token there: defect seen by the Core's session on 2026-12-31.)
  *  3. Balor sending a willing demon: the images on the demon that jumps, none on the Balor, nothing left waiting.
  *  4. BLFX's deletion of areas: "None" while DAS · Core resolves the actions, unless the GM chose a value himself.
+ *  5. Fly and Mirror Image of the 2014 SRD, which BLFX animates from another table: their own images at the use, the token still walks.
  * 2 (the steed) and 3 need a Core that has these teleports: told « not applicable » otherwise.
  */
 import { USE } from "../lib/blfx-teleport-page.mjs";
@@ -132,6 +133,21 @@ export default {
       ctx.expect(!!yes.refusal?.window && (yes.moves?.length === 1) && (yes.after2 === goal), `${who} refused, then a space in range: one jump, there (${yes.moves?.length}, ${yes.after2} for ${goal})`);
       ctx.expect((played(yes, "blink.1") === 2) && !yes.awaited?.length, `${who} refused, then a space in range: the images once, where it left and where it landed (${played(yes, "blink.1")}, ${yes.awaited?.length})`);
       await clear();
+    }
+
+    for ( const [id, name, seen] of [["yfbK8gZqESlaoY5t", "Fly", r => (r.sounds ?? []).filter(f => String(f ?? "").includes("cast.fly.2")).length === 1],
+      ["X4c8xCkmF8U9HUMz", "Mirror Image", r => (r.effects ?? []).length === 3]] ) {
+      const item = await gm(`const pack = game.packs.get("dnd5e.spells"); if ( !pack?.index.has(args.id) ) return null;
+        const actor = canvas.scene.tokens.get(args.mage).actor; const data = game.items.fromCompendium(await pack.getDocument(args.id)); data.system.prepared = 1; data.system.method = "atwill";
+        const [made] = await actor.createEmbeddedDocuments("Item", [data]); return { id: made.id, source: made.system.source?.slug };`, { id, mage: mage.id });
+      if ( !item ) { ctx.log(`${name} of the 2014 SRD: not there, not applicable`); continue; }
+      ctx.log(`--- ${name} of the 2014 SRD (source ${item.source})`);
+      const r = await use({ token: mage.id, item: item.id, aim: false, wait: 7000, targets: [mage.id] });
+      const mode = await gm(`const t = canvas.scene.tokens.get(args.mage); const mode = t.movementAction; const a = t.actor;
+        const gone = a.effects.filter(e => String(e.origin ?? "").includes(args.item) || String(e.system?.origin?.item ?? "").includes(args.item)).map(e => e.id); if ( gone.length ) await a.deleteEmbeddedDocuments("ActiveEffect", gone);
+        for ( const e of [...(a.concentration?.effects ?? [])] ) await a.endConcentration(e); await a.items.get(args.item)?.delete(); await Sequencer.EffectManager.endEffects({ object: canvas.tokens.get(args.mage) }); return mode;`, { mage: mage.id, item: item.id });
+      ctx.expect(!r.error && seen(r), `${name} of the 2014 SRD: BLFX's own images at the use (${(r.effects ?? []).length} image(s); ${(r.sounds ?? []).join(", ")})`);
+      ctx.expect(mode !== "fly", `${name} of the 2014 SRD: BLFX does not switch the token to flying (${mode})`);
     }
 
     const balor = await bring(MM, ["Balor"], "teleport", 12);
