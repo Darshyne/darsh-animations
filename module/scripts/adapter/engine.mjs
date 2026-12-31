@@ -52,12 +52,16 @@ export function engineResolves() {
 /** Is DAS · Core there (whatever its automation level)? */
 export const engineActive = () => !!game.modules.get(ENGINE_ID)?.active;
 
-/** An answer the engine could not give: said in the console, once per question, and the reader falls back. */
+/** Who writes the questions the engine could not answer (this file knows no other): the module's log, given at load. */
+let say = () => {};
+export const onUnanswered = fn => { say = fn; };
+
+/** An answer the engine could not give: said once per question, and the reader falls back. */
 const asked = new Set();
 function unanswered(question, err) {
   if ( asked.has(question) ) return;
   asked.add(question);
-  console.warn(`darsh-animations | DAS · Core did not answer: ${question}`, err);
+  say(`DAS · Core did not answer: ${question}`, err);
 }
 
 /**
@@ -75,6 +79,20 @@ export function engineAimsTeleport(item, activity) {
     const rule = engine.api?.content?.of?.(item)?.entry?.teleport;
     return !!rule && (!rule.activity || (rule.activity === activity?.id));
   } catch(err) { unanswered("does it aim a teleport?", err); return false; }
+}
+
+/**
+ * Will DAS · Core offer, once the attacks of this use are resolved, to teleport its user (Steel Wind Strike)? That rule is of the item, so
+ * of the Full level only; not for a use « without DAS », an item on that list, nor during the Theatre of the Mind.
+ */
+export function engineTeleportsAfterStrike(item, activity) {
+  const engine = game.modules.get(ENGINE_ID);
+  if ( !engine?.active || !item ) return false;
+  try {
+    const { api } = engine;
+    if ( !(api?.levelAtLeast?.("full") ?? true) || !game.settings.get(ENGINE_ID, "teleportPlanning") ) return false;
+    return !api?.theater?.active?.() && !api?.vanilla?.is?.(activity) && !api?.content?.of?.(item)?.withoutDas;
+  } catch(err) { unanswered("does it teleport after a strike?", err); return false; }
 }
 
 /**

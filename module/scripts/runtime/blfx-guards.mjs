@@ -4,7 +4,7 @@
  * rolls or writes: DAS · Core does the mechanic, and a teleport is played when its token has really moved — given up, it plays nothing.
  */
 import { MODULE_ID, log } from "./shared.mjs";
-import { engineActive, engineAimsTeleport, engineHasRule } from "../adapter/engine.mjs";
+import { engineActive, engineAimsTeleport, engineHasRule, engineTeleportsAfterStrike, onUnanswered } from "../adapter/engine.mjs";
 import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
 import { fromSrd2014, guardKeyOf } from "../core/blfx-guards.mjs";
@@ -143,7 +143,8 @@ export async function playGuarded({ key, trigger, sourceToken=null, targetTokens
     // BLFX gives the damage and attack rolls as they come: one, or the list of the message.
     const targets = attacked(Array.isArray(roll) ? roll[0] : roll, targetTokens);
     if ( targets.length ) playStrike(guard, { sourceToken, targets, item });
-    awaitTeleport(guard.teleport, { sourceToken, item, blink: true });
+    // The jump is a choice made after the attacks: awaited only where DAS · Core offers it.
+    if ( engineTeleportsAfterStrike(item, activity) ) awaitTeleport(guard.teleport, { sourceToken, item, blink: true });
   }
   // A "cast" activity uses the spell itself, which has its own turn here.
   else if ( activity?.type !== "cast" ) awaitTeleport(guard, { sourceToken, item, blink: engineAimsTeleport(item, activity) });
@@ -227,6 +228,7 @@ function onCardGone(message) {
 export const awaitedTeleports = () => [...awaited].map(([token, p]) => ({ token, item: p.item, blink: p.blink }));
 
 export function registerBlfxGuards() {
+  onUnanswered(log);
   Hooks.on("dnd5e.teleport", (activity, plans) => { onDestination(activity, plans); });
   Hooks.on("moveToken", onMoved);
   Hooks.on("updateToken", (...args) => { onMode(...args).catch(err => log("take-off or landing: not animated", err)); });

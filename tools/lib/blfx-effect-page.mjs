@@ -85,6 +85,7 @@ try {
   if ( left.length ) await target.actor.deleteEmbeddedDocuments("ActiveEffect", left);
   canvas.tokens.setTargets([]);
 }
+out.awaited = anim.awaitedTeleports?.().filter(w => fromUuidSync(w.token)) ?? null;
 const rec = anim.stopRecording();
 out.effects = rec.effects; out.sounds = rec.sounds;
 out.to = place();

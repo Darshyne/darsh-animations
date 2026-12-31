@@ -298,10 +298,10 @@ describe("a teleport the table moves by hand", () => {
     vi.useRealTimers();
   });
   it("the Core that cannot answer is said in the console, not hidden", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     engine.api.content.of = () => { throw new Error("no"); };
     await misty(tokenAt());
-    expect(warn).toHaveBeenCalledOnce();
+    await misty(tokenAt());
+    expect(console.log.mock.calls.filter(c => String(c[1]).includes("did not answer")).length).toBe(1);
   });
 });
 
@@ -494,6 +494,23 @@ describe("Steel Wind Strike", () => {
     move(token.document, "blink");
     expect(plays.length).toBe(3);
     expect(plays[2].filter(p => p.kind === "effect").length).toBe(2);
+  });
+  it("where DAS · Core will not offer the teleport, the slash plays and nothing waits", async () => {
+    const args = { key: "spell.steel-wind-strike", trigger: "afterAttack", item: { uuid: "Item.sws", name: "Steel Wind Strike" }, targetTokens: ["a"], roll: { parent: { system: { targets: [{ token: "Token.a" }] } } } };
+    const cases = { "below the Full level": () => { engine.api.levelAtLeast = () => false; }, "its aim switched off": () => { planning = false; },
+      "Theatre of the Mind": () => { engine.api.theater = { active: () => true }; }, "used « without DAS »": () => { engine.api.vanilla = { is: () => true }; },
+      "on the « without DAS » list": () => { engine.api.content = { of: () => ({ withoutDas: true, entry: null }) }; } };
+    const { content } = engine.api;
+    for ( const [label, set] of Object.entries(cases) ) {
+      engine.api = { content }; planning = true; plays.length = 0;
+      set();
+      expect(await playGuarded({ ...args, sourceToken: tokenAt() }), label).toBe(true);
+      expect(effects().length, label).toBe(2);
+      expect(awaitedTeleports(), label).toEqual([]);
+    }
+    engine.api = { content, levelAtLeast: min => min === "full" }; planning = true;
+    await playGuarded({ ...args, sourceToken: tokenAt() });
+    expect(awaitedTeleports().length).toBe(1);
   });
 });
 
