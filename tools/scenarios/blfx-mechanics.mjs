@@ -2,7 +2,7 @@
  * BLFX only animates, second lot (data/blfx-guards.mjs): what DAS · Core already does is no longer done by BLFX too. « Arène des refus »,
  * the Mage des refus; each effect is placed as dnd5e places it, on the client that would place it (tools/lib/blfx-effect-page.mjs):
  *  1. GM — Thunderwave, Thunderous Smite, Gust of Wind, Thorn Whip: an effect of the spell on the Mannequin does not move it.
- *  2. GM — the vine's attack that hits, five cells away: pulled once at most (by DAS · Core), the lash is played.
+ *  2. GM — the vine's attack that hits, five cells away: pulled into contact once (DAS · Core's pull is not lost), the lash is played.
  *  3. GM — Shining Smite: BLFX neither writes the token's light nor warns that the token already shines.
  *  4. GM and player — Fire Shield, warm then cold: the token's own light is the same before, during and after; the flames burn as
  *     long as the effect. (DAS · Core's light is carried by its effect, never written on the token.)
@@ -109,7 +109,7 @@ export default {
     else {
       const r = await play("GM", { item: await lend(vine), target: dummy.id, step: "attack", away: 5 });
       if ( r ) {
-        ctx.expect(r.moves.length <= 1, `the vine: pulled once at most (${r.moves.join(", ") || "not moved"}, from ${r.from})`);
+        ctx.expect(r.moves.length === 1, `the vine: the target is pulled exactly once (${r.moves.join(", ") || "not moved"}, from ${r.from})`);
         ctx.expect((r.effects ?? []).some(f => String(f).includes("thorn.whip1")), "the vine: its lash is played");
       }
     }

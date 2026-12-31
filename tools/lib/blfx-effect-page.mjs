@@ -46,7 +46,9 @@ try {
     const rolls = await attack.rollAttack({}, { configure: false }, { create: true });
     out.attack = rolls?.[0]?.total ?? null;
     CONFIG.Dice.randomUniform = uniform;
-    await pause(6000);
+    // DAS · Core pulls once the damage is applied, after the animation it waits for: up to 25 s, then a moment for a second pull.
+    for ( let i = 0; (i < 100) && !out.moves.length; i++ ) await pause(250);
+    await pause(5000);
   } else {
     for ( let i = 0; i < ((args.step === "roll") ? 3 : 1); i++ ) { placed.push(...await target.actor.createEmbeddedDocuments("ActiveEffect", [place1(i)])); await pause(500); }
     await pause(3500);
