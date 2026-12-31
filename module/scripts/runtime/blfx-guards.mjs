@@ -4,7 +4,7 @@
  * rolls or writes: DAS · Core does the mechanic, and a teleport is played when its token has really moved — given up, it plays nothing.
  */
 import { MODULE_ID, log } from "./shared.mjs";
-import { engineActive, engineAimsTeleport, engineHasRule, engineTeleportsAfterStrike, onUnanswered } from "../adapter/engine.mjs";
+import { engineActive, engineFull, engineHasRule, engineTeleport, engineTeleportAfterStrike, onUnanswered } from "../adapter/engine.mjs";
 import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
 import { fromSrd2014, guardKeyOf } from "../core/blfx-guards.mjs";
@@ -16,7 +16,7 @@ const awaited = new Map();
 
 /** How long a teleport the engine aims may take: the aim has no limit of its own; its card gone (given up), or another teleport begun, it is forgotten at once. */
 const AIM_MS = 180000;
-/** Without the engine's aim, the token is moved by hand: its next move within this delay is taken for the teleport. */
+/** A use left to the table (« without DAS »), the token is moved by hand: its next move within this delay is taken for the teleport. */
 const BY_HAND_MS = 60000;
 /** The arrival follows the departure. */
 const ARRIVAL_MS = 300;
@@ -58,7 +58,7 @@ function playHere(steps, doc) {
   sequence.play();
 }
 
-/** A teleport begins: played once the token has moved (`onMoved`). Without the engine's aim, the departure plays at once. */
+/** A teleport begins: played once the token has moved (`onMoved`). Moved by hand, the departure plays at once. */
 function awaitTeleport(step, { sourceToken, item, blink }) {
   const doc = sourceToken.document;
   const pending = { step, item: item?.uuid ?? null, actor: doc.actor?.uuid ?? null, message: null, blink, departed: !blink };
@@ -66,7 +66,7 @@ function awaitTeleport(step, { sourceToken, item, blink }) {
   setTimeout(() => { for ( const [uuid, p] of awaited ) if ( p === pending ) awaited.delete(uuid); }, blink ? AIM_MS : BY_HAND_MS);
   if ( blink ) return;
   playHere(step.depart, doc);
-  log(`${item?.name}: DAS · Core does not aim this teleport — departure played, the token is to be moved by hand`);
+  log(`${item?.name}: used without DAS — departure played, the token is to be moved by hand`);
 }
 
 /** The creatures of this attack: those noted on its card (one per attack for a spell with several), else those BLFX gives. */
@@ -119,15 +119,29 @@ async function playLegacy(former, { key, trigger, ...scope }) {
 }
 
 /**
- * The entry of BLFX's custom Auto-Rec for a guarded trigger. False: BLFX's own macro is to run (DAS · Core is not there to do the
- * mechanic, or has no such rule yet, or this module no longer guards the entry).
+ * Who does the mechanic of this guard now? "core", "hand" (the table, by choice), "elsewhere" (not this activity), or null: nobody but BLFX. Asked at each use: it
+ * depends on DAS · Core's level, on the item and on its use.
+ */
+function doneBy(guard, { item, activity }) {
+  if ( !engineActive() ) return null;
+  if ( guard.kind === "strike" ) return engineTeleportAfterStrike(item, activity);
+  // A "cast" activity uses the spell itself, which has its own turn here.
+  if ( guard.kind === "teleport" ) return (activity?.type === "cast") ? "elsewhere" : engineTeleport(item, activity);
+  const rule = guard.needs ?? guard.rule;
+  return ((rule === "full") ? engineFull() : engineHasRule(item, rule)) ? "core" : null;
+}
+
+/**
+ * The entry of BLFX's custom Auto-Rec for a guarded trigger. False: BLFX's own macro is to run, mechanic included (DAS · Core does not do
+ * it: absent, below its Full level, or without a rule for this item), or this module no longer guards the entry.
  */
 export async function playGuarded({ key, trigger, sourceToken=null, targetTokens=[], item=null, activity=null, roll=null, effect=null, data=null }={}) {
   const [type, base] = String(key).split(".");
   const former = BLFX_GUARDS[key] ? blfxLegacy()?.dnd5e?.[type]?.[base] : null;
   if ( former && (await playLegacy(former, { key, trigger, sourceToken, targetTokens, item, activity, roll, effect, data })) ) return true;
   const guard = BLFX_GUARDS[key]?.triggers[trigger];
-  if ( !guard || !engineActive() || (guard.needs && !engineHasRule(item, guard.needs)) ) return false;
+  const by = guard ? doneBy(guard, { item, activity }) : null;
+  if ( !by ) return false;
   if ( guard.kind === "silent" ) return true;
   if ( guard.kind === "like" ) { await playLike(guard, { sourceToken, targetTokens, item, activity, roll, effect, data }); return true; }
   if ( guard.kind === "flight" ) {
@@ -143,11 +157,10 @@ export async function playGuarded({ key, trigger, sourceToken=null, targetTokens
     // BLFX gives the damage and attack rolls as they come: one, or the list of the message.
     const targets = attacked(Array.isArray(roll) ? roll[0] : roll, targetTokens);
     if ( targets.length ) playStrike(guard, { sourceToken, targets, item });
-    // The jump is a choice made after the attacks: awaited only where DAS · Core offers it.
-    if ( engineTeleportsAfterStrike(item, activity) ) awaitTeleport(guard.teleport, { sourceToken, item, blink: true });
+    // The jump is a choice made after the attacks: moved by hand, nothing says that it will come.
+    if ( by === "core" ) awaitTeleport(guard.teleport, { sourceToken, item, blink: true });
   }
-  // A "cast" activity uses the spell itself, which has its own turn here.
-  else if ( activity?.type !== "cast" ) awaitTeleport(guard, { sourceToken, item, blink: engineAimsTeleport(item, activity) });
+  else if ( by !== "elsewhere" ) awaitTeleport(guard, { sourceToken, item, blink: by === "core" });
   return true;
 }
 
@@ -212,7 +225,7 @@ async function onMode(doc, changes, _options, userId) {
 function onUsed(activity, _usage, results) {
   const item = activity?.item?.uuid;
   const actor = activity?.item?.actor?.uuid;
-  if ( actor && engineAimsTeleport(activity.item, activity) ) {
+  if ( actor && (engineTeleport(activity.item, activity) === "core") ) {
     for ( const [uuid, pending] of awaited ) if ( (pending.actor === actor) && (pending.item !== item) ) awaited.delete(uuid);
   }
   if ( !item || !results?.message?.id ) return;

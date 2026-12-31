@@ -1,49 +1,59 @@
 /**
- * BLFX beside DAS · Core below the Full level (`--niveau assisted`, `--niveau essentials`): the Core is there but its per-item rules are
- * closed. « Arène des refus », GM. At Full it is not applicable: tools/scenarios/blfx-teleports, blfx-mechanics and blfx-creatures say it.
- *  1. Misty Step (a native « teleport » activity, which the Core aims at every level): given up, nobody moves and nothing waits; confirmed,
- *     one jump, the images once.
- *  2. Steel Wind Strike: its attack is animated, and nothing waits for a jump that the Core will not make.
- *  3. What only the Core's per-item rules do (Shining Smite's and Fire Shield's light, Warding Bond's card, Mirror Image's duplicate, the
- *     vine's pull, the Blink Dog's Teleport): who does it at this level is told, not judged; in every case, no wait for a jump.
+ * BLFX beside DAS · Core below the Full level (`--niveau assisted`, `--niveau essentials`): the Core's rules of each item are closed there,
+ * so BLFX does the mechanic as before this module's guards (owner's decision of 2026-12-31), once, and nothing waits here for a jump of the
+ * Core's. « Arène des refus », GM, then a player for three of them. At Full: not applicable (blfx-teleports, blfx-mechanics, blfx-creatures).
+ *
+ * Made to be played twice, with this module and with the version before the guards: every check but those marked « guards » must hold
+ * on both, and the lines « = » must be the same.
+ *  1. Teleports the Core only aims at Full (Player's Handbook: Misty Step, Dimension Door; Blink Dog, Fey Spirit): BLFX's picker, one move.
+ *  2. Guards: a native « teleport » activity (Misty Step of the SRD 5.2), which the Core aims at every level: one move, no picker of BLFX's.
+ *  3. Steel Wind Strike: BLFX's slash, then its picker.
+ *  4. Thunderwave, Thunderous Smite, Gust of Wind, the vine: BLFX moves the creature, once.
+ *  5. Shining Smite, Fire Shield, Fount of Moonlight: BLFX writes the token's light. Fly, Gaseous Form: it switches the token to flying.
+ *  6. Warding Bond: its card. Mirror Image: a high die removes a duplicate. Demonic and Diabolical Restoration: the token is hidden.
+ *  7. Guards: BLFX's deletion of areas, « None » while the Core resolves the actions (Assisted), BLFX's own default at Essentials.
  * Run on the bench: `npm run banc:passe -- --niveau assisted "<this repository>/tools/scenarios/blfx-levels.mjs"`, then `essentials`.
  */
 import { PLACE } from "../lib/blfx-effect-page.mjs";
 import { USE } from "../lib/blfx-teleport-page.mjs";
 
 const BLFX = "boss-loot-assets-premium", CORE = "dnd5e-combat";
+const MM = "dnd-monster-manual.actors", PHB = "dnd-players-handbook.actors";
 const WARM = "YbUr13GTnMrootmf";
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export default {
-  name: "BLFX only animates, below the Full level: native teleports still aimed, nothing left waiting (GM)",
+  name: "BLFX below the Full level: it does the mechanic as before, once, and nothing is left waiting (GM and player)",
   scene: "Arène des refus",
+  players: true,
 
   async run(ctx) {
     const gm = async (code, args={}, waitMs=25000) => (await ctx.call("run-script", { code, args, waitMs }))?.result;
     const long = async (code, args={}, ms=90000) => {
       await gm(`globalThis.__blfxProbe = null; (async () => { ${code} })().then(r => { globalThis.__blfxProbe = { r }; }, e => { globalThis.__blfxProbe = { r: { error: String(e?.stack ?? e).slice(0, 400) } }; }); return true;`, args);
-      for ( const stop = Date.now() + ms; Date.now() < stop; await pause(1000) ) {
+      for ( const stop = Date.now() + ms; Date.now() < stop; await pause(700) ) {
         const done = await gm("return globalThis.__blfxProbe;").catch(() => null);
         if ( done ) return done.r;
       }
       return { error: `no answer in ${ms / 1000} s` };
     };
-    const env = await gm(`return { blfx: !!game.modules.get("${BLFX}")?.active, sequencer: !!game.modules.get("sequencer")?.active, guards: !!game.modules.get("darsh-animations")?.api?.playGuarded,
-      level: game.modules.get("${CORE}")?.active ? game.modules.get("${CORE}").api.level() : null, paused: game.paused };`).catch(() => null);
-    if ( !env?.blfx || !env.sequencer || !env.guards || !env.level ) { ctx.log(`BLFX, Sequencer, DAS · Core or the guards are not there: not applicable (${JSON.stringify(env)})`); return; }
+    const env = await gm(`return { blfx: !!game.modules.get("${BLFX}")?.active, sequencer: !!game.modules.get("sequencer")?.active, anim: !!game.modules.get("darsh-animations")?.active,
+      guards: !!game.modules.get("darsh-animations")?.api?.playGuarded, level: game.modules.get("${CORE}")?.active ? game.modules.get("${CORE}").api.level() : null, paused: game.paused };`).catch(() => null);
+    if ( !env?.blfx || !env.sequencer || !env.anim || !env.level ) { ctx.log(`BLFX, Sequencer, DAS · Core or DAS · Animations is not there: not applicable (${JSON.stringify(env)})`); return; }
     if ( !["assisted", "essentials"].includes(env.level) ) { ctx.log(`level « ${env.level} »: not applicable, this scenario is for the levels below Full`); return; }
-    ctx.log(`DAS · Core's level: ${env.level}`);
+    ctx.log(`DAS · Core's level: ${env.level}; this module's guards: ${env.guards ? "there" : "NOT there (the version before them)"}`);
     const { tokens, sceneId } = await ctx.scene();
     const names = ["Mage des refus", "Mannequin des refus"];
     if ( names.some(n => !tokens.some(t => t.name === n)) ) { ctx.log("a creature of the arena is missing: not applicable"); return; }
     const [mage, dummy] = await Promise.all(names.map(n => ctx.token(n)));
     const g = await ctx.gridSize();
-    const home = await gm(`return Object.fromEntries(args.ids.map(id => { const t = canvas.scene.tokens.get(id); return [id, { x: t._source.x, y: t._source.y, light: t.toObject().light }]; }));`, { ids: [mage.id, dummy.id] });
-    const worn = await gm(`return Object.fromEntries(args.ids.map(id => [id, canvas.scene.tokens.get(id).actor.effects.map(e => e.id)]));`, { ids: [mage.id, dummy.id] });
+    const ids = [mage.id, dummy.id];
+    const home = await gm(`return Object.fromEntries(args.ids.map(id => { const t = canvas.scene.tokens.get(id); return [id, { x: t._source.x, y: t._source.y, light: t.toObject().light, movementAction: t._source.movementAction }]; }));`, { ids });
+    const worn = await gm(`return Object.fromEntries(args.ids.map(id => [id, canvas.scene.tokens.get(id).actor.effects.map(e => e.id)]));`, { ids });
     const spells = await gm(`return foundry.utils.deepClone(canvas.scene.tokens.get(args.mage).actor._source.system.spells ?? {});`, { mage: mage.id });
     const start = home[mage.id];
     const at = (cols, rows) => ({ x: start.x + ((cols + 0.5) * g), y: start.y + ((rows + 0.5) * g) });
+    const corner = (cols, rows) => `${start.x + (cols * g)},${start.y + (rows * g)}`;
     /** Everyone in place, with the effects they had; `away`: the Mannequin so many cells to the right of the Mage. */
     const back = (away=0) => gm(`for ( const [id, at] of Object.entries(args.home) ) {
         const token = canvas.scene.tokens.get(id); if ( !token ) continue;
@@ -53,16 +63,18 @@ export default {
         await token.update({ ...at, x: moved ? args.home[args.mage].x + (args.away * canvas.grid.size) : at.x, y: moved ? args.home[args.mage].y : at.y }, { animate: false, teleport: true });
       } await Sequencer.EffectManager.endAllEffects(); return true;`, { home, worn, away, dummy: dummy.id, mage: mage.id });
     const lent = [], actors = [];
+    const clear = () => gm(`const gone = canvas.scene.tokens.filter(t => args.actors.includes(t.actorId)).map(t => t.id); if ( gone.length ) await canvas.scene.deleteEmbeddedDocuments("Token", gone);
+        const dead = args.actors.filter(id => game.actors.has(id)); if ( dead.length ) await Actor.deleteDocuments(dead); return true;`, { actors });
     ctx.restore(async () => {
+      const said = err => ctx.log(`restore: ${err.message}`);
+      await clear().catch(said);
       await gm(`const actor = canvas.scene.tokens.get(args.mage).actor; const ids = args.items.filter(id => actor.items.has(id)); if ( ids.length ) await actor.deleteEmbeddedDocuments("Item", ids);
-        const gone = canvas.scene.tokens.filter(t => args.actors.includes(t.actorId)).map(t => t.id); if ( gone.length ) await canvas.scene.deleteEmbeddedDocuments("Token", gone);
-        const dead = args.actors.filter(id => game.actors.has(id)); if ( dead.length ) await Actor.deleteDocuments(dead);
-        await actor.update({ "system.spells": args.spells }); return true;`, { mage: mage.id, items: lent, actors, spells }).catch(err => ctx.log(`restore: ${err.message}`));
-      await back().catch(err => ctx.log(`restore: ${err.message}`));
-      if ( env.paused ) await gm(`if ( !game.paused ) await game.togglePause(true, { broadcast: true }); return true;`);
+        await actor.update({ "system.spells": args.spells }); return true;`, { mage: mage.id, items: lent, spells }).catch(said);
+      await back().catch(said);
+      if ( env.paused ) await gm(`if ( !game.paused ) await game.togglePause(true, { broadcast: true }); return true;`).catch(said);
     });
     if ( env.paused ) await gm(`await game.togglePause(false, { broadcast: true }); return true;`);
-    await gm(`await canvas.scene.tokens.get(args.mage).actor.update({ "system.spells.spell2": { value: 3, override: 3 } }); return true;`, { mage: mage.id });
+    await gm(`await canvas.scene.tokens.get(args.mage).actor.update({ "system.spells.spell2": { value: 6, override: 6 }, "system.spells.spell4": { value: 3, override: 3 } }); return true;`, { mage: mage.id });
 
     const lend = async uuid => {
       const id = uuid ? await gm(`const doc = await fromUuid(args.uuid); if ( !doc ) return null; const data = doc.isEmbedded ? doc.toObject() : game.items.fromCompendium(doc, { keepId: false });
@@ -71,79 +83,125 @@ export default {
       if ( id ) lent.push(id);
       return id;
     };
-    const find = identifier => gm(`for ( const name of ["dnd-players-handbook.spells", "dnd5e.spells24"] ) { const pack = game.packs.get(name); if ( !pack ) continue;
-        const e = (await pack.getIndex({ fields: ["system.identifier"] })).find(i => i.system?.identifier === args.identifier); if ( e ) return e.uuid; } return null;`, { identifier });
+    const find = (identifier, packs=["dnd-players-handbook.spells", "dnd5e.spells24"]) => gm(`for ( const name of args.packs ) { const pack = game.packs.get(name); if ( !pack ) continue;
+        const e = (await pack.getIndex({ fields: ["system.identifier"] })).find(i => i.system?.identifier === args.identifier); if ( e ) return e.uuid; } return null;`, { identifier, packs });
     const count = (r, name) => (r.effects ?? []).filter(f => String(f ?? "").includes(name)).length;
-    /** Entries that wait for a jump of DAS · Core's. One that waits for a hand move has `blink: false` and leaves within a minute. */
-    const jumps = r => (r.awaited ?? []).filter(w => w.blink).length;
-    const use = async args => {
-      const r = await long(USE, { scene: sceneId, ...args });
-      ctx.log(r?.error ? `        ${r.error}` : `        ${r.activity}: ${r.steps.join(" → ")} · moves ${JSON.stringify(r.moves)} · BLFX's picker ${r.picker ? "ARMED" : "no"} · waiting ${JSON.stringify(r.awaited)} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
-      ctx.expect(!r?.error, "played");
-      return r?.error ? null : r;
-    };
-    const place = async (item, { away=0, ...args }) => {
-      if ( !item ) { ctx.log("        not in the installed books: not applicable"); return null; }
-      await back(away);
-      await pause(400);
-      const r = await long(PLACE, { scene: sceneId, token: mage.id, item, ...args });
-      ctx.log(r?.error ? `        ${r.error}` : `        moves ${r.moves.join(", ") || "none"} · own light ${r.light.join(" → ")} · cards ${r.cards.join(" | ") || "none"}${r.left === undefined ? "" : ` · die ${r.roll}, ${r.left} of 3 left`} · waiting ${JSON.stringify(r.awaited)} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
-      ctx.expect(!r?.error, "played");
-      return r?.error ? null : r;
-    };
-
-    ctx.log("--- 1. Misty Step, given up then confirmed");
-    const misty = await lend(await find("misty-step"));
-    if ( !misty ) ctx.log("        not in the installed books: not applicable");
-    else {
-      const up = await use({ token: mage.id, item: misty, slot: "spell2", to: null, click: at(4, -2) });
-      if ( up ) {
-        ctx.expect(up.steps.includes("destination asked"), `Misty Step: DAS · Core asks for the destination at this level (${up.steps.join(" → ")})`);
-        ctx.expect(!up.moves.length && !up.picker && !count(up, "blink") && !up.awaited?.length, `Misty Step given up: nobody moves, nothing plays, nothing waits (${up.moves.length}, ${up.awaited?.length})`);
+    /** One line per case, the same on both versions of the module. */
+    const same = (label, told) => ctx.log(`= ${label}: ${told}`);
+    const run = async (side, code, args) => (side === "GM") ? long(code, { scene: sceneId, ...args })
+      : ctx.asPlayer(code, { scene: sceneId, ...args }).catch(err => ({ error: String(err?.message ?? err).slice(0, 300) }));
+    /** `null` and one failed check when it did not play; `undefined` when the item is not in the installed books. */
+    const act = async (side, label, code, args) => {
+      if ( !args.item ) { ctx.log(`${label}: not in the installed books, not applicable`); return undefined; }
+      ctx.log(`--- ${side} · ${label}`);
+      const r = await run(side, code, args);
+      if ( r && !r.error ) {
+        ctx.log(`        ${(r.steps ?? []).join(" → ")} moves ${JSON.stringify(r.moves)} · picker ${r.picker} · waiting ${JSON.stringify(r.awaited)} · light ${(r.light ?? []).join(" → ")} · mode ${r.mode} · cards ${(r.cards ?? []).join(" | ")} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
+        ctx.expect(!r.awaited?.length, `${side} · ${label}: nothing waits here for a jump (${r.awaited?.length ?? "no guards"})`);
+        return r;
       }
+      ctx.expect(false, `${side} · ${label}: played (${r?.error ?? "no answer"})`);
+      return null;
+    };
+
+    const teleport = async (side, label, args, goal) => {
+      const r = await act(side, label, USE, { aimWait: 5000, ...args });
+      if ( !r ) return r;
+      same(`${side} · ${label}`, `${r.steps.includes("destination asked") ? "asked by the Core" : "not asked by the Core"}, ${r.moves.length} move(s), ends ${r.after2}`);
+      ctx.expect(!r.steps.includes("destination asked") && (r.moves.length === 1) && (r.after1 === goal), `${side} · ${label}: BLFX's picker moves the token, once, where it was clicked (${r.moves.length}, ${r.after1} for ${goal})`);
+      return r;
+    };
+    const misty = await lend(await find("misty-step")), door = await lend(await find("dimension-door")), native = await lend(await find("misty-step", ["dnd5e.spells24"]));
+    for ( const side of ["GM", "player"] ) {
       await back();
-      const r = await use({ token: mage.id, item: misty, slot: "spell2", to: at(3, 1), click: at(4, -2) });
-      if ( r ) ctx.expect((r.moves.length === 1) && !r.picker && (r.effects ?? []).length && !r.awaited?.length, `Misty Step confirmed: one jump with its images, nothing waits (${r.moves.length}, ${(r.effects ?? []).length} image(s), ${r.awaited?.length})`);
+      await teleport(side, "Misty Step (Player's Handbook)", { token: mage.id, item: misty, slot: "spell2", to: at(3, 1) }, corner(3, 1));
+    }
+    await back();
+    await teleport("GM", "Dimension Door (Player's Handbook)", { token: mage.id, item: door, slot: "spell4", to: at(3, 1) }, corner(3, 1));
+    await back();
+    const n = await act("GM", "Misty Step (SRD 5.2, a native teleport activity)", USE, { token: mage.id, item: native, slot: "spell2", to: at(3, 1), aimWait: 8000, click: at(4, -2) });
+    if ( n ) {
+      ctx.log(`        asked by the Core: ${n.steps.includes("destination asked")}, ${n.moves.length} move(s), BLFX's picker ${n.picker}`);
+      if ( env.guards ) ctx.expect(n.steps.includes("destination asked") && (n.moves.length === 1) && !n.picker && (n.effects ?? []).length, `GM · native Misty Step: aimed by the Core at this level, one move with its images, no picker of BLFX's (${n.moves.length}, ${n.picker}, ${(n.effects ?? []).length} image(s))`);
     }
 
-    ctx.log("--- 2. Steel Wind Strike: an attack that hits");
-    const steel = await place(await lend(await find("steel-wind-strike")), { target: dummy.id, step: "attack", away: 3 });
-    if ( steel ) {
-      ctx.expect(count(steel, "impact.damage.slashing.") === 1, `Steel Wind Strike: one slash on the creature (${count(steel, "impact.damage.slashing.")})`);
-      ctx.expect(!steel.awaited?.length, `Steel Wind Strike: nothing waits for a jump DAS · Core will not make (${steel.awaited?.length})`);
+    /** A creature of a book on the scene: `{ actor, token, item, activities }`. */
+    const bring = async (pack, wanted, identifier) => {
+      const c = await gm(`const pack = game.packs.get(args.pack); let doc = null;
+        for ( const name of pack ? args.wanted : [] ) { const e = pack.index.find(i => String(i.originalName ?? i.name).includes(name) || (i._id === name)); if ( !e ) continue;
+          const found = await pack.getDocument(e._id); if ( found.items.some(i => (i.type === "feat") && String(i.system.identifier ?? "").startsWith(args.identifier)) ) { doc = found; break; } }
+        if ( !doc ) return null;
+        const actor = await game.actors.importFromCompendium(pack, doc.id, { "ownership.default": 3 }, { renderSheet: false });
+        const [token] = await canvas.scene.createEmbeddedDocuments("Token", [(await actor.getTokenDocument({ x: args.x, y: args.y, hidden: false, actorLink: false, disposition: 1, elevation: 0 })).toObject()]);
+        const item = token.actor.items.find(i => (i.type === "feat") && String(i.system.identifier ?? "").startsWith(args.identifier));
+        if ( !item.system.activities.size ) await item.createActivity("utility", {}, { renderSheet: false });
+        return { actor: actor.id, token: token.id, name: token.name, item: item.id };`, { pack, wanted, identifier, x: start.x + (8 * g), y: start.y - (4 * g) });
+      if ( c?.actor ) actors.push(c.actor);
+      await pause(1500);
+      return c;
+    };
+    for ( const [label, pack, wanted, identifier] of [["Blink Dog", MM, ["Blink Dog"], "teleport"], ["Fey Spirit", PHB, ["phbmobFeySpirit0"], "fey-step"]] ) {
+      const c = await bring(pack, wanted, identifier);
+      await teleport("GM", label, { token: c?.token, item: c?.item, to: at(5, -4) }, corner(5, -4));
+      await clear();
+    }
+    for ( const [label, wanted, identifier] of [["Demonic Restoration", ["Barlgura", "Vrock", "Hezrou"], "demonic-restoration"], ["Diabolical Restoration", ["Barbed Devil", "Bone Devil", "Horned Devil"], "diabolical-restoration"]] ) {
+      const c = await bring(MM, wanted, identifier);
+      const r = await act("GM", label, USE, { token: c?.token, item: c?.item, aim: false, wait: 5000 });
+      if ( r ) {
+        const hidden = await gm(`return canvas.scene.tokens.get(args.t).hidden;`, { t: c.token });
+        same(label, `hidden ${hidden}`);
+        ctx.expect(hidden === true, `${label}: BLFX hides the token (${hidden})`);
+      }
+      await clear();
     }
 
-    ctx.log("--- 3. who does the rest at this level");
-    const said = [];
-    const smite = await place(await lend(await find("shining-smite")), { target: dummy.id, step: "effect" });
-    if ( smite ) said.push(`Shining Smite's light written by BLFX: ${new Set(smite.light).size > 1}`);
-    const shield = await place(await lend(await find("fire-shield")), { target: mage.id, step: "effect", effectId: WARM });
-    if ( shield ) said.push(`Fire Shield's light written by BLFX: ${new Set(shield.light).size > 1}`);
-    const bond = await place(await lend(await find("warding-bond")), { target: dummy.id, step: "damage" });
-    if ( bond ) said.push(`Warding Bond's card posted by BLFX: ${bond.cards.some(c => /same fate/i.test(c))}`);
-    const mirror = await place(await lend(await find("mirror-image")), { target: mage.id, step: "roll" });
-    if ( mirror ) said.push(`Mirror Image, duplicates left after a high die: ${mirror.left} of 3`);
+    const place = async (side, label, args, away=0) => { await back(away); await pause(400); return act(side, label, PLACE, { token: mage.id, ...args }); };
+    const strike = await place("GM", "Steel Wind Strike, an attack that hits", { item: await lend(await find("steel-wind-strike")), target: dummy.id, step: "attack" }, 3);
+    if ( strike ) {
+      same("Steel Wind Strike", `${(strike.effects ?? []).join(", ")}, picker ${strike.picker}`);
+      ctx.expect(count(strike, "impact.damage.slashing.") >= 1, `Steel Wind Strike: BLFX's slash (${count(strike, "impact.damage.slashing.")})`);
+      ctx.expect(strike.picker, `Steel Wind Strike: BLFX's own picker opens (${strike.picker})`);
+    }
+    for ( const id of ["thunderwave", "thunderous-smite", "gust-of-wind", "thorn-whip"] ) {
+      const r = await place("GM", id, { item: await lend(await find(id)), target: dummy.id, step: "effect" }, (id === "thorn-whip") ? 5 : 0);
+      if ( !r ) continue;
+      same(id, `${r.from} → ${r.to}, ${r.moves.length} move(s)`);
+      // Thorn Whip: BLFX pulls from the effect of its own copy of the spell only; told, not checked.
+      if ( id !== "thorn-whip" ) ctx.expect((r.moves.length === 1) && (r.to !== r.from), `${id}: BLFX moves the creature, once (${r.from} → ${r.to}, ${r.moves.length} move(s))`);
+    }
     const vine = await gm(`for ( const pack of game.packs.filter(p => (p.documentName === "Actor") && p.collection.startsWith("dnd")) ) {
         const e = pack.index.find(i => /grasping vine|liane/i.test((i.originalName ?? "") + " " + i.name)); if ( !e ) continue;
         const item = (await pack.getDocument(e._id)).items.find(i => i.system.identifier === "vine-attack"); if ( item ) return item.uuid; } return null;`);
-    const pulled = await place(await lend(vine), { target: dummy.id, step: "attack", away: 5 });
-    if ( pulled ) { said.push(`the vine's pulls: ${pulled.moves.length}`); ctx.expect(pulled.moves.length <= 1, `the vine: never pulled twice (${pulled.moves.length})`); }
-    await back();
-    const dog = await gm(`const pack = game.packs.get("dnd-monster-manual.actors"); const e = pack?.index.find(i => String(i.originalName ?? i.name).includes("Blink Dog")); if ( !e ) return null;
-      const actor = await game.actors.importFromCompendium(pack, e._id, { "ownership.default": 3 }, { renderSheet: false });
-      const [token] = await canvas.scene.createEmbeddedDocuments("Token", [(await actor.getTokenDocument({ x: args.x, y: args.y, hidden: false, actorLink: false, disposition: 1, elevation: 0 })).toObject()]);
-      return { actor: actor.id, token: token.id, item: token.actor.items.find(i => (i.type === "feat") && String(i.system.identifier ?? "").startsWith("teleport"))?.id ?? null };`, { x: start.x + (8 * g), y: start.y - (4 * g) });
-    if ( dog?.actor ) actors.push(dog.actor);
-    if ( !dog?.item ) ctx.log("        no Blink Dog in the installed books: not applicable");
-    else {
-      await pause(1500);
-      const r = await use({ token: dog.token, item: dog.item, to: null, aimWait: 6000, click: at(11, -4) });
-      if ( r ) {
-        said.push(`the Blink Dog's Teleport: ${r.steps.join(" → ")}, BLFX's picker ${r.picker ? "armed" : "no"}, ${r.moves.length} move(s)`);
-        ctx.expect(!jumps(r), `the Blink Dog: nothing waits for a jump of DAS · Core's (${jumps(r)})`);
-        ctx.expect(r.moves.length <= 1, `the Blink Dog: never moved twice (${r.moves.length})`);
-      }
+    const pulled = await place("GM", "the vine's attack", { item: await lend(vine), target: dummy.id, step: "attack" }, 5);
+    if ( pulled ) { same("the vine", `${pulled.moves.length} move(s), ends ${pulled.to}`); ctx.expect(pulled.moves.length === 1, `the vine: BLFX pulls the creature, once (${pulled.moves.length})`); }
+
+    const smite = await lend(await find("shining-smite")), shield = await lend(await find("fire-shield")), fount = await lend(await find("fount-of-moonlight"));
+    for ( const [side, label, args] of [["GM", "Shining Smite", { item: smite, target: dummy.id }], ["GM", "Fire Shield", { item: shield, target: mage.id, effectId: WARM }],
+      ["player", "Fire Shield", { item: shield, target: mage.id, effectId: WARM }], ["GM", "Fount of Moonlight", { item: fount, target: mage.id }]] ) {
+      const r = await place(side, label, { step: "effect", ...args });
+      if ( !r ) continue;
+      same(`${side} · ${label}`, r.light.join(" → "));
+      ctx.expect((r.light[1] !== r.light[0]) && (r.light.at(-1) === r.light[0]), `${side} · ${label}: BLFX writes the token's light, and puts it back at the end (${r.light.join(" → ")})`);
     }
-    for ( const line of said ) ctx.log(`    ${env.level} · ${line}`);
+    for ( const id of ["fly", "gaseous-form"] ) {
+      const r = await place("GM", id, { item: await lend(await find(id)), target: mage.id, step: "effect" });
+      if ( r ) { same(id, `mode ${r.mode}`); ctx.expect(r.mode === "fly", `${id}: BLFX switches the token to flying (${r.mode})`); }
+    }
+    const bond = await place("GM", "Warding Bond, then the bearer is hurt", { item: await lend(await find("warding-bond")), target: dummy.id, step: "damage" });
+    if ( bond ) {
+      const cards = bond.cards.filter(c => /same fate/i.test(c)).length;
+      same("Warding Bond", `${cards} card(s) of BLFX's`);
+      ctx.expect(cards === 1, `Warding Bond: BLFX posts its damage card, once (${cards})`);
+    }
+    const mirror = await lend(await find("mirror-image"));
+    for ( const side of ["GM", "player"] ) {
+      const r = await place(side, "Mirror Image, then a high die", { item: mirror, target: mage.id, step: "roll" });
+      if ( r ) { same(`${side} · Mirror Image`, `die ${r.roll}, ${r.left} of 3 left`); ctx.expect(r.left === 2, `${side} · Mirror Image: BLFX removes one duplicate (${r.left} of 3 left)`); }
+    }
+
+    const areas = await gm(`return { own: game.settings.storage.get("world").getSetting("${BLFX}.blfxDeleteTemplateAutoRec")?.value ?? null, read: game.settings.get("${BLFX}", "blfxDeleteTemplateAutoRec") };`);
+    ctx.log(`BLFX's deletion of areas: ${JSON.stringify(areas)} (0 all, 1 instantaneous, 2 none)`);
+    if ( env.guards && (areas.own === null) ) ctx.expect(areas.read === ((env.level === "assisted") ? 2 : 1), `BLFX's deletion of areas: the Core removes them from Assisted, BLFX below (${areas.read})`);
   }
 };

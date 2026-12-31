@@ -44,8 +44,9 @@ export function engineResolves() {
   const engine = game.modules.get(ENGINE_ID);
   if ( !engine?.active ) return false;
   try { if ( engine.api?.theater?.active?.() ) return false; } catch {}
+  // The level in force; an older Core only has the setting.
   let level = "full";
-  try { level = game.settings.get(ENGINE_ID, "automationLevel"); } catch {}
+  try { level = engine.api?.level?.() ?? game.settings.get(ENGINE_ID, "automationLevel"); } catch {}
   return level !== "essentials";
 }
 
@@ -65,41 +66,64 @@ function unanswered(question, err) {
 }
 
 /**
- * Will DAS · Core ask for the destination of this teleport and move the token itself (its setting "teleportPlanning" on this client; the
- * item's native "teleport" activity, or a teleport its content declares, `api.content.of(item).entry.teleport`)? Not for a use « without
- * DAS » nor during the Theatre of the Mind: the GM and the player move the token by hand.
+ * Is DAS · Core at this automation level at least? The level in force on this client (read once, when the page loads), not the setting: a
+ * level just chosen acts after the reload Foundry asks for. A Core too old to say: its full level.
  */
-export function engineAimsTeleport(item, activity) {
+const atLevel = (engine, min) => engine.api?.levelAtLeast?.(min) ?? true;
+
+/** Is this use left to the table by choice: « without DAS », or during the Theatre of the Mind? */
+const byHand = (engine, activity) => !!(engine.api?.theater?.active?.() || engine.api?.vanilla?.is?.(activity));
+
+/**
+ * Who moves the token of this teleport? "core": DAS · Core asks for the destination and moves it. "hand": it would, but this use is left to
+ * the table (« without DAS », Theatre of the Mind, an item on the « without DAS » list). "elsewhere": it does, but from another activity of
+ * the item; this one teleports nobody. Null: not DAS · Core — its aim is off on this
+ * client ("teleportPlanning"), or it has no rule for the item at its level. It aims a native "teleport" activity at every level, what its
+ * content declares (`api.content.of(item).entry.teleport`: the Player's Handbook) at the Full level only.
+ */
+export function engineTeleport(item, activity) {
   const engine = game.modules.get(ENGINE_ID);
-  if ( !engine?.active || !item ) return false;
+  if ( !engine?.active || !item ) return null;
   try {
-    if ( !game.settings.get(ENGINE_ID, "teleportPlanning") ) return false;
-    if ( engine.api?.theater?.active?.() || engine.api?.vanilla?.is?.(activity) ) return false;
-    if ( (activity?.type === "teleport") && (activity.range?.units === "self") ) return true;
-    const rule = engine.api?.content?.of?.(item)?.entry?.teleport;
-    return !!rule && (!rule.activity || (rule.activity === activity?.id));
-  } catch(err) { unanswered("does it aim a teleport?", err); return false; }
+    if ( !game.settings.get(ENGINE_ID, "teleportPlanning") ) return null;
+    if ( !((activity?.type === "teleport") && (activity.range?.units === "self")) ) {
+      if ( !atLevel(engine, "full") ) return null;
+      const content = engine.api?.content?.of?.(item);
+      if ( content?.withoutDas ) return "hand";
+      const rule = content?.entry?.teleport;
+      if ( !rule ) return null;
+      if ( rule.activity && (rule.activity !== activity?.id) ) return "elsewhere";
+    }
+    return byHand(engine, activity) ? "hand" : "core";
+  } catch(err) { unanswered("does it aim a teleport?", err); return null; }
+}
+
+/** The same question for the jump offered once the attacks of a use are resolved (Steel Wind Strike: `projectiles.teleportNear`). */
+export function engineTeleportAfterStrike(item, activity) {
+  const engine = game.modules.get(ENGINE_ID);
+  if ( !engine?.active || !item ) return null;
+  try {
+    if ( !atLevel(engine, "full") ) return null;
+    const content = engine.api?.content?.of?.(item);
+    if ( content?.withoutDas ) return "hand";
+    if ( !content?.entry?.projectiles?.teleportNear ) return null;
+    return byHand(engine, activity) ? "hand" : "core";
+  } catch(err) { unanswered("does it teleport after a strike?", err); return null; }
+}
+
+/** Is DAS · Core there, at its Full level: the one where it applies the rules of each item? */
+export function engineFull() {
+  const engine = game.modules.get(ENGINE_ID);
+  try { return !!engine?.active && atLevel(engine, "full"); }
+  catch(err) { unanswered("its level", err); return false; }
 }
 
 /**
- * Will DAS · Core offer, once the attacks of this use are resolved, to teleport its user (Steel Wind Strike)? That rule is of the item, so
- * of the Full level only; not for a use « without DAS », an item on that list, nor during the Theatre of the Mind.
- */
-export function engineTeleportsAfterStrike(item, activity) {
-  const engine = game.modules.get(ENGINE_ID);
-  if ( !engine?.active || !item ) return false;
-  try {
-    const { api } = engine;
-    if ( !(api?.levelAtLeast?.("full") ?? true) || !game.settings.get(ENGINE_ID, "teleportPlanning") ) return false;
-    return !api?.theater?.active?.() && !api?.vanilla?.is?.(activity) && !api?.content?.of?.(item)?.withoutDas;
-  } catch(err) { unanswered("does it teleport after a strike?", err); return false; }
-}
-
-/**
- * Does DAS · Core have a rule of this kind for this item (a key of its content: "light", "takesFlight"…)? For what it learnt to do lately: an
- * older Core does not, and nobody would do it. An item on the world's « without DAS » list counts as having it: the GM handles it by hand.
+ * Does DAS · Core apply a rule of this kind for this item now (a key of its content: "light", "triggers", "takesFlight"…)? Below its Full
+ * level it applies none. An item on the world's « without DAS » list counts as having it: the GM handles it by hand.
  */
 export function engineHasRule(item, rule) {
+  if ( !engineFull() ) return false;
   try {
     const content = game.modules.get(ENGINE_ID)?.api?.content?.of?.(item);
     return !!content?.withoutDas || !!content?.entry?.[rule];

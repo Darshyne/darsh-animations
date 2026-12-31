@@ -217,8 +217,9 @@ export default {
       const rule = await gm(`const i = canvas.scene.tokens.get(args.t).actor.items.get(args.i); return game.modules.get("dnd5e-combat").api.content.of(i)?.entry?.teleport ?? null;`, { t: mage.id, i: id });
       const r = await play("GM", { item: id, to: null, aim: !!rule, click: stray });
       ctx.log(`        DAS · Core's rule for its destination: ${JSON.stringify(rule)}`);
-      ctx.expect(!r.error && !r.picker && !r.moves.length, `${label}: BLFX does not act (picker ${r.picker}, ${r.moves?.length} move(s))`);
-      if ( !rule ) ctx.expect((r.effects ?? []).length > 0, `${label}: not aimed by DAS · Core, its departure is played at once`);
+      if ( rule ) ctx.expect(!r.error && !r.picker && !r.moves.length, `${label}: BLFX does not act (picker ${r.picker}, ${r.moves?.length} move(s))`);
+      // No rule in DAS · Core for this creature: BLFX's own macro does it, as before (owner's decision of 2026-12-31).
+      else ctx.expect(!r.error && !r.awaited?.length && (r.picker || (r.moves?.length === 1)), `${label}: not aimed by DAS · Core, BLFX's own picker opens, nothing waits here (picker ${r.picker}, ${r.moves?.length} move(s), ${r.awaited?.length})`);
     }
 
     if ( wanted("steel") ) {

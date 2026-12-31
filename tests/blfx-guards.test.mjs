@@ -261,16 +261,41 @@ describe("a teleport DAS · Core aims", () => {
 });
 
 describe("a teleport DAS · Core does not aim", () => {
-  it("not declared, or its aim switched off: departure at once, arrival at the next move of any kind", async () => {
-    for ( const off of [false, true] ) {
-      plays.length = 0;
-      planning = !off;
-      const token = tokenAt();
-      await misty(token, off ? {} : { item: { uuid: "Item.other", name: "Fey Step" } });
-      expect(effects().length).toBe(1);
-      move(token.document, "walk");
-      expect(effects().map(e => e.atLocation)).toEqual([{ x: 150, y: 150 }, { x: 650, y: 150 }]);
-    }
+  const back = async (extra, label) => {
+    plays.length = 0;
+    expect(await misty(tokenAt(), extra), label).toBe(false);
+    expect(plays, label).toEqual([]);
+    expect(awaitedTeleports(), label).toEqual([]);
+  };
+  it("no rule for this item, its aim off, or below the Full level: BLFX's macro does it, nothing waits here", async () => {
+    await back({ item: { uuid: "Item.other", name: "Fey Step" } }, "no rule");
+    planning = false;
+    await back({}, "aim off");
+    planning = true;
+    engine.api.levelAtLeast = min => min !== "full";
+    await back({}, "Assisted");
+  });
+  it("a native teleport activity is aimed at every level", async () => {
+    engine.api.levelAtLeast = () => false;
+    const token = tokenAt();
+    expect(await misty(token, { activity: { type: "teleport", range: { units: "self" } } })).toBe(true);
+    expect(awaitedTeleports()[0].blink).toBe(true);
+    move(token.document, "blink");
+    expect(effects().length).toBe(2);
+  });
+  it("DAS · Core teleports from another activity of the item: this one plays nothing and waits for nothing", async () => {
+    engine.api.content.of = () => ({ entry: { teleport: { distance: 30, activity: "b" } } });
+    expect(await misty(tokenAt())).toBe(true);
+    expect([plays, awaitedTeleports()]).toEqual([[], []]);
+    expect(await misty(tokenAt(), { activity: { id: "b", type: "utility" } })).toBe(true);
+    expect(awaitedTeleports().length).toBe(1);
+  });
+  it("the level is asked at each use", async () => {
+    let level = "assisted";
+    engine.api.levelAtLeast = () => level === "full";
+    expect(await misty(tokenAt())).toBe(false);
+    level = "full";
+    expect(await misty(tokenAt())).toBe(true);
   });
 });
 
@@ -321,6 +346,7 @@ describe("what BLFX did beside the image", () => {
   beforeEach(() => {
     const entry = name => ({ macro: vi.fn(async args => { macros[name] = args; }), defaultParams: { OWN: name } });
     for ( const k of Object.keys(macros) ) delete macros[k];
+    engine.api.content.of = () => ({ entry: { triggers: [{}], light: {}, duplicates: true } });
     engine.map = { dnd5e: { spell: { guidance: { afterActiveEffects: entry("effect") }, "thorn-whip": { afterAttack: entry("whip") } } } };
     vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map, loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
   });
@@ -484,7 +510,53 @@ describe("a creature sent by another (Balor), a demon that is no longer hidden",
   });
 });
 
+describe("every guard at every level of DAS · Core", () => {
+  // The key of its content that does each mechanic, read in DAS · Core's content/ on 2026-12-31. "full": no rule, a choice made for that level.
+  const EXPECTED = {
+    "spell.misty-step.afterItemUse": "teleport", "feat.fey-step.afterItemUse": "teleport", "feat.teleport.afterItemUse": "teleport", "spell.dimension-door.afterItemUse": "teleport",
+    "spell.steel-wind-strike.afterAttack": "projectiles",
+    "spell.thunderwave.afterActiveEffects": "triggers", "spell.thunderous-smite.afterActiveEffects": "triggers", "spell.gust-of-wind.afterActiveEffects": "triggers",
+    "spell.thorn-whip.afterActiveEffects": "triggers", "feat.vine-attack.afterAttack": "triggers",
+    "spell.shining-smite.afterActiveEffects": "light", "spell.fire-shield.afterActiveEffects": "light", "spell.fount-of-moonlight.afterActiveEffects": "light",
+    "spell.fly.afterActiveEffects": "takesFlight", "feat.fly.afterActiveEffects": "takesFlight", "spell.gaseous-form.afterActiveEffects": "takesFlight",
+    "feat.demonic-restoration.afterItemUse": "full", "feat.diabolical-restoration.afterItemUse": "full",
+    "spell.mirror-image.afterRollFormula": "duplicates", "spell.warding-bond.applyDamage": "triggers", "spell.warding-bond.afterActiveEffects": "triggers"
+  };
+  const all = Object.entries(BLFX_GUARDS).flatMap(([key, g]) => Object.keys(g.triggers).map(trigger => [key, trigger]));
+  let play;
+  beforeEach(async () => {
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => ({}), loadBlfxLegacy: async () => null, blfxLegacy: () => null }));
+    vi.resetModules();
+    play = (await import("../module/scripts/runtime/blfx-guards.mjs")).playGuarded;
+  });
+  const ask = (key, trigger) => play({ key, trigger, sourceToken: tokenAt(), targetTokens: [], item: { name: key }, activity: { id: "a", type: "utility" }, effect: { name: "x" } });
+  const core = (level, entry) => { engine.api = { levelAtLeast: min => (level === "full") || (min === "essentials") || (min === level), content: { of: () => ({ entry: (level === "full") ? entry : null }) } }; };
+  const ruleOf = rule => (rule === "projectiles") ? { projectiles: { teleportNear: { distance: 5 } } } : { [rule]: {} };
+
+  it("each guard has its rule", () => {
+    expect(all.map(g => g.join(".")).sort()).toEqual(Object.keys(EXPECTED).sort());
+  });
+  it("Essentials, Assisted: BLFX's macro does it; Full: only an image, if DAS · Core has that very rule", async () => {
+    for ( const [key, trigger] of all ) {
+      const rule = EXPECTED[`${key}.${trigger}`];
+      for ( const level of ["essentials", "assisted"] ) {
+        core(level, ruleOf(rule));
+        expect(await ask(key, trigger), `${key} ${level}`).toBe(false);
+      }
+      core("full", {});
+      expect(await ask(key, trigger), `${key}, no rule`).toBe(rule === "full");
+      core("full", ruleOf(rule));
+      expect(await ask(key, trigger), `${key}, ${rule}`).toBe(true);
+    }
+  });
+  it("the « without DAS » list below the Full level: BLFX as before", async () => {
+    engine.api = { levelAtLeast: () => false, content: { of: () => ({ withoutDas: true, entry: null }) } };
+    for ( const [key, trigger] of all ) expect(await ask(key, trigger), key).toBe(false);
+  });
+});
+
 describe("Steel Wind Strike", () => {
+  beforeEach(() => { engine.api.content.of = () => ({ entry: { projectiles: { teleportNear: { distance: 5 } } } }); });
   it("each attack on the creature of its own card, then the teleport when the token blinks", async () => {
     const token = tokenAt();
     const args = { key: "spell.steel-wind-strike", trigger: "afterAttack", sourceToken: token, item: { uuid: "Item.sws", name: "Steel Wind Strike" }, targetTokens: ["a", "b", "c"] };
@@ -495,21 +567,26 @@ describe("Steel Wind Strike", () => {
     expect(plays.length).toBe(3);
     expect(plays[2].filter(p => p.kind === "effect").length).toBe(2);
   });
-  it("where DAS · Core will not offer the teleport, the slash plays and nothing waits", async () => {
-    const args = { key: "spell.steel-wind-strike", trigger: "afterAttack", item: { uuid: "Item.sws", name: "Steel Wind Strike" }, targetTokens: ["a"], roll: { parent: { system: { targets: [{ token: "Token.a" }] } } } };
-    const cases = { "below the Full level": () => { engine.api.levelAtLeast = () => false; }, "its aim switched off": () => { planning = false; },
-      "Theatre of the Mind": () => { engine.api.theater = { active: () => true }; }, "used « without DAS »": () => { engine.api.vanilla = { is: () => true }; },
+  const STRIKE = { key: "spell.steel-wind-strike", trigger: "afterAttack", item: { uuid: "Item.sws", name: "Steel Wind Strike" }, targetTokens: ["a"], roll: { parent: { system: { targets: [{ token: "Token.a" }] } } } };
+  it("left to the table by choice: the slash plays and nothing waits", async () => {
+    const cases = { "Theatre of the Mind": () => { engine.api.theater = { active: () => true }; }, "used « without DAS »": () => { engine.api.vanilla = { is: () => true }; },
       "on the « without DAS » list": () => { engine.api.content = { of: () => ({ withoutDas: true, entry: null }) }; } };
     const { content } = engine.api;
     for ( const [label, set] of Object.entries(cases) ) {
-      engine.api = { content }; planning = true; plays.length = 0;
+      engine.api = { content }; plays.length = 0;
       set();
-      expect(await playGuarded({ ...args, sourceToken: tokenAt() }), label).toBe(true);
+      expect(await playGuarded({ ...STRIKE, sourceToken: tokenAt() }), label).toBe(true);
       expect(effects().length, label).toBe(2);
       expect(awaitedTeleports(), label).toEqual([]);
     }
-    engine.api = { content, levelAtLeast: min => min === "full" }; planning = true;
-    await playGuarded({ ...args, sourceToken: tokenAt() });
+  });
+  it("below the Full level, BLFX's macro does it; the aim of the other teleports does not concern it", async () => {
+    engine.api.levelAtLeast = () => false;
+    expect(await playGuarded({ ...STRIKE, sourceToken: tokenAt() })).toBe(false);
+    expect([plays, awaitedTeleports()]).toEqual([[], []]);
+    engine.api.levelAtLeast = () => true;
+    planning = false;
+    expect(await playGuarded({ ...STRIKE, sourceToken: tokenAt() })).toBe(true);
     expect(awaitedTeleports().length).toBe(1);
   });
 });

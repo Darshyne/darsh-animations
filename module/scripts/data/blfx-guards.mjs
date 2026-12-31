@@ -10,7 +10,12 @@
  *  - "teleport": `depart` where the token leaves, `arrive` where it lands, both once it has really moved.
  *    `mover: "any"`: the feature may send another creature than its user (Balor).
  *  - "strike": `line` from the caster to each creature attacked, `impact` on it; then `teleport`, as above, for the move that follows.
- * `needs`: the rule DAS · Core must have for the item (a key of its content); without it BLFX's own macro runs, which does the mechanic.
+ * BLFX's own macro runs, mechanic included, wherever DAS · Core does not do it now (owner's decision of 2026-12-31: below its Full level,
+ * "Boss Loot, as before"). A teleport and a strike ask who moves the token (adapter/engine.mjs); the others name their rule:
+ *  - `rule`: the key of DAS · Core's content that does the mechanic, applied at its Full level only; "full": it has none, the
+ *    choice made for that level is that nobody does it.
+ *  - `needs`: the same, for a rule recent enough to be missing at the Full level; a spell of the 2014 SRD keeps BLFX's former
+ *    images until then (runtime/blfx-guards.mjs, `playLegacy`).
  *  - "silent": BLFX's macro only acts, there is nothing to see: nothing is played.
  *  - "like": another entry of BLFX plays ("type.key.trigger", one that does not act: prive/docs/blfx-actions.md), with its own
  *    parameters, or with `params` in place of them; `variants`: `{ effects, params }` (more
@@ -35,7 +40,7 @@ const DUST = { file: "blfx.spell.template.circle.explosion3.dust.smoke.puff.colo
 
 /** The entry whose macro plays on whoever gets an effect, for as long as it lasts, and writes nothing. */
 const ON_EFFECT = "spell.guidance.afterActiveEffects";
-const SILENT = Object.freeze({ kind: "silent" });
+const PUSHES = Object.freeze({ kind: "silent", rule: "triggers" });
 const FLYING = Object.freeze({ kind: "flight", needs: "takesFlight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false },
   cast: [{ file: "blfx.spell.template.circle.emanating.aura9.loop.air_wind2.color1", scale: 1.85, sound: "blfx.sound.spell.cast.fly.1" }] });
 /** Fount of Moonlight's Blinded effect in the Player's Handbook. */
@@ -59,16 +64,16 @@ export const BLFX_GUARDS = Object.freeze({
     teleport: { depart: [DUST], arrive: [DUST] } } } },
 
   // Pushes and pulls: DAS · Core moves the creature (content/triggers.mjs and spell-rules.mjs there).
-  "spell.thunderwave": { name: "Thunderwave", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
-  "spell.thunderous-smite": { name: "Thunderous Smite", activities: ["Damage", "Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
-  "spell.gust-of-wind": { name: "Gust of Wind", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
-  "spell.thorn-whip": { name: "Thorn Whip", activities: ["Attack", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
-  "feat.vine-attack": { name: "Vine Attack", activities: ["Attack", "Use"], triggers: { afterAttack: { kind: "like", like: "spell.thorn-whip.afterAttack" } } },
+  "spell.thunderwave": { name: "Thunderwave", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: PUSHES } },
+  "spell.thunderous-smite": { name: "Thunderous Smite", activities: ["Damage", "Save", "Cast", "Use"], triggers: { afterActiveEffects: PUSHES } },
+  "spell.gust-of-wind": { name: "Gust of Wind", activities: ["Save", "Cast", "Use"], triggers: { afterActiveEffects: PUSHES } },
+  "spell.thorn-whip": { name: "Thorn Whip", activities: ["Attack", "Cast", "Use"], triggers: { afterActiveEffects: PUSHES } },
+  "feat.vine-attack": { name: "Vine Attack", activities: ["Attack", "Use"], triggers: { afterAttack: { kind: "like", rule: "triggers", like: "spell.thorn-whip.afterAttack" } } },
 
   // Lights: DAS · Core's effect carries the light (content/lights.mjs there). BLFX's end of the effect is kept: it only puts back a light
   // BLFX wrote itself, on an effect older than this guard.
-  "spell.shining-smite": { name: "Shining Smite", activities: ["Damage", "Cast", "Use"], triggers: { afterActiveEffects: SILENT } },
-  "spell.fire-shield": { name: "Fire Shield", activities: ["Cast", "Use", "Damage"], triggers: { afterActiveEffects: { kind: "like", like: ON_EFFECT,
+  "spell.shining-smite": { name: "Shining Smite", activities: ["Damage", "Cast", "Use"], triggers: { afterActiveEffects: { kind: "silent", rule: "light" } } },
+  "spell.fire-shield": { name: "Fire Shield", activities: ["Cast", "Use", "Damage"], triggers: { afterActiveEffects: { kind: "like", rule: "light", like: ON_EFFECT,
     params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.cast.fire.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.swirl1.fire1.yellow",
       WAIT_UNTIL_FINISHED1: -1100, SOUND_ENABLED3: true, SOUND3: "blfx.sound.misc.impact.fire1.3",
       ANIMATION3: "blfx.spell.melee.shield1.flame1.loop.orange", SCALE3: 5 },
@@ -92,17 +97,17 @@ export const BLFX_GUARDS = Object.freeze({
       ANIMATION3: "blfx.spell.template.circle.smoke2.mist2.storm2.color2", COLORMATRIX_HUE3: 90, BIND_ROTATION3: true } } } },
 
   // The demon or the devil is no longer hidden from the players: the GM does it, if it leaves (owner's decision of 2026-12-31).
-  "feat.demonic-restoration": { name: "Demonic Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", steps: [
+  "feat.demonic-restoration": { name: "Demonic Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", rule: "full", steps: [
     { file: "blfx.spell.template.circle.emanating.impact.liquid.splatter.ink1.color1", scale: 1.5, sound: "blfx.sound.misc.impact.liquid1.4" }] } } },
-  "feat.diabolical-restoration": { name: "Diabolical Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", steps: [
+  "feat.diabolical-restoration": { name: "Diabolical Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", rule: "full", steps: [
     { file: "blfx.spell.template.circle.smoke1.mist1.storm1.color1", scale: 2, sound: "blfx.sound.misc.spray1.1" }] } } },
 
   // The duplicate hit: DAS · Core rolls and removes it. BLFX's own duplicates around the token are left to it, they only play.
-  "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: SILENT } },
+  "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: { kind: "silent", rule: "duplicates" } } },
 
   // The damage shared: DAS · Core deals it to the caster. BLFX posted a card to apply by hand.
-  "spell.warding-bond": { name: "Warding Bond", activities: ["Cast", "Use"], triggers: { applyDamage: SILENT,
-    afterActiveEffects: { kind: "like", like: ON_EFFECT, params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.magic_light1.5", ENABLED1: true,
+  "spell.warding-bond": { name: "Warding Bond", activities: ["Cast", "Use"], triggers: { applyDamage: { kind: "silent", rule: "triggers" },
+    afterActiveEffects: { kind: "like", rule: "triggers", like: ON_EFFECT, params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.magic_light1.5", ENABLED1: true,
       ANIMATION1: "blfx.spell.cast.impact.holy_light2.color1", WAIT_UNTIL_FINISHED1: -1000, SOUND_ENABLED2: true,
       SOUND2: "blfx.sound.misc.impact.summon1.4", ENABLED2: true, ANIMATION2: "blfx.spell.range.beam.loop.sinusoidal1.color1", PERSIST2: true,
       SOUND_ENABLED3: true, SOUND3: "blfx.sound.spell.magic_light1.6", ANIMATION3: "blfx.spell.cast.impact.holy_light2.color1", SCALE3: 2,
