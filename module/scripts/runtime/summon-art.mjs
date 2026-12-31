@@ -16,7 +16,8 @@
  *    a world actor —, then, if there is more than one variant and the client setting `summonArtAsk` is on, a small window offers to
  *    choose another (ui/summon-art-window.mjs), « Comme la dernière invocation » first.
  *
- * BLFX does not change the token's image (its "After Summon" plays an appearance): the image is set with or without it.
+ * The image is set with or without BLFX, whose "After Summon" only plays an appearance — except for Bigby's Hand, where it then puts its
+ * own hand on the token and the actor, and keeps it (owner's decision, 2026-12-31).
  */
 
 import { MODULE_ID } from "./shared.mjs";

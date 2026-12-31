@@ -8,7 +8,8 @@
  *  4. The engine still drives the weapon: movement, then the weapon attacks the Target (the second weapon: concentration spell).
  *  5. World setting off → the compendium image stays. 6. JB2A removed from the "Summons" sources → same.
  *  7. Flaming Sphere, Bigby's Hand, Dancing Lights, Mage Hand, Mordenkainen's Sword → each takes its video. Bigby's Hand: BLFX's
- *     "After Summon" puts its own hand on the token, and keeps it (owner's decision, 2026-12-31); ours with BLFX's Auto-Rec off.
+ *     "After Summon" puts its own hand on the token, and keeps it (owner's decision, 2026-12-31); ours with BLFX's Auto-Rec off, for that
+ *     summon only: the others are played with it on.
  *  8. The token deleted while its window is open → the window closes by itself.
  * Without JB2A: not applicable.
  */
@@ -142,23 +143,27 @@ export default {
       ctx.restore(() => setAutoRec(autoRec));
       await setAutoRec(true);
       const [hand] = await summon(PHB("phbsplBigbysHand"), { x: p.x + grid, y: p.y + 4 * grid });
+      const blfxHand = s => /^modules\/blfx-assets.*\/Arcane_Hand[^/]*\.webm$/.test(s?.src ?? "");
       let shown = null;
-      for ( const until = Date.now() + 8000; hand && (Date.now() < until); await pause(300) ) {
-        shown = await tokenState(hand.id);
-        if ( /^modules\/blfx-assets/.test(shown?.src ?? "") ) break;
-      }
-      ctx.expect(/^modules\/blfx-assets.*\/Arcane_Hand[^/]*\.webm$/.test(shown?.src ?? ""), `Bigby's Hand, BLFX's Auto-Rec on: BLFX's own hand (${shown?.src})`);
+      for ( const until = Date.now() + 8000; hand && !blfxHand(shown) && (Date.now() < until); await pause(300) ) shown = await tokenState(hand.id);
+      // Kept: watched for 2 s more, and read once at the end; any other image stops the watch.
+      const seen = blfxHand(shown);
+      for ( const until = Date.now() + 2000; blfxHand(shown) && (Date.now() < until); ) { await pause(300); shown = await tokenState(hand.id); }
+      ctx.expect(seen, "Bigby's Hand, BLFX's Auto-Rec on: BLFX puts its own hand");
+      ctx.expect(seen && blfxHand(shown), `BLFX's hand is still there 2 s later (${shown?.src})`);
       await closeDialogs();
       if ( hand ) await ctx.call("delete-scene-object", { type: "Token", objectId: hand.id }).catch(() => {});
-      await setAutoRec(false);
     }
     let row = 1;
     for ( const [id, folder] of others ) {
+      const alone = (typeof autoRec === "boolean") && (id === "phbsplBigbysHand");
+      if ( alone ) await setAutoRec(false);
       const placed = await summon(PHB(id), { x: p.x + grid, y: p.y + (2 * row++) * grid });
       if ( id !== "phbsplMageHand00" ) await closeDialogs();
       const states = await Promise.all(placed.map(t => tokenState(t.id)));
       ctx.expect(states.length > 0 && states.every(s => new RegExp(`${folder}/.*\\.webm$`).test(s?.src ?? "") && s.http === 200),
         `${id} : ${states.length} token(s) en vidéo JB2A (${states.map(s => s?.src?.split("/").pop()).join(", ")})`);
+      if ( alone ) await setAutoRec(true);
       if ( id === "phbsplMageHand00" ) {
         const shown = (await dialogs()).length;
         for ( const t of placed ) await ctx.call("delete-scene-object", { type: "Token", objectId: t.id });
