@@ -102,7 +102,7 @@ export default {
       await clear();
     }
 
-    for ( const [pack, wanted, identifier, image] of [[MM, ["Blink Dog"], "teleport", "blink.1.gravity"], [PHB, ["Otherworldly Steed", "phbmobOtherworld"], "fey-step", "blink.1.gravity"]] ) {
+    for ( const [pack, wanted, identifier, image] of [[MM, ["Blink Dog"], "teleport", "blink.1.gravity"], [PHB, ["phbostFey0000000", "Otherworldly Steed"], "fey-step", "blink.1.gravity"]] ) {
       const c = await bring(pack, wanted, identifier, 8);
       if ( !c?.item ) continue;
       const up = await use({ token: c.token, item: c.item, to: null, aimWait: 6000, click: at(5, -4) });
