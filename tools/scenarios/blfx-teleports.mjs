@@ -7,8 +7,8 @@
  *  2. Misty Step confirmed: one move, to the space clicked, and the blink is played twice (where it left, where it landed).
  *  3. Dimension Door, the same: given up (its slot is DAS · Core's affair: told, not judged), then confirmed.
  *  4. GM and player — Misty Step just given under a name nobody knows, used at once: guarded all the same, on the client that uses it.
- *  5. GM only — the monsters' « Teleport » and the Fey Steed's « Fey Step »: no picker, no move by BLFX; what DAS · Core does with
- *     each is told.
+ *  5. GM only, features lent to the Mage — the Balor's « Teleport », a rule DAS · Core declares: given up, no picker, no move. The Fey Steed's
+ *     « Fey Step », a rule it reads in a creature's text only: on a character it has none, BLFX does it. On the creatures: blfx-creatures.
  *  6. GM only — Steel Wind Strike on two creatures: one attack for each, BLFX rolls none of its own.
  *  7. GM only — used « without DAS »: nobody moves the token, the departure plays at once, the arrival when it is moved by hand.
  *  8. GM only — Steel Wind Strike answered « stay », then another teleport (a homebrew one, no guard of its own): not the strike's dust.
@@ -116,11 +116,13 @@ export default {
     const to = at(...free[0]), stray = at(...free.at(-1));
 
     const count = (r, name) => (r.effects ?? []).filter(f => String(f ?? "").includes(name)).length;
+    const leftover = [];
     const play = async (side, args, ms=90000) => {
       await back();
       await pause(500);
       const all = { scene: sceneId, token: mage.id, ...args };
       const r = await ((side === "GM") ? long(USE, all, ms) : ctx.asPlayer(USE, all)).catch(err => ({ error: String(err?.message ?? err).slice(0, 300) }));
+      if ( r?.left?.length ) leftover.push(`${side}, ${r.activity}: ${r.left.join(", ")}`);
       if ( r?.error ) ctx.log(`        ${r.error}`);
       else ctx.log(`        ${r.user}, ${r.activity}: ${r.steps.join(" → ")} · use() ${r.returned ?? "pending"} · moves ${JSON.stringify(r.moves)} · BLFX's picker ${r.picker ? "ARMED" : "no"} · awaited ${r.awaited?.length ?? "-"} · played ${(r.effects ?? []).join(", ") || "nothing"} · cards ${r.cards.join(", ") || "none"}`);
       return r ?? { error: "no answer" };
@@ -207,7 +209,7 @@ export default {
       ctx.expect((r.slots?.spell4 - r.slotsAfter?.spell4) === 1, `Dimension Door with a passenger: one slot (${r.slots?.spell4} → ${r.slotsAfter?.spell4})`);
     }
 
-    if ( wanted("feature") ) for ( const [label, pack, creature, identifier] of [["the Balor's Teleport", "dnd-monster-manual.actors", "Balor", "teleport"], ["the Fey Steed's Fey Step", "dnd-players-handbook.actors", "Fey Steed", "fey-step"]] ) {
+    if ( wanted("feature") ) for ( const [label, pack, creature, identifier, ruled] of [["the Balor's Teleport", "dnd-monster-manual.actors", "Balor", "teleport", true], ["the Fey Steed's Fey Step", "dnd-players-handbook.actors", "Fey Steed", "fey-step", false]] ) {
       ctx.log(`--- GM · ${label}`);
       const uuid = await gm(`const pack = game.packs.get(args.pack); const e = pack?.index.find(i => i.name === args.creature || i.originalName === args.creature);
         return e ? (await pack.getDocument(e._id)).items.find(i => i.system.identifier === args.identifier)?.uuid ?? null : null;`, { pack, creature, identifier });
@@ -217,8 +219,9 @@ export default {
       const rule = await gm(`const i = canvas.scene.tokens.get(args.t).actor.items.get(args.i); return game.modules.get("dnd5e-combat").api.content.of(i)?.entry?.teleport ?? null;`, { t: mage.id, i: id });
       const r = await play("GM", { item: id, to: null, aim: !!rule, click: stray });
       ctx.log(`        DAS · Core's rule for its destination: ${JSON.stringify(rule)}`);
+      ctx.expect(!!rule === ruled, `${label}, on a character: DAS · Core ${ruled ? "has" : "has not"} a rule for its destination`);
       if ( rule ) ctx.expect(!r.error && !r.picker && !r.moves.length, `${label}: BLFX does not act (picker ${r.picker}, ${r.moves?.length} move(s))`);
-      // No rule in DAS · Core for this creature: BLFX's own macro does it, as before (owner's decision of 2026-12-31).
+      // No rule in DAS · Core for this item: BLFX's own macro does it, as before (owner's decision of 2026-12-31).
       else ctx.expect(!r.error && !r.awaited?.length && (r.picker || (r.moves?.length === 1)), `${label}: not aimed by DAS · Core, BLFX's own picker opens, nothing waits here (picker ${r.picker}, ${r.moves?.length} move(s), ${r.awaited?.length})`);
     }
 
@@ -263,5 +266,6 @@ export default {
     const end = await gm(WORLD);
     ctx.expect((end.filed === "{}") && !end.updates, `nothing was written in BLFX's settings (${end.filed.slice(0, 120)})`);
     await back();
+    ctx.expect(!leftover.length, `no window left open after a use (${leftover.join(" | ") || "none"})`);
   }
 };

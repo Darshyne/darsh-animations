@@ -8,7 +8,8 @@
  * click), `targets`, `settle` (ms after it), `right` (a right click there before giving up), `vanilla` (used « without DAS »), `hand` (then the
  * token is moved there by hand, as a drag does), `watch` (other tokens whose moves are told), `refused` (a space DAS · Core refuses, clicked
  * first: its window is answered « give up », the aim then opens again; `out.refusal`: what was seen).
- * Returns the moves of the caster, its slots, what Sequencer created on this client, and what was left open.
+ * Returns the moves of the caster, its slots, what Sequencer created on this client, and what was left open (`left`: the windows opened since
+ * and still there); `writes`: each movement mode and each light written on the token; `state`: the token once the use is over.
  */
 export const USE = String.raw`
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -66,8 +67,12 @@ canvas.tokens.setTargets(args.targets ?? []);
 await canvas.animatePan({ x: tok.center.x + (4 * canvas.grid.size), y: tok.center.y, scale: 0.4, duration: 0 });
 await pause(300);
 const known = new Set(game.messages.contents.map(m => m.id));
+const windows = () => [...foundry.applications.instances.values(), ...Object.values(ui.windows ?? {})].filter(a => a.rendered && (a.hasFrame ?? true));
+const former = new Set(windows());
 const place = () => tok.document._source.x + "," + tok.document._source.y;
-const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), uses: uses(), moves: [], steps: [] };
+const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), uses: uses(), moves: [], steps: [], writes: [] };
+const written = Hooks.on("updateToken", (doc, changes) => { if ( doc.id !== tok.id ) return;
+  if ( "movementAction" in changes ) out.writes.push("mode " + changes.movementAction); if ( "light" in changes ) out.writes.push("light " + JSON.stringify(changes.light)); });
 const moved = Hooks.on("moveToken", (doc, movement, _op, user) => { if ( args.watch?.includes(doc.id) ) (out.others ??= []).push(doc.name + " → " + doc._source.x + "," + doc._source.y); if ( doc.id === tok.id ) out.moves.push({ to: doc._source.x + "," + doc._source.y,
   action: movement.passed.waypoints.at(-1)?.action ?? null, by: user?.name ?? null }); });
 anim.startRecording();
@@ -122,13 +127,15 @@ try {
   // Those of tokens the scenario has deleted since are no longer of interest: they expire by themselves.
   out.awaited = anim.awaitedTeleports?.().filter(w => String(w.token).includes(".") ? fromUuidSync(w.token) : canvas.scene.tokens.has(w.token)) ?? null;
   if ( args.click ) { await click(args.click); out.steps.push("plain click"); await pause(args.settle ?? 4000); }
-} finally { Hooks.off("moveToken", moved); }
+} finally { Hooks.off("moveToken", moved); Hooks.off("updateToken", written); }
 const played = anim.stopRecording();
 out.effects = played.effects; out.sounds = played.sounds; out.places = played.places;
 out.after2 = place();
 out.slotsAfter = slots();
 out.usesAfter = uses();
 out.cards = game.messages.contents.filter(m => !known.has(m.id)).map(m => m.type);
+out.state = { mode: tok.document.movementAction, elevation: tok.document._source.elevation, light: tok.document.light.bright + "/" + tok.document.light.dim };
+out.left = windows().filter(a => !former.has(a)).map(a => String(a.title || a.constructor.name));
 out.crosshair = !!globalThis.Sequencer?.Crosshair && !!canvas.controls?.children?.some?.(c => /crosshair/i.test(c?.constructor?.name ?? ""));
 await disarm();
 canvas.tokens._cancelMovementPlanning?.();

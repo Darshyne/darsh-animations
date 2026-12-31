@@ -1,14 +1,18 @@
 /**
  * BLFX only animates, creatures of the Monster Manual and of the Player's Handbook with their own features (GM; « Arène des refus »):
  *  1. Demonic and Diabolical Restoration (Barlgura, Bearded or Barbed Devil…): the image plays, the token stays visible to the players.
- *  2. Blink Dog, Otherworldly Steed: the aim given up, nobody moves and nothing plays; confirmed, one jump, the images at the jump.
+ *  2. Blink Dog, Fey Steed with the Mage in its space: the aim given up, nobody moves and nothing plays; confirmed, one jump, the images at the
+ *     jump, once; the rider goes along once, without an image of its own.
  *  2b. Fey Spirit (Player's Handbook), GM and player: a space out of range refused by DAS · Core, given up — the token stays where it is, no
  *     image, the use given back; the same refusal, then a space in range: one jump there, the images once. (Before this module's guards BLFX's own
  *     picker took the refused click and moved the token there: defect seen by the Core's session on 2026-12-31.)
- *  3. Balor sending a willing demon: the images on the demon that jumps, none on the Balor, nothing left waiting.
+ *  3. Balor, itself then a willing demon: one jump, of the one chosen, its images once, nothing left waiting.
  *  4. BLFX's deletion of areas: "None" while DAS · Core resolves the actions, unless the GM chose a value himself.
- *  5. Fly and Mirror Image of the 2014 SRD, which BLFX animates from another table: their own images at the use, the token still walks.
- * 2 (the steed) and 3 need a Core that has these teleports: told « not applicable » otherwise.
+ *  5. The 2014 SRD, which BLFX animates from another table: Mirror Image keeps its images at the use; Fly, whose rule DAS · Core has, plays the
+ *     wind of the 2024 one, once, and the token still walks.
+ *  6. GM and player — Gaseous Form: made to fly once, by DAS · Core, the mist once; Fount of Moonlight: lit by DAS · Core's effect, nothing
+ *     written on the token, its images once. The spell over, all is as before.
+ * For the levels Full and Cinematic: DAS · Core has these rules there only (`contentOf`). Below, BLFX does it all (blfx-levels.mjs).
  */
 import { USE } from "../lib/blfx-teleport-page.mjs";
 
@@ -17,7 +21,7 @@ const MM = "dnd-monster-manual.actors", PHB = "dnd-players-handbook.actors";
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export default {
-  name: "BLFX only animates: demons stay visible, a creature's own teleport plays at the jump, on the one that jumps",
+  name: "BLFX only animates: demons stay visible, a creature's own teleport plays at the jump, on the one that jumps; flight and light are DAS · Core's",
   scene: "Arène des refus",
   players: true,
 
@@ -27,14 +31,19 @@ export default {
     if ( !env?.blfx || !env.anim || !env.sequencer ) { ctx.log("BLFX, Sequencer or darsh-animations inactive: not applicable"); return; }
     const { tokens, sceneId } = await ctx.scene();
     if ( !tokens.some(t => t.name === "Mage des refus") ) { ctx.log("the arena is missing: not applicable"); return; }
+    if ( !(await gm(`return game.modules.get("dnd5e-combat").api.levelAtLeast("full");`)) ) { ctx.log("below the Full level, BLFX does it: see blfx-levels, not applicable"); return; }
     const mage = await ctx.token("Mage des refus");
     const home = await ctx.position(mage);
     const g = await ctx.gridSize();
     const actors = [];
+    const put = (id, { x, y }) => gm(`await canvas.scene.tokens.get(args.id)?.update({ x: args.x, y: args.y }, { animate: false, teleport: true }); return true;`, { id, x, y });
+    const leftover = [];
+    const noted = (who, r) => { if ( r?.left?.length ) leftover.push(`${who}: ${r.left.join(", ")}`); return r; };
     const clear = () => gm(`const tokens = canvas.scene.tokens.filter(t => args.actors.includes(t.actorId)).map(t => t.id); if ( tokens.length ) await canvas.scene.deleteEmbeddedDocuments("Token", tokens);
       const gone = args.actors.filter(id => game.actors.has(id)); if ( gone.length ) await Actor.deleteDocuments(gone); return true;`, { actors });
     ctx.restore(async () => {
       await clear().catch(err => ctx.log(`restore: ${err.message}`));
+      await put(mage.id, home).catch(() => {});
       if ( env.paused ) await gm(`if ( !game.paused ) await game.togglePause(true, { broadcast: true }); return true;`).catch(() => {});
     });
     if ( env.paused ) await gm(`await game.togglePause(false, { broadcast: true }); return true;`);
@@ -83,7 +92,7 @@ export default {
         if ( !done ) continue;
         const r = done.r;
         ctx.log(r.error ? `        ${r.error}` : `        ${r.steps.join(" → ")} · moves ${JSON.stringify(r.moves)} · others ${(r.others ?? []).join(" | ") || "none"} · awaited ${r.awaited?.length} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
-        return r;
+        return noted("GM", r);
       }
       return { error: "no answer" };
     };
@@ -102,15 +111,25 @@ export default {
       await clear();
     }
 
-    for ( const [pack, wanted, identifier, image] of [[MM, ["Blink Dog"], "teleport", "blink.1.gravity"], [PHB, ["phbostFey0000000", "Otherworldly Steed"], "fey-step", "blink.1.gravity"]] ) {
-      const c = await bring(pack, wanted, identifier, 8);
+    // `images`: BLFX's blink, once where it lands for the monsters' feature, at both ends for the steed's. `ridden`: the Mage in its space.
+    for ( const { pack, wanted, identifier, images, cols, to, ridden } of [{ pack: MM, wanted: ["Blink Dog"], identifier: "teleport", images: 1, cols: 8, to: at(5, -4) },
+      { pack: PHB, wanted: ["phbostFey0000000"], identifier: "fey-step", images: 2, cols: 12, to: at(6, -3), ridden: true }] ) {
+      const c = await bring(pack, wanted, identifier, cols);
       if ( !c?.item ) continue;
-      const up = await use({ token: c.token, item: c.item, to: null, aimWait: 6000, click: at(5, -4) });
-      if ( !up.steps?.includes("destination asked") ) { ctx.log("        DAS · Core does not aim it yet: not applicable"); await clear(); continue; }
-      ctx.expect(!up.moves.length && !up.picker && !up.effects?.some(f => String(f).includes("blink.1")) && !up.awaited?.length, `${c.name} given up: nobody moves, nothing plays, nothing left waiting (${up.moves.length}, ${up.awaited?.length})`);
-      const r = await use({ token: c.token, item: c.item, to: at(5, -4), aimWait: 6000, click: at(12, -1) });
+      const watch = ridden ? [mage.id] : [];
+      const seat = { x: home.x + (cols * g), y: home.y - (4 * g) };
+      if ( ridden ) await put(mage.id, seat);
+      const up = await use({ token: c.token, item: c.item, to: null, aimWait: 6000, click: to, watch });
+      if ( !ctx.expect(!!up.steps?.includes("destination asked"), `${c.name}: DAS · Core asks for the destination (${up.error ?? up.steps})`) ) { await clear(); await put(mage.id, home); continue; }
+      ctx.expect(!up.moves.length && !up.others?.length && !up.picker && !up.effects?.some(f => String(f).includes("blink.1")) && !up.awaited?.length, `${c.name} given up: nobody moves, nothing plays, nothing left waiting (${up.moves.length}, ${up.awaited?.length})`);
+      const r = await use({ token: c.token, item: c.item, to, aimWait: 6000, click: at(12, -1), watch });
       ctx.expect((r.moves?.length === 1) && !r.picker, `${c.name} confirmed: one jump (${r.moves?.length})`);
-      ctx.expect(played(r, image) >= 1 && !r.awaited?.length, `${c.name} confirmed: the images at the jump (${played(r, image)})`);
+      ctx.expect((played(r, "blink.1.gravity") === images) && !r.awaited?.length, `${c.name} confirmed: the images at the jump, once (${played(r, "blink.1.gravity")} for ${images})`);
+      if ( ridden ) {
+        const [x, y] = String(r.after2).split(",").map(Number), rider = await ctx.position(mage);
+        ctx.expect((r.others?.length === 1) && (rider.x === x) && (rider.y === y), `${c.name}: its rider goes along, once, at the same place on it (${(r.others ?? []).join(" | ")}; the steed ${r.after2})`);
+        await put(mage.id, home);
+      }
       await clear();
     }
 
@@ -121,7 +140,7 @@ export default {
         if ( side === "GM" ) return use(args);
         const r = await ctx.asPlayer(USE, { scene: sceneId, ...args }).catch(err => ({ error: String(err?.message ?? err).slice(0, 300) }));
         ctx.log(r?.error ? `        ${r.error}` : `        ${r.user}: ${r.steps.join(" → ")} · moves ${JSON.stringify(r.moves)} · awaited ${r.awaited?.length} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
-        return r ?? { error: "no answer" };
+        return noted("player", r) ?? { error: "no answer" };
       };
       const who = `${side} · ${c.name}`, far = at(0, -4);
       const no = await act({ token: c.token, item: c.item, refused: far, to: null, aimWait: 8000, click: far });
@@ -138,31 +157,57 @@ export default {
       await clear();
     }
 
-    for ( const [id, name, seen] of [["yfbK8gZqESlaoY5t", "Fly", r => (r.sounds ?? []).filter(f => String(f ?? "").includes("cast.fly.2")).length === 1],
+    for ( const [id, name, seen] of [["yfbK8gZqESlaoY5t", "Fly", r => (played(r, "air_wind2") === 1) && !(r.sounds ?? []).some(f => String(f ?? "").includes("cast.fly.2"))],
       ["X4c8xCkmF8U9HUMz", "Mirror Image", r => (r.effects ?? []).length === 3]] ) {
       const item = await gm(`const pack = game.packs.get("dnd5e.spells"); if ( !pack?.index.has(args.id) ) return null;
         const actor = canvas.scene.tokens.get(args.mage).actor; const data = game.items.fromCompendium(await pack.getDocument(args.id)); data.system.prepared = 1; data.system.method = "atwill";
         const [made] = await actor.createEmbeddedDocuments("Item", [data]); return { id: made.id, source: made.system.source?.slug };`, { id, mage: mage.id });
       if ( !item ) { ctx.log(`${name} of the 2014 SRD: not there, not applicable`); continue; }
       ctx.log(`--- ${name} of the 2014 SRD (source ${item.source})`);
-      const r = await use({ token: mage.id, item: item.id, aim: false, wait: 7000, targets: [mage.id] });
+      const r = await use({ token: mage.id, item: item.id, aim: false, wait: 12000, targets: [mage.id] });
       const mode = await gm(`const t = canvas.scene.tokens.get(args.mage); const mode = t.movementAction; const a = t.actor;
         const gone = a.effects.filter(e => String(e.origin ?? "").includes(args.item) || String(e.system?.origin?.item ?? "").includes(args.item)).map(e => e.id); if ( gone.length ) await a.deleteEmbeddedDocuments("ActiveEffect", gone);
         for ( const e of [...(a.concentration?.effects ?? [])] ) await a.endConcentration(e); await a.items.get(args.item)?.delete(); await Sequencer.EffectManager.endEffects({ object: canvas.tokens.get(args.mage) }); return mode;`, { mage: mage.id, item: item.id });
-      ctx.expect(!r.error && seen(r), `${name} of the 2014 SRD: BLFX's own images at the use (${(r.effects ?? []).length} image(s); ${(r.sounds ?? []).join(", ")})`);
-      ctx.expect(mode !== "fly", `${name} of the 2014 SRD: BLFX does not switch the token to flying (${mode})`);
+      ctx.expect(!r.error && seen(r), `${name} of the 2014 SRD: its images, once (${(r.effects ?? []).length} image(s); ${(r.sounds ?? []).join(", ")})`);
+      ctx.expect(mode !== "fly", `${name} of the 2014 SRD: nobody switches the token to flying (${mode})`);
     }
 
-    const balor = await bring(MM, ["Balor"], "teleport", 12);
-    const friend = balor?.item ? await bring(MM, ["Quasit"], null, 11) : null;
-    if ( friend?.token ) {
-      const r = await use({ token: balor.token, item: balor.item, watch: [friend.token], to: at(7, -3), aimWait: 12000, click: at(5, -4) }, friend.name);
-      if ( !r.others?.length ) ctx.log("        DAS · Core sends nobody else yet: not applicable");
-      else {
-        ctx.expect(!r.moves.length && (r.others.length === 1), `Balor: the demon jumps once, the Balor stays (${r.others.join(" | ")}; ${r.moves.length})`);
-        const spots = (r.places ?? []).filter(p => p);
-        ctx.expect((played(r, "emanating.aura2") === 1) && (played(r, "blink.1.gravity") === 1) && !r.awaited?.length, `Balor: the images of the jump, once, nothing left waiting (${(r.effects ?? []).join(", ")}; ${JSON.stringify(spots).slice(0, 200)})`);
-      }
+    for ( const [uuid, name, images, over] of [
+      ["Compendium.dnd-players-handbook.spells.Item.phbsplGaseousFor", "Gaseous Form", ["flash_rays1.color2", "smoke2.mist2.storm2"], { mode: "fly", elevation: 5, light: "0/0", writes: "mode fly", moves: "displace" }],
+      ["Compendium.dnd-players-handbook.spells.Item.phbsplFountofMoo", "Fount of Moonlight", ["circles1.energy1.blue", "moonlight.1.loop"], { mode: "walk", elevation: 0, light: "20/40", writes: "", moves: "" }]
+    ] ) for ( const side of ["GM", "player"] ) {
+      const item = await gm(`const doc = await fromUuid(args.uuid); if ( !doc ) return null; const actor = canvas.scene.tokens.get(args.mage).actor; const data = game.items.fromCompendium(doc);
+        data.system.prepared = 1; data.system.method = "atwill"; const t = canvas.scene.tokens.get(args.mage);
+        return { id: (await actor.createEmbeddedDocuments("Item", [data]))[0].id, mode: t.movementAction, elevation: t._source.elevation, light: t.light.bright + "/" + t.light.dim };`, { uuid, mage: mage.id });
+      if ( !item ) { ctx.log(`${name}: not installed, not applicable`); break; }
+      ctx.log(`--- ${side} · ${name}`);
+      const args = { scene: sceneId, token: mage.id, item: item.id, aim: false, wait: 12000, targets: [mage.id] };
+      const r = (side === "GM") ? await use(args) : noted("player", await ctx.asPlayer(USE, args).catch(err => ({ error: String(err?.message ?? err).slice(0, 300) })));
+      if ( side === "player" ) ctx.log(r?.error ? `        ${r.error}` : `        ${r.user}: ${r.steps.join(" → ")} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
+      const end = await gm(`const t = canvas.scene.tokens.get(args.mage), a = t.actor; for ( const e of [...a.concentration.effects] ) await a.endConcentration(e);
+        await new Promise(r => setTimeout(r, 4000)); const left = a.effects.filter(e => String(e.system?.origin?.item ?? e.origin ?? "").includes(args.item)).map(e => e.id);
+        const out = { mode: t.movementAction, elevation: t._source.elevation, light: t.light.bright + "/" + t.light.dim, effects: left.length,
+          playing: Sequencer.EffectManager.getEffects({ object: t.object }).map(e => String(e.data?.file)).filter(f => args.images.some(i => f.includes(i))).length };
+        if ( left.length ) await a.deleteEmbeddedDocuments("ActiveEffect", left); await a.items.get(args.item)?.delete(); return out;`, { mage: mage.id, item: item.id, images });
+      if ( !ctx.expect(!!r && !r.error, `${side} · ${name}: played`) ) continue;
+      const told = JSON.stringify({ ...r.state, writes: r.writes, moves: r.moves.map(m => m.action) });
+      ctx.expect((r.state.mode === over.mode) && (r.state.elevation === over.elevation) && (r.state.light === over.light), `${side} · ${name}: what DAS · Core does (${told})`);
+      ctx.expect((r.writes.join() === over.writes) && (r.moves.map(m => m.action).join() === over.moves) && (r.from === r.after2), `${side} · ${name}: done once, nothing else written on the token (${told})`);
+      ctx.expect(images.every(i => played(r, i) === 1), `${side} · ${name}: BLFX's images, once each (${images.map(i => played(r, i)).join(", ")})`);
+      ctx.expect((end.mode === item.mode) && (end.elevation === item.elevation) && (end.light === item.light) && !end.effects && !end.playing, `${side} · ${name} over: as before, no image left (${JSON.stringify(end)})`);
     }
+
+    for ( const chosen of ["itself", "a demon"] ) {
+      const balor = await bring(MM, ["Balor"], "teleport", 12);
+      const friend = balor?.item ? await bring(MM, ["Quasit"], null, 11) : null;
+      if ( !friend?.token ) break;
+      const itself = chosen === "itself";
+      const r = await use({ token: balor.token, item: balor.item, watch: [friend.token], to: itself ? at(6, -3) : at(7, -3), aimWait: 12000, click: at(5, -1) }, itself ? balor.name : friend.name);
+      ctx.expect(!!r.steps?.includes("destination asked"), `Balor, ${chosen}: DAS · Core asks who, then where (${r.error ?? r.steps})`);
+      ctx.expect((r.moves?.length === (itself ? 1 : 0)) && ((r.others ?? []).length === (itself ? 0 : 1)) && !r.picker, `Balor, ${chosen}: one jump, nobody else, no picker (Balor ${r.moves?.length}; ${(r.others ?? []).join(" | ") || "nobody else"})`);
+      ctx.expect((played(r, "emanating.aura2") === 1) && (played(r, "blink.1.gravity") === 1) && !r.awaited?.length, `Balor, ${chosen}: the images of the jump, once, nothing left waiting (${(r.effects ?? []).join(", ")}; ${JSON.stringify((r.places ?? []).filter(p => p)).slice(0, 200)})`);
+      await clear();
+    }
+    ctx.expect(!leftover.length, `no window left open after a use (${leftover.join(" | ") || "none"})`);
   }
 };
