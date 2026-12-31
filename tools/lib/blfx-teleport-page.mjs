@@ -6,7 +6,8 @@
  * `args`: `scene`, `token`, `item`, `slot` ("spell2"…, or null), `to` (where to click while a destination is asked, null: Escape),
  * `aim` (false: no destination is expected, nothing is waited for), `aimWait` (ms, for an aim that comes after attacks), `click` (the plain
  * click), `targets`, `settle` (ms after it), `right` (a right click there before giving up), `vanilla` (used « without DAS »), `hand` (then the
- * token is moved there by hand, as a drag does), `watch` (other tokens whose moves are told).
+ * token is moved there by hand, as a drag does), `watch` (other tokens whose moves are told), `refused` (a space DAS · Core refuses, clicked
+ * first: its window is answered « give up », the aim then opens again; `out.refusal`: what was seen).
  * Returns the moves of the caster, its slots, what Sequencer created on this client, and what was left open.
  */
 export const USE = String.raw`
@@ -45,6 +46,18 @@ const press = async key => {
 // A picker of BLFX's own: its right click handler, put on the view itself.
 const picker = () => (typeof view.oncontextmenu === "function") && !canvas.tokens._placementContext;
 const disarm = async () => { if ( picker() ) await Promise.race([Promise.resolve(view.oncontextmenu(new MouseEvent("contextmenu", { cancelable: true }))).catch(() => null), pause(1500)]); };
+// The window of a refusal: the one with both « do it anyway » and « give up ». Answered as a click on « give up ».
+const refusal = () => {
+  for ( const app of foundry.applications.instances.values() ) {
+    const buttons = [...(app.element?.querySelectorAll?.("button") ?? [])];
+    const text = b => (b.textContent ?? "").trim();
+    if ( !buttons.some(b => /anyway|quand m[eê]me/i.test(text(b))) ) continue;
+    const no = buttons.find(b => /give up|renoncer|cancel|annuler/i.test(text(b)));
+    if ( no ) return { title: app.title, no };
+  }
+  return null;
+};
+const uses = () => item.system.uses?.spent ?? null;
 const slots = () => Object.fromEntries(Object.entries(actor.system.spells ?? {}).filter(([, s]) => s?.max).map(([k, s]) => [k, s.value]));
 await disarm();
 canvas.tokens._cancelMovementPlanning?.();
@@ -54,7 +67,7 @@ await canvas.animatePan({ x: tok.center.x + (4 * canvas.grid.size), y: tok.cente
 await pause(300);
 const known = new Set(game.messages.contents.map(m => m.id));
 const place = () => tok.document._source.x + "," + tok.document._source.y;
-const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), moves: [], steps: [] };
+const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), uses: uses(), moves: [], steps: [] };
 const moved = Hooks.on("moveToken", (doc, movement, _op, user) => { if ( args.watch?.includes(doc.id) ) (out.others ??= []).push(doc.name + " → " + doc._source.x + "," + doc._source.y); if ( doc.id === tok.id ) out.moves.push({ to: doc._source.x + "," + doc._source.y,
   action: movement.passed.waypoints.at(-1)?.action ?? null, by: user?.name ?? null }); });
 anim.startRecording();
@@ -69,6 +82,17 @@ try {
     for ( const stop = Date.now() + (args.aimWait ?? 12000); !aiming() && (Date.now() < stop); ) await pause(150);
     out.steps.push(aiming() ? "destination asked" : "no destination asked");
     await pause(900);
+    if ( args.refused ) {
+      await click(args.refused);
+      let seen = null;
+      for ( const stop = Date.now() + 8000; !(seen = refusal()) && (Date.now() < stop); ) await pause(150);
+      out.refusal = { window: seen?.title ?? null, moves: out.moves.length, place: place() };
+      out.steps.push(seen ? "refused, given up" : "NOT refused");
+      seen?.no.click();
+      for ( const stop = Date.now() + 6000; !aiming() && (Date.now() < stop); ) await pause(150);
+      out.steps.push(aiming() ? "destination asked again" : "not asked again");
+      await pause(900);
+    }
     if ( args.to ) { await click(args.to); out.steps.push("destination clicked"); }
     else {
       if ( args.right ) {
@@ -97,6 +121,7 @@ const played = anim.stopRecording();
 out.effects = played.effects; out.sounds = played.sounds; out.places = played.places;
 out.after2 = place();
 out.slotsAfter = slots();
+out.usesAfter = uses();
 out.cards = game.messages.contents.filter(m => !known.has(m.id)).map(m => m.type);
 out.crosshair = !!globalThis.Sequencer?.Crosshair && !!canvas.controls?.children?.some?.(c => /crosshair/i.test(c?.constructor?.name ?? ""));
 await disarm();

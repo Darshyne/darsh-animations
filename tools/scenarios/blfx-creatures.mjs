@@ -2,6 +2,9 @@
  * BLFX only animates, creatures of the Monster Manual and of the Player's Handbook with their own features (GM; « Arène des refus »):
  *  1. Demonic and Diabolical Restoration (Barlgura, Bearded or Barbed Devil…): the image plays, the token stays visible to the players.
  *  2. Blink Dog, Otherworldly Steed: the aim given up, nobody moves and nothing plays; confirmed, one jump, the images at the jump.
+ *  2b. Fey Spirit (Player's Handbook), GM and player: a space out of range refused by DAS · Core, given up — the token stays where it is, no
+ *     image, the use given back; the same refusal, then a space in range: one jump there, the images once. (Before this module's guards BLFX's own
+ *     picker took the refused click and moved the token there: defect seen by the Core's session on 2026-12-31.)
  *  3. Balor sending a willing demon: the images on the demon that jumps, none on the Balor, nothing left waiting.
  *  4. BLFX's deletion of areas: "None" while DAS · Core resolves the actions, unless the GM chose a value himself.
  * 2 (the steed) and 3 need a Core that has these teleports: told « not applicable » otherwise.
@@ -15,6 +18,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export default {
   name: "BLFX only animates: demons stay visible, a creature's own teleport plays at the jump, on the one that jumps",
   scene: "Arène des refus",
+  players: true,
 
   async run(ctx) {
     const gm = async (code, args={}, waitMs=25000) => (await ctx.call("run-script", { code, args, waitMs }))?.result;
@@ -48,11 +52,11 @@ export default {
       const c = await gm(`const pack = game.packs.get(args.pack); if ( !pack ) return null;
         let doc = null;
         for ( const name of args.wanted ) { const e = pack.index.find(i => String(i.originalName ?? i.name).includes(name) || i._id.toLowerCase().includes(name.toLowerCase().replace(/ /g, ""))); if ( !e ) continue;
-          const found = await pack.getDocument(e._id); if ( !args.identifier || found.items.some(i => (i.type === "feat") && (i.system.identifier === args.identifier)) ) { doc = found; break; } }
+          const found = await pack.getDocument(e._id); if ( !args.identifier || found.items.some(i => (i.type === "feat") && String(i.system.identifier ?? "").startsWith(args.identifier)) ) { doc = found; break; } }
         if ( !doc ) return null;
         const actor = await game.actors.importFromCompendium(pack, doc.id, { "ownership.default": 3 }, { renderSheet: false });
         const [token] = await canvas.scene.createEmbeddedDocuments("Token", [(await actor.getTokenDocument({ x: args.x, y: args.y, hidden: false, actorLink: false, disposition: 1, elevation: 0 })).toObject()]);
-        const item = token.actor.items.find(i => (i.type === "feat") && (i.system.identifier === args.identifier));
+        const item = args.identifier ? token.actor.items.find(i => (i.type === "feat") && String(i.system.identifier ?? "").startsWith(args.identifier)) : null;
         const content = item ? game.modules.get("dnd5e-combat").api.content.of(item)?.entry : null;
         return { actor: actor.id, token: token.id, name: token.name, item: item?.id ?? null, itemName: item?.name, rule: content?.teleport ?? null,
           activities: (item?.system.activities?.contents ?? []).map(a => a.name + " (" + a.type + ")") };`,
@@ -104,6 +108,29 @@ export default {
       const r = await use({ token: c.token, item: c.item, to: at(5, -4), aimWait: 6000, click: at(12, -1) });
       ctx.expect((r.moves?.length === 1) && !r.picker, `${c.name} confirmed: one jump (${r.moves?.length})`);
       ctx.expect(played(r, image) >= 1 && !r.awaited?.length, `${c.name} confirmed: the images at the jump (${played(r, image)})`);
+      await clear();
+    }
+
+    for ( const side of ["GM", "player"] ) {
+      const c = await bring(PHB, ["phbmobFeySpirit0"], "fey-step", 8);
+      if ( !c?.item ) break;
+      const act = async args => {
+        if ( side === "GM" ) return use(args);
+        const r = await ctx.asPlayer(USE, { scene: sceneId, ...args }).catch(err => ({ error: String(err?.message ?? err).slice(0, 300) }));
+        ctx.log(r?.error ? `        ${r.error}` : `        ${r.user}: ${r.steps.join(" → ")} · moves ${JSON.stringify(r.moves)} · awaited ${r.awaited?.length} · played ${(r.effects ?? []).join(", ") || "nothing"}`);
+        return r ?? { error: "no answer" };
+      };
+      const who = `${side} · ${c.name}`, far = at(0, -4);
+      const no = await act({ token: c.token, item: c.item, refused: far, to: null, aimWait: 8000, click: far });
+      if ( !no.steps?.includes("destination asked") ) { ctx.expect(false, `${who}: DAS · Core asks for the destination (${no.error ?? no.steps})`); await clear(); continue; }
+      ctx.expect(!!no.refusal?.window, `${who}: 8 squares away, out of range — refused by DAS · Core (« ${no.refusal?.window} »)`);
+      ctx.expect(!no.moves.length && (no.after2 === no.from) && !no.picker, `${who} refused, given up, then a click there: the token stays where it is (${no.from} → ${no.after2}; ${no.moves.length} move(s))`);
+      ctx.expect(!played(no, "blink.1") && !no.awaited?.length, `${who} refused: no image, nothing left waiting (${played(no, "blink.1")}, ${no.awaited?.length})`);
+      ctx.expect(!no.cards.length && (no.uses === no.usesAfter), `${who} refused, given up: the use is given back (cards ${no.cards.join(", ") || "none"}; uses ${no.uses} → ${no.usesAfter})`);
+      const yes = await act({ token: c.token, item: c.item, refused: far, to: at(5, -4), aimWait: 8000, click: at(12, -1) });
+      const goal = `${home.x + (5 * g)},${home.y - (4 * g)}`;
+      ctx.expect(!!yes.refusal?.window && (yes.moves?.length === 1) && (yes.after2 === goal), `${who} refused, then a space in range: one jump, there (${yes.moves?.length}, ${yes.after2} for ${goal})`);
+      ctx.expect((played(yes, "blink.1") === 2) && !yes.awaited?.length, `${who} refused, then a space in range: the images once, where it left and where it landed (${played(yes, "blink.1")}, ${yes.awaited?.length})`);
       await clear();
     }
 
