@@ -87,7 +87,7 @@ async function playLike({ like, params=null, variants=[] }, scope) {
   if ( !(anim?.macro instanceof Function) ) return void log(`BLFX animation "${like}" not found: nothing played`);
   // The effect on the creature is a copy: the item's own effect of the same name tells which one it is.
   const placed = scope.effect ? scope.item?.effects?.find(e => e.name === scope.effect.name)?.id : null;
-  const more = variants.find(v => v.effect === placed)?.params;
+  const more = variants.find(v => v.effects.includes(placed))?.params;
   await anim.macro({ ...scope, ...(params ?? anim.defaultParams ?? {}), ...more });
 }
 

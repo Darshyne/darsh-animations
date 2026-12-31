@@ -287,6 +287,10 @@ describe("what BLFX did beside the image", () => {
     expect(macros.effect.OWN).toBeUndefined();
     await cast("Bouclier froid");
     expect(macros.effect.COLORMATRIX_HUE3).toBe(170);
+    delete macros.effect;
+    item.effects[0].id = "UUXwEKSPX4nYfDzo";   // the SRD 2014 spell
+    await cast("Bouclier froid");
+    expect(macros.effect.COLORMATRIX_HUE3).toBe(170);
   });
 });
 

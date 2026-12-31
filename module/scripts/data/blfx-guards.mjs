@@ -11,7 +11,8 @@
  *  - "strike": `line` from the caster to each creature attacked, `impact` on it; then `teleport`, as above, for the move that follows.
  *  - "silent": BLFX's macro only acts, there is nothing to see: nothing is played.
  *  - "like": another entry of BLFX plays ("type.key.trigger", one that does not act: prive/docs/blfx-actions.md), with its own
- *    parameters, or with `params` in place of them; `variants`: `{ effect, params }`, more parameters when the effect placed is this one of the item (its id in the book's item).
+ *    parameters, or with `params` in place of them; `variants`: `{ effects, params }`, more
+ *    parameters when the effect placed is one of these (their ids in the items of the books).
  * A step: `{ file, scale (times the token's size), sound, delay, hue, facing }` — `facing`: this file looks along +y or -y (90 / -90),
  * turned toward the other end of the teleport.
  */
@@ -62,7 +63,8 @@ export const BLFX_GUARDS = Object.freeze({
     params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.cast.fire.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.swirl1.fire1.yellow",
       WAIT_UNTIL_FINISHED1: -1100, SOUND_ENABLED3: true, SOUND3: "blfx.sound.misc.impact.fire1.3",
       ANIMATION3: "blfx.spell.melee.shield1.flame1.loop.orange", SCALE3: 5 },
-    variants: [{ effect: "CMEUOmIT16kjGT5J", params: { COLORMATRIX_HUE1: 170, COLORMATRIX_HUE3: 170, MIRRORX3: true } }] } } },
+    // Chill Shield: the Player's Handbook and the SRD 2024, then the SRD 2014.
+    variants: [{ effects: ["CMEUOmIT16kjGT5J", "UUXwEKSPX4nYfDzo"], params: { COLORMATRIX_HUE1: 170, COLORMATRIX_HUE3: 170, MIRRORX3: true } }] } } },
 
   // The duplicate hit: DAS · Core rolls and removes it. BLFX's own duplicates around the token are left to it, they only play.
   "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: SILENT } },
