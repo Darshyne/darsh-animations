@@ -107,5 +107,5 @@ out.awaited = anim.awaitedTeleports?.().filter(w => fromUuidSync(w.token)) ?? nu
 const rec = anim.stopRecording();
 out.effects = rec.effects; out.sounds = rec.sounds;
 out.to = place();
-out.cards = game.messages.contents.filter(m => !known.has(m.id)).map(m => (m.flavor ?? "").replace(/<[^>]+>/g, "").slice(0, 60) || m.type);
+out.cards = game.messages.contents.filter(m => !known.has(m.id)).map(m => (m.flavor ?? "").replace(/<[^>]+>/g, "").slice(0, 200) || m.type);
 return out;`;
