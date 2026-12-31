@@ -47,8 +47,8 @@ ${previous ?? "// nothing filed here"}
 const OF_EFFECTS = new Set(["afterActiveEffects", "deleteActiveEffects", "applyDamage"]);
 
 /** The activity names an item is filed under for a trigger: `{ slug, name }`. */
-function slotsOf(item, titles, trigger) {
-  const names = item.activities.flatMap(a => activityNames(a, titles)).map(name => ({ slug: slugify(name), name }));
+function slotsOf(item, trigger) {
+  const names = item.activities.flatMap(a => activityNames(a)).map(name => ({ slug: slugify(name), name }));
   return OF_EFFECTS.has(trigger) ? [...names, { slug: "", name: "" }] : names;
 }
 
@@ -67,62 +67,56 @@ export function filedByGM(existing, system="dnd5e") {
     Object.values(activities ?? {}).some(triggers => Object.values(triggers ?? {}).some(entry => !isOurs(entry)))).map(([slug]) => slug));
 }
 
+/** A property BLFX's lookups find (`in`, `[key]`) and its copies, saves and lists do not see. One already there keeps its nature. */
+function put(target, key, value) {
+  if ( Object.hasOwn(target, key) ) target[key] = value;
+  else Object.defineProperty(target, key, { value, enumerable: false, configurable: true, writable: true });
+  return target[key];
+}
+const inside = (target, key) => Object.hasOwn(target, key) ? target[key] : put(target, key, {});
+
 /**
- * The entries of the guarded items, added to those of the table (`buildEntries`), without changing them in place.
+ * Lays the guards of these items in the list BLFX reads, in place. Laid twice, nothing changes.
+ * Where our table already filed an entry for the same name (the spell Teleport beside the monsters' feature), the guard takes its place
+ * and keeps it for the other type of item; saved by BLFX in that state, the world holds a guard of ours, which the next
+ * synchronization replaces (`isOurs`).
+ * @param {object} list               BLFX's custom Auto-Rec, the object itself.
  * @param {object} args
  * @param {{type: string, name: string, identifier: string, activities: object[]}[]} args.items
  * @param {Record<string, object>} args.guards
  * @param {object|null} args.map
- * @param {object} args.entries       What `buildEntries` made.
  * @param {string} args.version
- * @param {Record<string, string[]>} [args.titles]
- * @param {Set<string>} [args.skip]  Item names left alone (`filedByGM`).
- * @param {boolean} [args.ships]      Also file the English names of data/blfx-guards.mjs.
+ * @param {string} [args.system]
+ * @param {boolean} [args.ships]      Also the English names of data/blfx-guards.mjs.
+ * @returns {number}  How many entries were laid.
  */
-export function guardEntries({ items, guards, map, entries={}, version, titles={}, skip=new Set(), ships=true }) {
-  const out = structuredClone(entries);
+export function layGuards(list, { items, guards, map, version, system="dnd5e", ships=true }) {
+  const skip = filedByGM(list, system);
+  let laid = 0;
   for ( const item of [...(ships ? shipped(guards, map) : []), ...items] ) {
     const key = guardKeyOf(item, guards, map);
     const itemSlug = slugify(item.name);
     if ( !key || !itemSlug || skip.has(itemSlug) ) continue;
     const [type, base] = key.split(".");
-    const note = `${TAG} ${version} · ${key}`;
     for ( const trigger of Object.keys(map.dnd5e[type][base]) ) {
       const guarded = !!guards[key].triggers[trigger];
-      for ( const { slug, name: activityName } of slotsOf(item, titles, trigger) ) {
-        const slot = ((out[itemSlug] ??= {})[slug] ??= {});
-        const already = slot[trigger];
-        if ( already && (!guarded || (already.note === note)) ) continue;
-        slot[trigger] = {
+      for ( const { slug, name: activityName } of slotsOf(item, trigger) ) {
+        const slot = inside(inside(inside(list, system), itemSlug), slug);
+        const already = Object.hasOwn(slot, trigger) ? slot[trigger] : null;
+        if ( already && (!guarded || already.guards?.includes(key)) ) continue;
+        put(slot, trigger, {
           animationName: `${item.name} — ${activityName}`,
           itemName: item.name,
           activityName,
           triggerName: TRIGGERS[trigger] ?? trigger,
-          note,
+          note: `${TAG} ${version} · ${key}`,
+          guards: guarded ? [...(already?.guards ?? []), key] : [],
           animationData: { command: guarded ? guardCommand(key, trigger, already?.animationData?.command ?? null) : aliasCommand(key, trigger),
             eventType: TRIGGERS[trigger] ?? trigger, macroType: "" }
-        };
+        });
+        laid++;
       }
     }
   }
-  return out;
-}
-
-/**
- * The entries the custom Auto-Rec does not have yet, added to it: an item with a new name that reached the world after the last
- * synchronization. Nothing is replaced; null when nothing is missing.
- */
-export function addMissing(existing, entries, system="dnd5e") {
-  const merged = structuredClone(existing ?? {});
-  const target = (merged[system] ??= {});
-  let added = 0;
-  for ( const [itemSlug, activities] of Object.entries(entries) ) {
-    for ( const [activitySlug, triggers] of Object.entries(activities) ) for ( const [trigger, entry] of Object.entries(triggers) ) {
-      const slot = ((target[itemSlug] ??= {})[activitySlug] ??= {});
-      if ( slot[trigger] ) continue;
-      slot[trigger] = entry;
-      added++;
-    }
-  }
-  return added ? { merged, added } : null;
+  return laid;
 }

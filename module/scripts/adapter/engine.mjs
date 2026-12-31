@@ -52,27 +52,40 @@ export function engineResolves() {
 /** Is DAS · Core there (whatever its automation level)? */
 export const engineActive = () => !!game.modules.get(ENGINE_ID)?.active;
 
+/** An answer the engine could not give: said in the console, once per question, and the reader falls back. */
+const asked = new Set();
+function unanswered(question, err) {
+  if ( asked.has(question) ) return;
+  asked.add(question);
+  console.warn(`darsh-animations | DAS · Core did not answer: ${question}`, err);
+}
+
 /**
  * Will DAS · Core ask for the destination of this teleport and move the token itself (its setting "teleportPlanning" on this client; the
- * item's native "teleport" activity, or a teleport its content declares, `api.content.of(item).entry.teleport`)?
+ * item's native "teleport" activity, or a teleport its content declares, `api.content.of(item).entry.teleport`)? Not for a use « without
+ * DAS » nor during the Theatre of the Mind: the GM and the player move the token by hand.
  */
 export function engineAimsTeleport(item, activity) {
   const engine = game.modules.get(ENGINE_ID);
   if ( !engine?.active || !item ) return false;
   try {
     if ( !game.settings.get(ENGINE_ID, "teleportPlanning") ) return false;
+    if ( engine.api?.theater?.active?.() || engine.api?.vanilla?.is?.(activity) ) return false;
     if ( (activity?.type === "teleport") && (activity.range?.units === "self") ) return true;
     const rule = engine.api?.content?.of?.(item)?.entry?.teleport;
     return !!rule && (!rule.activity || (rule.activity === activity?.id));
-  } catch { return false; }
+  } catch(err) { unanswered("does it aim a teleport?", err); return false; }
 }
 
 /**
  * Does DAS · Core have a rule of this kind for this item (a key of its content: "light", "takesFlight"…)? For what it learnt to do lately: an
- * older Core does not, and nobody would do it.
+ * older Core does not, and nobody would do it. An item on the world's « without DAS » list counts as having it: the GM handles it by hand.
  */
 export function engineHasRule(item, rule) {
-  try { return !!game.modules.get(ENGINE_ID)?.api?.content?.of?.(item)?.entry?.[rule]; } catch { return false; }
+  try {
+    const content = game.modules.get(ENGINE_ID)?.api?.content?.of?.(item);
+    return !!content?.withoutDas || !!content?.entry?.[rule];
+  } catch(err) { unanswered(`has it the rule "${rule}"?`, err); return false; }
 }
 
 /** The smite the engine noted on a damage card (`flags.dnd5e-combat.smite`: `{ item, target, name, … }`), or undefined. */

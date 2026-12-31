@@ -2,6 +2,7 @@
   "DARSHANIM.Sync.Interdit": "DAS · Animations : cochez le réglage BLFX « BLFX Custom Auto-Rec Updates » (Paramètres du module Boss Loot), puis rechargez. Il permet à ce module d'ajouter ses animations à l'Auto-Rec personnalisée ; les vôtres sont conservées.",
   "DARSHANIM.Sync.Problemes": "DAS · Animations : {n} animation(s) non versée(s) dans BLFX — détail dans la console.",
   "DARSHANIM.Sync.Echec": "DAS · Animations : BLFX n'a pas confirmé l'import de l'Auto-Rec — détail dans la console.",
+  "DARSHANIM.Gardes.Echec": "DAS · Animations n'a pas pu accéder à la liste d'animations de Boss Loot FX : certaines (téléportations, poussées, lumières…) peuvent encore déplacer des tokens ou agir sur le jeu en plus de DAS · Core. En attendant une mise à jour de ce module, vous pouvez désactiver le réglage « Auto Recognition » de Boss Loot.",
   "DARSHANIM.Preview.Region": "DAS · Animations · aperçu",
   "DARSHANIM.Settings.Renderer.Name": "Rendu des effets",
   "DARSHANIM.Settings.Renderer.Hint": "Comment s'affichent les effets que ce module joue lui-même — potions et consommables (potion bue ou administrée, poison appliqué, flasque lancée, parchemin lu, nourriture et boisson), pièges, murs de sort et zones de sort que rien d'autre n'anime. Auto : Boss Loot (BLFX), sinon JB2A (gratuit ou Patreon) avec les sons de PSFX, sinon Token Magic FX, sinon un anneau coloré intégré (vert : bénéfique, rouge : nuisible, bleu : neutre). Un rendu non installé passe au suivant. Ce qu'Automated Animations joue déjà lui est laissé.",

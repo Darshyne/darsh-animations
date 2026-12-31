@@ -2,6 +2,7 @@
   "DARSHANIM.Sync.Interdit": "DAS · 动画：请在 Boss Loot 模块设置中启用「BLFX Custom Auto-Rec Updates」，然后重新载入。这样本模块就能将动画添加到自定义 Auto-Rec 中，并保留你自己的条目。",
   "DARSHANIM.Sync.Problemes": "DAS · 动画：有 {n} 个动画未能发送给 BLFX，详情见控制台。",
   "DARSHANIM.Sync.Echec": "DAS · 动画：BLFX 未确认导入自定义 Auto-Rec 条目，详情见控制台。",
+  "DARSHANIM.Gardes.Echec": "DAS · Animations 无法访问 Boss Loot FX 的动画列表：其中一些动画（传送、推动、光源等）可能仍会移动指示物，或在 DAS · Core 之外影响游戏。在本模块更新之前，您可以关闭 Boss Loot 的“Auto Recognition”设置。",
   "DARSHANIM.Preview.Region": "DAS · 动画 · 预览",
   "DARSHANIM.Settings.Renderer.Name": "特效渲染器",
   "DARSHANIM.Settings.Renderer.Hint": "选择如何显示本模块自行播放的特效，包括消耗品（喝下或喂服药水、涂抹毒药、投掷药瓶、阅读卷轴、饮食）、陷阱、法术墙，以及没有其他模块播放动画的法术区域。自动模式依次尝试 Boss Loot（BLFX）、带 PSFX 音效的 JB2A（免费或 Patreon 版）、Token Magic FX，最后使用内置色环（绿色有益、红色有害、蓝色中性）。未安装的渲染器会被跳过。Automated Animations 已经播放的特效仍由它负责。",

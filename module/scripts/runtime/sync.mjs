@@ -9,8 +9,6 @@
  */
 
 import { buildEntries, fingerprint, mergeInto, tableForBlfx, TEMPLATES } from "../core/blfx.mjs";
-import { addMissing, filedByGM, guardEntries, guardKeyOf } from "../core/blfx-guards.mjs";
-import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
 import { animations, sources } from "./registry.mjs";
 import { loadBlfxMap } from "./blfxmap.mjs";
 import { BLFX, MODULE_ID, loc, log } from "./shared.mjs";
@@ -30,39 +28,28 @@ function missingAsset(name) {
  * pack. Read from BLFX's map and the installed pack, so a world where BLFX or its pack is updated later gets a new signature.
  */
 export async function blfxTable() {
-  const map = await loadBlfxMap();
-  return { ...tableForBlfx(animations(), { map, missing: missingAsset }), map };
+  return tableForBlfx(animations(), { map: await loadBlfxMap(), missing: missingAsset });
 }
 
 /** The fingerprint of what would be sent: the table as BLFX gets it (shipped and registered, runtime/registry.mjs) and our version. */
 export async function currentSignature() {
   const { table } = await blfxTable();
-  return `${game.modules.get(MODULE_ID)?.version}+${fingerprint({ animations: table, sources: sources(), guards: BLFX_GUARDS })}`;
+  return `${game.modules.get(MODULE_ID)?.version}+${fingerprint({ animations: table, sources: sources() })}`;
 }
 
-/** What core/blfx.mjs and core/blfx-guards.mjs read of an item. */
-function summaryOf(item) {
-  const activities = (item.system?.activities?.contents ?? []).map(a => ({ id: a.id, name: a.name, type: a.type, ownName: a._source?.name || null }));
-  return { type: item.type, name: item.name, identifier: item.system?.identifier ?? null, activities };
-}
-
-/**
- * The items that carry an identifier of the table, or that BLFX would play with a macro acting on the game (data/blfx-guards.mjs):
- * those of the world, of its actors (and of tokens changed on the scene) and of the source compendiums.
- */
-export async function collectItems(table=animations(), map=null) {
+/** The items that carry an identifier of the table: those of the world, of the world actors and of the source compendiums. */
+export async function collectItems(table=animations()) {
   const wanted = new Set(Object.keys(table));
   const found = new Map();
   const take = item => {
-    const summary = summaryOf(item);
-    if ( !wanted.has(summary.identifier) && !guardKeyOf(summary, BLFX_GUARDS, map) ) return;
-    found.set(`${summary.type}|${summary.identifier}|${summary.name}|${summary.activities.map(a => a.name).join(",")}`, summary);
+    const identifier = item?.system?.identifier;
+    if ( !wanted.has(identifier) ) return;
+    const activities = (item.system.activities?.contents ?? []).map(a => ({ id: a.id, name: a.name, type: a.type,
+      ownName: a._source?.name || null }));
+    found.set(`${identifier}|${item.name}|${activities.map(a => a.name).join(",")}`, { name: item.name, identifier, activities });
   };
   for ( const item of game.items ) take(item);
   for ( const actor of game.actors ) for ( const item of actor.items ) take(item);
-  for ( const scene of game.scenes ) for ( const token of scene.tokens ) {
-    if ( !token.actorLink && token.delta?._source?.items?.length ) for ( const item of token.actor?.items ?? [] ) take(item);
-  }
   for ( const id of sources() ) {
     const pack = game.packs.get(id);
     if ( !pack ) continue;
@@ -117,29 +104,15 @@ export async function sync({ force=false }={}) {
     return { skipped: "BLFX setting \"Custom Auto-Rec Updates\" is off" };
   }
 
-  const { table, yielded, map } = await blfxTable();
-  const items = await collectItems(table, map);
+  const { table, yielded } = await blfxTable();
+  const items = await collectItems(table);
   const templates = await loadTemplates();
   const version = game.modules.get(MODULE_ID).version;
   const titles = await activityTitles();
-  const { entries: fromTable, problems } = buildEntries({ items, table, templates, version, titles });
+  const { entries, problems } = buildEntries({ items, table, templates, version, titles });
   const existing = game.settings.get(BLFX, "blfxCustomAutoRecognition") ?? {};
-  const entries = guardEntries({ items, guards: BLFX_GUARDS, map, entries: fromTable, version, titles, skip: filedByGM(existing, game.system.id) });
   const { merged, added, removed, kept } = mergeInto(existing, entries, game.system.id);
 
-  const changed = await pour(merged);
-
-  const report = { items: items.length, added, removed, kept, yielded, problems, imported: !!changed };
-  if ( changed ) await game.settings.set(MODULE_ID, "applied", signature);
-  log("BLFX sync", report);
-  if ( problems.length ) ui.notifications.warn(loc("Sync.Problemes", { n: problems.length }));
-  if ( !changed ) ui.notifications.error(loc("Sync.Echec"));
-  return report;
-}
-
-/** Gives BLFX its whole custom Auto-Rec; its confirmation, or null. */
-async function pour(merged) {
-  const version = game.modules.get(MODULE_ID).version;
   // BLFX requires a version newer than the last recorded one: the time as the last segment makes it always new.
   const stamp = `${version}.${Date.now()}`;
   const done = new Promise(resolve => {
@@ -148,60 +121,12 @@ async function pour(merged) {
   });
   Hooks.callAll("blfx.register.CustomAutoRec", { flags: { [BLFX]: { customAutoRecognition: true } }, customAutoRecognition: merged },
     MODULE_ID, stamp);
-  return done;
-}
+  const changed = await done;
 
-/* -------------------------------------------- */
-/*  Items that reach the world afterwards        */
-/* -------------------------------------------- */
-
-let arrivals = [];
-let timer = null;
-
-/** A creature or an item arrives, or changes name: under a name never filed, BLFX would run its own macro. */
-function onArrival(items) {
-  if ( !game.ready || !game.user.isActiveGM || !game.modules.get(BLFX)?.active ) return;
-  arrivals.push(...items);
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    const list = arrivals;
-    arrivals = [];
-    cover(list).catch(err => console.error(`${MODULE_ID} | new items not covered`, err));
-  }, 500);
-}
-
-/** Files the guarded items of this list that BLFX's custom Auto-Rec does not have yet. Returns how many entries were added. */
-export async function cover(items) {
-  if ( !game.settings.get(BLFX, "blfxCustomAutoRecUpdates") ) return 0;
-  const map = await loadBlfxMap();
-  const guarded = items.map(summaryOf).filter(i => guardKeyOf(i, BLFX_GUARDS, map));
-  if ( !guarded.length ) return 0;
-  const titles = await activityTitles();
-  const existing = game.settings.get(BLFX, "blfxCustomAutoRecognition") ?? {};
-  const entries = guardEntries({ items: guarded, guards: BLFX_GUARDS, map, version: game.modules.get(MODULE_ID).version, titles,
-    skip: filedByGM(existing, game.system.id), ships: false });
-  const missing = addMissing(existing, entries, game.system.id);
-  if ( !missing ) return 0;
-  if ( !(await pour(missing.merged)) ) return 0;
-  log(`BLFX: ${missing.added} entries added for ${[...new Set(guarded.map(i => i.name))].join(", ")}`);
-  return missing.added;
-}
-
-/**
- * The other clients: BLFX reads its custom Auto-Rec once and keeps it, so a player already in the world would keep the former one
- * until a reload. Its own `reloadCustomAutoRecognition` reads it again.
- */
-async function onSettingChanged(setting) {
-  if ( setting?.key !== `${BLFX}.blfxCustomAutoRecognition` ) return;
-  try { (await import(foundry.utils.getRoute(`modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js`))).BlfxMacroExecutor?.reloadCustomAutoRecognition?.(); }
-  catch(err) { log("BLFX: custom Auto-Rec not read again on this client", err); }
-}
-
-export function registerSync() {
-  Hooks.on("createItem", item => onArrival([item]));
-  Hooks.on("updateItem", (item, changes) => { if ( ("name" in changes) || changes.system?.activities || changes.system?.identifier ) onArrival([item]); });
-  Hooks.on("createActor", actor => onArrival([...actor.items]));
-  Hooks.on("createToken", token => { if ( !token.actorLink && token.delta?._source?.items?.length ) onArrival([...(token.actor?.items ?? [])]); });
-  Hooks.on("createSetting", onSettingChanged);
-  Hooks.on("updateSetting", onSettingChanged);
+  const report = { items: items.length, added, removed, kept, yielded, problems, imported: !!changed };
+  if ( changed ) await game.settings.set(MODULE_ID, "applied", signature);
+  log("BLFX sync", report);
+  if ( problems.length ) ui.notifications.warn(loc("Sync.Problemes", { n: problems.length }));
+  if ( !changed ) ui.notifications.error(loc("Sync.Echec"));
+  return report;
 }

@@ -5,15 +5,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAG, isOurs } from "../module/scripts/core/blfx.mjs";
-import { addMissing, filedByGM, guardEntries, guardKeyOf } from "../module/scripts/core/blfx-guards.mjs";
+import { TAG, isOurs, mergeInto, slugify } from "../module/scripts/core/blfx.mjs";
+import { filedByGM, guardKeyOf, layGuards } from "../module/scripts/core/blfx-guards.mjs";
 import { BLFX_GUARDS } from "../module/scripts/data/blfx-guards.mjs";
 
 const none = { macro: () => {} };
 const MAP = { dnd5e: { spell: { "misty-step": { afterItemUse: none }, "dimension-door": { afterItemUse: none, afterDamage: none }, bless: { afterItemUse: none } },
   feat: { teleport: { afterItemUse: none } } } };
 const item = (type, name, identifier, activity, ownName=activity) => ({ type, name, identifier, activities: [{ name: activity, ownName, type: "utility" }] });
-const file = args => guardEntries({ guards: BLFX_GUARDS, map: MAP, version: "1", ...args });
+/** BLFX's list after the guards are laid in it, its own shape: `list` is what it held. */
+const file = ({ list={}, ...args }) => { layGuards(list, { guards: BLFX_GUARDS, map: MAP, version: "1", ...args }); return list.dnd5e ?? {}; };
+const names = o => Object.getOwnPropertyNames(o ?? {});
 
 /** Runs an entry's macro with what BLFX gives it; `aliased` tells whether BLFX's own macro was reached. */
 async function run(entry, scope, playGuarded) {
@@ -44,10 +46,10 @@ describe("the entries filed", () => {
   it("under the translated name, one for each trigger of BLFX: ours where it acts, BLFX's own where it only plays", () => {
     const entries = file({ items: [item("spell", "Porte dimensionnelle", "dimension-door", "Lancer")], ships: false });
     const slot = entries["porte-dimensionnelle"].lancer;
-    expect(Object.keys(slot).sort()).toEqual(["afterDamage", "afterItemUse"]);
+    expect(names(slot).sort()).toEqual(["afterDamage", "afterItemUse"]);
     expect(slot.afterItemUse.animationData.command).toContain("playGuarded");
     expect(slot.afterDamage.animationData.command).not.toContain("playGuarded");
-    expect(Object.values(slot).every(isOurs)).toBe(true);
+    expect(names(slot).every(t => isOurs(slot[t]))).toBe(true);
   });
   it("under the English names even when no such item is there yet", () => {
     const entries = file({ items: [] });
@@ -57,29 +59,40 @@ describe("the entries filed", () => {
   });
   it("for an effect, also under no activity: BLFX does not always find the one it comes from", () => {
     const map = { dnd5e: { spell: { "warding-bond": { afterActiveEffects: none, applyDamage: none, afterItemUse: none } } } };
-    const entries = guardEntries({ guards: BLFX_GUARDS, map, version: "1", ships: false, items: [item("spell", "Warding Bond", "warding-bond", "Cast")] });
-    expect(Object.keys(entries["warding-bond"])).toEqual(["cast", ""]);
-    expect(Object.keys(entries["warding-bond"][""]).sort()).toEqual(["afterActiveEffects", "applyDamage"]);
+    const entries = file({ map, ships: false, items: [item("spell", "Warding Bond", "warding-bond", "Cast")] });
+    expect(names(entries["warding-bond"])).toEqual(["cast", ""]);
+    expect(names(entries["warding-bond"][""]).sort()).toEqual(["afterActiveEffects", "applyDamage"]);
     expect(entries["warding-bond"].cast.applyDamage.animationData.command).toContain("playGuarded");
   });
-  it("an activity without a name, under its title in every language", () => {
-    const entries = file({ items: [{ ...item("spell", "Misty Step", "misty-step", "Use", null) }], titles: { utility: ["Utility", "Utiliser"] }, ships: false });
-    expect(Object.keys(entries["misty-step"])).toEqual(["use", "utility", "utiliser"]);
-  });
   it("leaves alone an item name the GM filed himself, and keeps the entries of our table", () => {
-    const gm = { dnd5e: { "misty-step": { cast: { afterItemUse: { note: "mine", animationData: { command: "" } } } } } };
-    const table = { bless: { cast: { afterItemUse: { note: `${TAG} 1 · bless`, animationData: { command: "" } } } } };
-    const entries = file({ items: [item("spell", "Misty Step", "misty-step", "Cast")], entries: table, skip: filedByGM(gm) });
-    expect(entries["misty-step"]).toBeUndefined();
-    expect(entries.bless).toEqual(table.bless);
-    expect(filedByGM({ dnd5e: entries }).size).toBe(0);
+    const mine = { cast: { afterItemUse: { note: "mine", animationData: { command: "" } } } };
+    const bless = { cast: { afterItemUse: { note: `${TAG} 1 · bless`, animationData: { command: "" } } } };
+    const entries = file({ items: [item("spell", "Misty Step", "misty-step", "Cast")], list: { dnd5e: { "misty-step": structuredClone(mine), bless: structuredClone(bless) } } });
+    expect(entries["misty-step"]).toEqual(mine);
+    expect(names(entries["misty-step"].cast)).toEqual(["afterItemUse"]);
+    expect(entries.bless).toEqual(bless);
   });
-  it("adds what is missing, replaces nothing, and says when there is nothing to do", () => {
-    const entries = file({ items: [item("spell", "Foulée brumeuse", "misty-step", "Lancer")], ships: false });
-    const first = addMissing({ dnd5e: { x: { y: { z: 1 } } } }, entries);
-    expect(first.added).toBe(1);
-    expect(first.merged.dnd5e.x.y.z).toBe(1);
-    expect(addMissing(first.merged, entries)).toBeNull();
+  it("found by BLFX, never saved, listed nor exported by it: nothing reaches the world", () => {
+    const list = { dnd5e: { bless: { cast: { afterItemUse: { note: "mine" } } } } };
+    const before = JSON.stringify(list);
+    expect(layGuards(list, { guards: BLFX_GUARDS, map: MAP, version: "1", items: [item("spell", "Foulée brumeuse", "misty-step", "Lancer")] })).toBeGreaterThan(1);
+    // Foundry's getProperty: `p in target`, then `target[p]`; its deepClone: `Object.keys`.
+    expect(slugify("Foulée brumeuse") in list.dnd5e).toBe(true);
+    expect(JSON.stringify(list)).toBe(before);
+    expect(structuredClone(list)).toEqual(JSON.parse(before));
+    expect(filedByGM(list)).toEqual(new Set(["bless"]));
+    expect(Object.keys(mergeInto(list, {}).merged.dnd5e)).toEqual(["bless"]);
+  });
+  it("laid again: nothing changes, also for two types of item under one name", () => {
+    const map = { dnd5e: { spell: { fly: { afterActiveEffects: none } }, feat: { fly: { afterActiveEffects: none } } } };
+    const items = [item("spell", "Fly", "fly", "Use"), item("feat", "Fly", "fly", "Use")];
+    const list = {};
+    layGuards(list, { guards: BLFX_GUARDS, map, version: "1", items });
+    const command = list.dnd5e.fly.use.afterActiveEffects.animationData.command;
+    expect(command).toContain("spell.fly");
+    expect(command).toContain("feat.fly");
+    expect(layGuards(list, { guards: BLFX_GUARDS, map, version: "1", items })).toBe(0);
+    expect(list.dnd5e.fly.use.afterActiveEffects.animationData.command).toBe(command);
   });
 });
 
@@ -96,8 +109,8 @@ describe("the macro of an entry", () => {
     expect(await run(entry, scope("spell"), null)).toBe(true);
   });
   it("on another type of item of the same name: what our table filed, not BLFX's macro", async () => {
-    const table = { teleport: { cast: { afterItemUse: { note: `${TAG} 1 · teleport`, animationData: { command: "globalThis.__portal = true;" } } } } };
-    const both = file({ items: [item("feat", "Teleport", "teleport", "Cast")], entries: table }).teleport.cast.afterItemUse;
+    const list = { dnd5e: { teleport: { cast: { afterItemUse: { note: `${TAG} 1 · teleport`, animationData: { command: "globalThis.__portal = true;" } } } } } };
+    const both = file({ items: [item("feat", "Teleport", "teleport", "Cast")], list }).teleport.cast.afterItemUse;
     const play = vi.fn(async () => true);
     expect(await run(both, scope("spell"), play)).toBe(false);
     expect(globalThis.__portal).toBe(true);
@@ -201,6 +214,26 @@ describe("a teleport DAS · Core aims", () => {
     move(token.document, "blink");
     expect(plays).toEqual([]);
   });
+  it("another teleport of the same creature begins: the former one is forgotten, not an attack or another creature's", async () => {
+    const token = tokenAt({ actor: { uuid: "Actor.a" } });
+    await misty(token);
+    const door = { uuid: "Item.door", name: "Door", actor: { uuid: "Actor.a" } };
+    engine.api.content.of = i => ([spell, door].includes(i) ? { entry: { teleport: {} } } : null);
+    call("dnd5e.postUseActivity", { item: { uuid: "Item.sword", actor: door.actor } }, {}, {});
+    call("dnd5e.postUseActivity", { item: { ...door, actor: { uuid: "Actor.b" } } }, {}, {});
+    expect(awaitedTeleports().length).toBe(1);
+    call("dnd5e.postUseActivity", { item: door }, {}, {});
+    expect(awaitedTeleports()).toEqual([]);
+  });
+  it("never moved: forgotten after a while, nothing is left waiting", async () => {
+    vi.useFakeTimers();
+    await misty(tokenAt());
+    vi.advanceTimersByTime(179000);
+    expect(awaitedTeleports().length).toBe(1);
+    vi.advanceTimersByTime(2000);
+    expect(awaitedTeleports()).toEqual([]);
+    vi.useRealTimers();
+  });
   it("a walk is not the teleport", async () => {
     const token = tokenAt();
     await misty(token);
@@ -238,6 +271,37 @@ describe("a teleport DAS · Core does not aim", () => {
       move(token.document, "walk");
       expect(effects().map(e => e.atLocation)).toEqual([{ x: 150, y: 150 }, { x: 650, y: 150 }]);
     }
+  });
+});
+
+describe("a teleport the table moves by hand", () => {
+  it("used « without DAS », or during the Theatre of the Mind: the images still play, at the departure then at the next move", async () => {
+    for ( const by of ["vanilla", "theater"] ) {
+      plays.length = 0;
+      engine.api.vanilla = { is: () => by === "vanilla" };
+      engine.api.theater = { active: () => by === "theater" };
+      const token = tokenAt();
+      await misty(token, { activity: { type: "teleport", range: { units: "self" } } });
+      expect(effects().length, by).toBe(1);
+      expect(awaitedTeleports()[0].blink).toBe(false);
+      move(token.document, "walk");
+      expect(effects().length, by).toBe(2);
+      expect(awaitedTeleports()).toEqual([]);
+    }
+  });
+  it("never moved: nothing is left waiting after a minute", async () => {
+    vi.useFakeTimers();
+    engine.api.vanilla = { is: () => true };
+    await misty(tokenAt());
+    vi.advanceTimersByTime(61000);
+    expect(awaitedTeleports()).toEqual([]);
+    vi.useRealTimers();
+  });
+  it("the Core that cannot answer is said in the console, not hidden", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    engine.api.content.of = () => { throw new Error("no"); };
+    await misty(tokenAt());
+    expect(warn).toHaveBeenCalledOnce();
   });
 });
 
@@ -322,6 +386,10 @@ describe("what DAS · Core learns to do later (`needs`)", () => {
       for ( const k of Object.keys(macros) ) delete macros[k];
     }
   });
+  it("an item on the world's « without DAS » list: the GM handles it by hand, BLFX only animates", async () => {
+    engine.api = { content: { of: () => ({ entry: null, withoutDas: true }) } };
+    for ( const [key, trigger] of NEEDS ) expect(await play({ key, trigger, sourceToken: "s", targetTokens: ["t"], item: {}, effect: { name: "x" } }), key).toBe(true);
+  });
   it("Fount of Moonlight: moonlight on the caster, the blindness image on the attacker", async () => {
     rules.light = {};
     const item = { effects: [{ id: "BKn8O3YwoWfQLp8U", name: "Light" }, { id: "ZFQXpyq6qUlynwLq", name: "Aveuglé" }] };
@@ -343,5 +411,56 @@ describe("Steel Wind Strike", () => {
     move(token.document, "blink");
     expect(plays.length).toBe(3);
     expect(plays[2].filter(p => p.kind === "effect").length).toBe(2);
+  });
+});
+
+describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
+  const EXECUTOR = "modules/boss-loot-assets-premium/scripts/apps/BlfxMacroExecutor.js";
+  let list, executor, warned, runtime, world;
+  const thing = (name, identifier, activity="Cast") => ({ type: "spell", name, system: { identifier, activities: { contents: [{ name: activity, type: "utility", _source: { name: activity } }] } } });
+  beforeEach(async () => {
+    list = {}; warned = []; world = [];
+    executor = { getCustomAutoRecognition: () => list };
+    vi.doMock(EXECUTOR, () => ({ BlfxMacroExecutor: executor }));
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => MAP }));
+    vi.stubGlobal("foundry", { utils: { getRoute: p => p } });
+    vi.stubGlobal("ui", { notifications: { warn: m => warned.push(m) } });
+    Object.assign(game, { system: { id: "dnd5e" }, user: { isGM: true }, i18n: { localize: k => k }, actors: [], scenes: [], items: world,
+      modules: { get: id => (id === "dnd5e-combat") ? engine : { active: true, version: "1" } } });
+    // Never read: BLFX's setting « Custom Auto-Rec Updates » does not matter, nor who is the active GM.
+    game.settings = { get: () => { throw new Error("no setting is read"); } };
+    vi.resetModules();
+    runtime = await import("../module/scripts/runtime/blfx-list.mjs");
+    runtime.registerBlfxList();
+  });
+  const has = slug => names(list.dnd5e).includes(slug);
+  it("laid at ready on any client, for the items of the world", async () => {
+    game.user.isGM = false;
+    world.push(thing("Brume", "misty-step"));
+    await runtime.guardBlfx();
+    expect(has("brume") && has("misty-step")).toBe(true);
+    expect(runtime.laidGuards()).toContain("brume.cast.afterItemUse");
+    expect(warned).toEqual([]);
+  });
+  it("an item created, renamed or merely used under a new name is covered at once", async () => {
+    await runtime.guardBlfx();
+    call("createItem", thing("Un", "misty-step"));
+    call("updateItem", thing("Deux", "misty-step"));
+    call("dnd5e.preUseActivity", { item: thing("Trois", "misty-step") });
+    call("createItem", thing("Bless", "bless"));
+    expect(["un", "deux", "trois", "bless"].map(has)).toEqual([true, true, true, false]);
+  });
+  it("BLFX starts a new list: laid again before it plays", async () => {
+    world.push(thing("Brume", "misty-step"));
+    await runtime.guardBlfx();
+    list = {};
+    call("createActiveEffect", {});
+    expect(has("brume")).toBe(true);
+  });
+  it("BLFX changed so that the guards cannot be laid: the GM is told once, a player is not", async () => {
+    executor.getCustomAutoRecognition = () => structuredClone(list);
+    await runtime.guardBlfx();
+    call("dnd5e.preUseActivity", { item: thing("Un", "misty-step") });
+    expect(warned).toEqual(["DARSHANIM.Gardes.Echec"]);
   });
 });

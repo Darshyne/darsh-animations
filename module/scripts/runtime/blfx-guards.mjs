@@ -9,10 +9,10 @@ import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
 import { loadBlfxMap } from "./blfxmap.mjs";
 
-/** Teleports whose token has not moved yet: token uuid → `{ step, item, message, blink, departed, until }`. */
+/** Teleports whose token has not moved yet: token uuid → `{ step, item, actor, message, blink, departed }`. */
 const awaited = new Map();
 
-/** How long a teleport the engine aims may take: the aim has no limit of its own; its card gone (given up), it is forgotten at once. */
+/** How long a teleport the engine aims may take: the aim has no limit of its own; its card gone (given up), or another teleport begun, it is forgotten at once. */
 const AIM_MS = 180000;
 /** Without the engine's aim, the token is moved by hand: its next move within this delay is taken for the teleport. */
 const BY_HAND_MS = 60000;
@@ -52,7 +52,9 @@ function addSteps(sequence, steps, doc, at, other, wait=0) {
 /** A teleport begins: played once the token has moved (`onMoved`). Without the engine's aim, the departure plays at once. */
 function awaitTeleport(step, { sourceToken, item, blink }) {
   const doc = sourceToken.document;
-  awaited.set(doc.uuid, { step, item: item?.uuid ?? null, message: null, blink, departed: !blink, until: Date.now() + (blink ? AIM_MS : BY_HAND_MS) });
+  const pending = { step, item: item?.uuid ?? null, actor: doc.actor?.uuid ?? null, message: null, blink, departed: !blink };
+  awaited.set(doc.uuid, pending);
+  setTimeout(() => { if ( awaited.get(doc.uuid) === pending ) awaited.delete(doc.uuid); }, blink ? AIM_MS : BY_HAND_MS);
   if ( blink ) return;
   const sequence = new Sequence({ moduleName: MODULE_ID });
   addSteps(sequence, step.depart, doc, spotOf(doc, doc._source), null);
@@ -117,7 +119,6 @@ export async function playGuarded({ key, trigger, sourceToken=null, targetTokens
 function onMoved(doc, movement) {
   const pending = awaited.get(doc.uuid);
   if ( !pending ) return;
-  if ( Date.now() > pending.until ) return void awaited.delete(doc.uuid);
   const passed = movement?.passed?.waypoints ?? [];
   if ( pending.blink && !passed.some(w => w.action === "blink") ) return;
   awaited.delete(doc.uuid);
@@ -131,9 +132,13 @@ function onMoved(doc, movement) {
   log(`teleport: ${doc.name} arrives`);
 }
 
-/** The card of the use, to know when the use is given up. */
+/** The card of the use, to know when the use is given up. Another teleport of the same creature: the former one will not come any more. */
 function onUsed(activity, _usage, results) {
   const item = activity?.item?.uuid;
+  const actor = activity?.item?.actor?.uuid;
+  if ( actor && engineAimsTeleport(activity.item, activity) ) {
+    for ( const [uuid, pending] of awaited ) if ( (pending.actor === actor) && (pending.item !== item) ) awaited.delete(uuid);
+  }
   if ( !item || !results?.message?.id ) return;
   for ( const pending of awaited.values() ) if ( (pending.item === item) && !pending.message ) pending.message = results.message.id;
 }
