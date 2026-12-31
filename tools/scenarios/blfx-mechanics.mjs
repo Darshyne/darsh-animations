@@ -50,18 +50,22 @@ export default {
         const x = (args.away && (id === args.dummy)) ? args.home[args.mage].x + (args.away * canvas.grid.size) : at.x;
         await token.update({ ...at, x, y: args.away ? args.home[args.mage].y : at.y }, { animate: false, teleport: true });
       } return true;`, { home, worn, away, dummy: dummy.id, mage: mage.id });
+    const custom = await gm(`return foundry.utils.deepClone(game.settings.get("${BLFX}", "blfxCustomAutoRecognition") ?? {});`);
     const lent = [];
     ctx.restore(async () => {
       await gm(`const actor = canvas.scene.tokens.get(args.mage).actor; const ids = args.items.filter(id => actor.items.has(id)); if ( ids.length ) await actor.deleteEmbeddedDocuments("Item", ids); return true;`,
         { mage: mage.id, items: lent }).catch(err => ctx.log(`restore: ${err.message}`));
       await back().catch(() => {});
       if ( env.paused ) await gm(`if ( !game.paused ) await game.togglePause(true, { broadcast: true }); return true;`).catch(() => {});
-      if ( !env.updates ) await gm(`await game.settings.set("${BLFX}", "blfxCustomAutoRecUpdates", false); return true;`).catch(() => {});
+      await gm(`await (await import(foundry.utils.getRoute("modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js"))).BlfxMacroExecutor.setCustomAutoRecognition(args.custom);
+        await game.settings.set("${BLFX}", "blfxCustomAutoRecUpdates", args.updates); return true;`, { custom, updates: env.updates }).catch(() => {});
     });
     if ( env.paused ) await gm(`await game.togglePause(false, { broadcast: true }); return true;`);
-    if ( !env.updates ) await gm(`await game.settings.set("${BLFX}", "blfxCustomAutoRecUpdates", true); return true;`);
-    const report = await long(`return await game.modules.get("darsh-animations").api.sync({ force: true });`);
-    if ( !ctx.expect(!!report?.imported, "BLFX's custom Auto-Rec filed") ) return;
+    // BLFX's own defaults: « Custom Auto-Rec Updates » off, nothing in its custom Auto-Rec (the player's client reads it again, as a reload would).
+    await gm(`await game.settings.set("${BLFX}", "blfxCustomAutoRecUpdates", false);
+      await (await import(foundry.utils.getRoute("modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js"))).BlfxMacroExecutor.setCustomAutoRecognition({}); return true;`);
+    await pause(1000);
+    await ctx.asPlayer(`(await import(foundry.utils.getRoute("modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js"))).BlfxMacroExecutor.reloadCustomAutoRecognition(); return true;`, {});
 
     // Which items of the compendiums carry an effect of their own for these entries: where BLFX really acted.
     const survey = await long(`const out = []; const ids = args.ids;

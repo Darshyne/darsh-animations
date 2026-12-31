@@ -4,7 +4,9 @@
  * a plain left click on the scene — the click that made a picker left armed move the caster.
  *
  * `args`: `scene`, `token`, `item`, `slot` ("spell2"…, or null), `to` (where to click while a destination is asked, null: Escape),
- * `aim` (false: no destination is expected, nothing is waited for), `click` (the plain click), `targets`, `settle` (ms after it).
+ * `aim` (false: no destination is expected, nothing is waited for), `aimWait` (ms, for an aim that comes after attacks), `click` (the plain
+ * click), `targets`, `settle` (ms after it), `right` (a right click there before giving up), `vanilla` (used « without DAS »), `hand` (then the
+ * token is moved there by hand, as a drag does), `watch` (other tokens whose moves are told).
  * Returns the moves of the caster, its slots, what Sequencer created on this client, and what was left open.
  */
 export const USE = String.raw`
@@ -28,6 +30,14 @@ const click = async p => {
   send("pointerdown", at, { button: 0, buttons: 1 }); await pause(60);
   send("pointerup", at, { button: 0, buttons: 0 }); await pause(500);
 };
+const rightClick = async p => {
+  const at = canvas.clientCoordinatesFromCanvas(p);
+  send("pointermove", at); await pause(250);
+  send("pointerdown", at, { button: 2, buttons: 2 }); await pause(60);
+  send("pointerup", at, { button: 2, buttons: 0 }); await pause(60);
+  view.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 }));
+  await pause(700);
+};
 const press = async key => {
   for ( const type of ["keydown", "keyup"] ) { document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true })); await pause(80); }
   await pause(400);
@@ -45,27 +55,39 @@ await pause(300);
 const known = new Set(game.messages.contents.map(m => m.id));
 const place = () => tok.document._source.x + "," + tok.document._source.y;
 const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), moves: [], steps: [] };
-const moved = Hooks.on("moveToken", (doc, movement, _op, user) => { if ( doc.id === tok.id ) out.moves.push({ to: doc._source.x + "," + doc._source.y,
+const moved = Hooks.on("moveToken", (doc, movement, _op, user) => { if ( args.watch?.includes(doc.id) ) (out.others ??= []).push(doc.name + " → " + doc._source.x + "," + doc._source.y); if ( doc.id === tok.id ) out.moves.push({ to: doc._source.x + "," + doc._source.y,
   action: movement.passed.waypoints.at(-1)?.action ?? null, by: user?.name ?? null }); });
 anim.startRecording();
 try {
   const activity = item.system.activities.contents[0];
   out.activity = activity.name + " (" + activity.type + ")";
-  Promise.resolve(activity.use({ event: new MouseEvent("click"), ...(args.slot ? { spell: { slot: args.slot } } : {}), "dnd5e-combat": { confirmed: true } }, { configure: false }))
+  Promise.resolve(activity.use({ event: new MouseEvent("click"), ...(args.slot ? { spell: { slot: args.slot } } : {}), "dnd5e-combat": args.vanilla ? { vanilla: true } : { confirmed: true } }, { configure: false },
+    args.vanilla ? { data: { flags: { "dnd5e-combat": { vanilla: true } } } } : {}))
     .then(r => { out.returned = r ? "used" : "nothing"; }, err => { out.returned = "error: " + String(err?.message ?? err).slice(0, 200); });
   if ( args.aim !== false ) {
     const aiming = () => !!canvas.tokens._movementPlanningContext;
-    for ( const stop = Date.now() + 12000; !aiming() && (Date.now() < stop); ) await pause(150);
+    for ( const stop = Date.now() + (args.aimWait ?? 12000); !aiming() && (Date.now() < stop); ) await pause(150);
     out.steps.push(aiming() ? "destination asked" : "no destination asked");
     await pause(900);
     if ( args.to ) { await click(args.to); out.steps.push("destination clicked"); }
     else {
-      await press("Escape");
+      if ( args.right ) {
+        await rightClick(args.right);
+        out.steps.push(aiming() ? "right click: still asked" : "right click: closed");
+        out.pickerRight = picker();
+      }
+      if ( aiming() ) await press("Escape");
       if ( aiming() ) { canvas.tokens._cancelMovementPlanning(); out.steps.push("Escape played as the end of the planning"); }
       out.steps.push("given up");
     }
   } else await pause(args.wait ?? 4000);
   await pause(2500);
+  if ( args.hand ) {
+    out.before = anim.awaitedTeleports?.() ?? null;
+    await tok.document.move([{ x: args.hand.x, y: args.hand.y, action: "walk" }], { constrainOptions: { ignoreWalls: true } });
+    out.steps.push("moved by hand");
+    await pause(2000);
+  }
   out.after1 = place();
   out.picker = picker();
   out.awaited = anim.awaitedTeleports?.() ?? null;
