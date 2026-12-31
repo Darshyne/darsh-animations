@@ -79,7 +79,7 @@ const byHand = (engine, activity) => !!(engine.api?.theater?.active?.() || engin
  * the table (« without DAS », Theatre of the Mind, an item on the « without DAS » list). "elsewhere": it does, but from another activity of
  * the item; this one teleports nobody. Null: not DAS · Core — its aim is off on this
  * client ("teleportPlanning"), or it has no rule for the item at its level. It aims a native "teleport" activity at every level, what its
- * content declares (`api.content.of(item).entry.teleport`: the Player's Handbook) at the Full level only.
+ * content declares (`api.content.of(item).entry.teleport`: a monster's « utility » activity) at the Full level only.
  */
 export function engineTeleport(item, activity) {
   const engine = game.modules.get(ENGINE_ID);

@@ -4,8 +4,9 @@
  *
  * Which guard hands back at which level is a table, proven by tests/blfx-guards.test.mjs. This scenario plays one item of each KIND of guard,
  * not each spell: « Arène des refus », GM, and the player for the two kinds a player triggers on his own token.
- *  1. Teleport the Core aims at Full only (Player's Handbook's Misty Step, a « utility » activity): BLFX's picker, one move, where it was clicked.
- *  2. Teleport the Core aims at every level (a native « teleport » activity: Misty Step of the SRD 5.2): one move, its images, no picker of BLFX's.
+ *  1. Teleport the Core aims at every level (Misty Step, a native « teleport » activity in the Player's Handbook 3.0.0 as in the SRD 5.2): one move, its
+ *     images, no picker of BLFX's.
+ *  2. A teleport it aims at Full only (a monster's « utility » activity) is not played here: BLFX's picker for one without a rule is in blfx-teleports.
  *  3. Strike (Steel Wind Strike): BLFX's slash, then the crosshair it opens for the arrival; closed here, nobody moves.
  *  4. Push (Thunderwave): BLFX moves the creature, once, 10 feet. Light (Shining Smite): BLFX writes the token's light, and puts it back.
  *  5. Duplicates (Mirror Image): a high die removes one of the three. Restoration (a demon): BLFX hides the token.
@@ -95,16 +96,14 @@ export default {
     };
 
     const misty = await lend("misty-step"), native = await lend("misty-step", ["dnd5e.spells24"]);
+    const aimed = (side, label, r) => r && ctx.expect(r.steps.includes("destination asked") && (r.moves.length === 1) && !r.picker && (r.after2 === corner(3, 1)) && (count(r, BLINK) === 2),
+      `${side} · ${label}: aimed by the Core at this level, one move, both images, no picker of BLFX's (${r.moves.length}, ${r.after2}, ${r.picker}, ${count(r, BLINK)})`);
     for ( const side of ["GM", "player"] ) {
       await back();
-      const r = await act(side, "Misty Step (Player's Handbook)", USE, { item: misty, slot: "spell2", to: at(3, 1), aimWait: 5000 });
-      if ( r ) ctx.expect(!r.steps.includes("destination asked") && (r.moves.length === 1) && (r.after2 === corner(3, 1)),
-        `${side} · Misty Step: not aimed by the Core; BLFX's picker moves the token, once, where it was clicked (${r.moves.length}, ${r.after2} for ${corner(3, 1)})`);
+      aimed(side, "Misty Step (Player's Handbook)", await act(side, "Misty Step (Player's Handbook)", USE, { item: misty, slot: "spell2", to: at(3, 1), aimWait: 8000, click: at(4, -2) }));
     }
     await back();
-    const n = await act("GM", "Misty Step (SRD 5.2, a native « teleport » activity)", USE, { item: native, slot: "spell2", to: at(3, 1), aimWait: 8000, click: at(4, -2) });
-    if ( n ) ctx.expect(n.steps.includes("destination asked") && (n.moves.length === 1) && !n.picker && (n.after2 === corner(3, 1)) && (count(n, BLINK) === 2),
-      `native Misty Step: aimed by the Core at this level, one move, both images, no picker of BLFX's (${n.moves.length}, ${n.after2}, ${n.picker}, ${count(n, BLINK)})`);
+    aimed("GM", "Misty Step (SRD 5.2)", await act("GM", "Misty Step (SRD 5.2)", USE, { item: native, slot: "spell2", to: at(3, 1), aimWait: 8000, click: at(4, -2) }));
 
     const place = async (side, label, args) => { await back(); await pause(400); return act(side, label, PLACE, args); };
     const strike = await place("GM", "Steel Wind Strike, an attack that hits", { item: await lend("steel-wind-strike"), target: dummy.id, step: "attack" });
