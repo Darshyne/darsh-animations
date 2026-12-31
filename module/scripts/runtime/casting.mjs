@@ -78,8 +78,11 @@ export async function endCasting(itemName, tokenId, { push=true }={}) {
   return { effects, sounds };
 }
 
-/** The name BLFX gives the casting sound. */
-const soundName = (itemName, tokenId) => `Sound-${itemName}-${tokenId}`;
+/**
+ * The name BLFX gives the casting sound, as Sequencer keeps it: `.name()` drops the accents (`safe_str`), and `createSequencerSound`
+ * gives that form (« Sound-Mains brulantes-… »). Compared with the item's own name, no accented item was ever recognized.
+ */
+const soundName = (itemName, tokenId) => `Sound-${itemName}-${tokenId}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** A Sequencer sound starts on this client (before loading): if it is an awaited casting, stop it once loaded. */
 export async function onSoundStarting(data) {
