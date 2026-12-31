@@ -127,7 +127,10 @@ https://github.com/Darshyne/darsh-animations/releases/latest/download/module.jso
   asset pack (`blfx-assets-pack01`). Without it, potions, consumables, traps, walls and areas use **JB2A** (free, `JB2A_DnD5e`) and
   **PSFX** (`psfx` or `psfx-patreon`) if present, otherwise **Token Magic FX** (`tokenmagic`), otherwise the built-in ring; nothing else
   is needed.
-- With BLFX: in the Boss Loot module settings, tick **"BLFX Custom Auto-Rec Updates"**, then reload.
+- With BLFX: in the Boss Loot module settings, tick **"BLFX Custom Auto-Rec Updates"**, then reload. This adds the animations of this
+  module to BLFX's. It is not needed for BLFX to leave the rules to DAS · Core (teleports, pushes, lights…): it only animates
+  what DAS · Core does, whatever its settings. Below the Core's Full automation level, where the Core no longer applies the rules of each
+  spell and feature, BLFX does it as it would alone.
 - Enable "DAS · Animations". On the next load, the console reports what was added.
 
 ## Translations

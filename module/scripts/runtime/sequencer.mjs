@@ -27,11 +27,12 @@ export function addEffect(sequence, name, place, { scale=1.5, delay=0, duration=
 }
 
 /** Adds a sound if it is known (without PSFX, JB2A sounds stay silent). Returns true if it was added. */
-export function addSound(sequence, name, { delay=0, volume=null }={}) {
+export function addSound(sequence, name, { delay=0, volume=null, users=null }={}) {
   if ( !known(name) ) return false;
   const sound = sequence.sound().file(name);
   if ( delay ) sound.delay(delay);
   if ( volume !== null ) sound.volume(volume);
+  if ( users ) sound.forUsers(users);
   return true;
 }
 
@@ -40,6 +41,12 @@ export function fileOf(name) {
   const found = globalThis.Sequencer?.Database?.getEntry?.(name);
   const pick = Array.isArray(found) ? found[0] : found;
   return [pick?.file, pick?.file?.[0], pick].find(f => typeof f === "string") ?? null;
+}
+
+/** Puts an effect drawn at the place of a token (left or reached, not the token itself) on that token's level. Returns the effect. */
+export function onTokenLevel(effect, level, scene) {
+  if ( level && ((scene?.levels?.size ?? 0) > 1) && (typeof effect.onLevels === "function") ) effect.onLevels([level]);
+  return effect;
 }
 
 /**

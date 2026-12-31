@@ -5,7 +5,7 @@
 import { BLFX, blfxActive, log } from "./shared.mjs";
 import { animations } from "./registry.mjs";
 import { blfxKnows } from "../core/areas.mjs";
-import { ANIMATION_MAP_PATH } from "../core/blfx.mjs";
+import { ANIMATION_MAP_LEGACY_PATH, ANIMATION_MAP_PATH } from "../core/blfx.mjs";
 
 let blfxMap = null;
 
@@ -15,6 +15,17 @@ export async function loadBlfxMap() {
   catch(err) { log("BLFX animation map unreadable", err); blfxMap = null; }
   return blfxMap;
 }
+
+let legacyMap = null;
+
+/** BLFX's own table for some spells of the 2014 SRD; null in a BLFX without it. Read once at `ready`, then given by `blfxLegacy`. */
+export async function loadBlfxLegacy() {
+  if ( !blfxActive() ) return null;
+  try { legacyMap = (await import(foundry.utils.getRoute(ANIMATION_MAP_LEGACY_PATH)))?.ANIMATION_MAP_LEGACY ?? null; }
+  catch(err) { log("BLFX animation map of the 2014 SRD unreadable", err); legacyMap = null; }
+  return legacyMap;
+}
+export const blfxLegacy = () => legacyMap;
 
 /** BLFX's world setting « BLFX Status Condition Animation » (scripts/settings.js, visible, default on). */
 export const BLFX_CONDITION_SETTING = "blfxConditionAnimation";

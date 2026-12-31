@@ -13,6 +13,8 @@
 
 import { MODULE_ID } from "./runtime/shared.mjs";
 import { collectItems, currentSignature, sync } from "./runtime/sync.mjs";
+import { awaitedTeleports, playGuarded, registerBlfxGuards } from "./runtime/blfx-guards.mjs";
+import { guardBlfx, laidGuards, registerBlfxList } from "./runtime/blfx-list.mjs";
 import { preview, previewAll } from "./runtime/preview.mjs";
 import { startRecording, stopRecording } from "./runtime/recorder.mjs";
 import { animations, collectRegistrations, items as itemChoices, register, registered, unregister } from "./runtime/registry.mjs";
@@ -51,6 +53,9 @@ Hooks.once("init", () => {
     // `playBearer({ item, token })` plays what an object sets for the bearer of its effect.
     describe, previewChoice, catalogue, media, playBearer, itemChoices: () => itemChoices(),
     checkItems: data => { const { table, errors } = checkItems(data); return { identifiers: Object.keys(table), errors }; },
+    // In place of the BLFX macros that act on the game (data/blfx-guards.mjs): called by our entries in BLFX's list
+    // (runtime/blfx-list.mjs); `awaitedTeleports()` and `laidGuards()` for the scenarios.
+    playGuarded, awaitedTeleports, laidGuards,
     // Traps: played by us on the `darsh-loot.trapFired` hook; `previewTrap({ actor, regionId, targets })` to check.
     playTrap, previewTrap,
     // Spell walls placed by points (Wall of Fire): played by us as long as their region is there; `drawWall(regionId)` to check.
@@ -106,6 +111,8 @@ Hooks.once("init", () => {
   registerSmites();
   registerDoors();
   registerStrikes();
+  registerBlfxGuards();
+  registerBlfxList();
   registerConditions();
   registerSummons((item, activity) => aaPlays(item, { activity }));
   registerSummonArt();
@@ -117,5 +124,6 @@ Hooks.once("setup", collectRegistrations);
 
 Hooks.once("ready", () => {
   // BLFX registers its listeners at `init`: at `ready`, it hears our hook.
+  guardBlfx().catch(err => console.error(`${MODULE_ID} | BLFX guards failed`, err));
   sync().catch(err => console.error(`${MODULE_ID} | sync failed`, err));
 });

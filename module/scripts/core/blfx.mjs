@@ -76,6 +76,9 @@ export function applyParams(command, params={}) {
 /** The path of BLFX's Auto-Rec table (scripts/animationMap.js, `export const ANIMATION_MAP`). */
 export const ANIMATION_MAP_PATH = "modules/boss-loot-assets-premium/scripts/animationMap.js";
 
+/** The path of BLFX's table for some spells of the 2014 SRD, which it animates otherwise (scripts/animationMapLegacy.js, `export const ANIMATION_MAP_LEGACY`). */
+export const ANIMATION_MAP_LEGACY_PATH = "modules/boss-loot-assets-premium/scripts/animationMapLegacy.js";
+
 /**
  * A macro that replays an animation BLFX already has in its own Auto-Rec, for an item it does not recognize by name (a « Lame
  * décapitante » played like its "longsword"). It calls the BLFX macro as BLFX does (`executeAutomaticRecognition`:

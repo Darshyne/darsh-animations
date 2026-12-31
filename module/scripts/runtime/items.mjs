@@ -268,7 +268,7 @@ export async function playBearer({ item, token, local=false }={}) {
 }
 
 /** The item a DAS · Core moment or a mark names: a document, a uuid, or an activity (its item). */
-function itemFrom(ref) {
+export function itemFrom(ref) {
   const doc = (typeof ref === "string") ? fromUuidSync(ref, { strict: false }) : ref;
   return doc?.documentName === "Item" ? doc : (doc?.item ?? null);
 }
