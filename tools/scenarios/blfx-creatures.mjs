@@ -93,6 +93,8 @@ export default {
     for ( const [wanted, identifier, image] of [[["Barlgura", "Vrock", "Hezrou"], "demonic-restoration", "splatter.ink1"], [["Barbed Devil", "Bone Devil", "Horned Devil"], "diabolical-restoration", "mist1.storm1"]] ) {
       const c = await bring(MM, wanted, identifier, 8);
       if ( !c?.item ) continue;
+      // The Monster Manual gives it no activity, and BLFX plays nothing without one: a GM who adds a « use » gets the image, and got the hiding.
+      if ( !c.activities.length ) await gm(`const item = canvas.scene.tokens.get(args.t).actor.items.get(args.i); await item.createActivity("utility", {}, { renderSheet: false }); return true;`, { t: c.token, i: c.item });
       const r = await use({ token: c.token, item: c.item, aim: false, wait: 5000 });
       const hidden = await gm(`return canvas.scene.tokens.get(args.t).hidden;`, { t: c.token });
       ctx.expect(!r.error && (hidden === false), `${c.name}, ${c.itemName}: the token stays visible to the players (hidden: ${hidden})`);

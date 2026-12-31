@@ -114,7 +114,8 @@ try {
   }
   out.after1 = place();
   out.picker = picker();
-  out.awaited = anim.awaitedTeleports?.() ?? null;
+  // Those of tokens the scenario has deleted since are no longer of interest: they expire by themselves.
+  out.awaited = anim.awaitedTeleports?.().filter(w => String(w.token).includes(".") ? fromUuidSync(w.token) : canvas.scene.tokens.has(w.token)) ?? null;
   if ( args.click ) { await click(args.click); out.steps.push("plain click"); await pause(args.settle ?? 4000); }
 } finally { Hooks.off("moveToken", moved); }
 const played = anim.stopRecording();
