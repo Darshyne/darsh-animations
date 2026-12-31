@@ -9,10 +9,11 @@
  * `triggers`: BLFX trigger → `{ kind, … }`:
  *  - "teleport": `depart` where the token leaves, `arrive` where it lands, both once it has really moved.
  *  - "strike": `line` from the caster to each creature attacked, `impact` on it; then `teleport`, as above, for the move that follows.
+ * `needs`: the rule DAS · Core must have for the item (a key of its content); without it BLFX's own macro runs, which does the mechanic.
  *  - "silent": BLFX's macro only acts, there is nothing to see: nothing is played.
  *  - "like": another entry of BLFX plays ("type.key.trigger", one that does not act: prive/docs/blfx-actions.md), with its own
- *    parameters, or with `params` in place of them; `variants`: `{ effects, params }`, more
- *    parameters when the effect placed is one of these (their ids in the items of the books).
+ *    parameters, or with `params` in place of them; `variants`: `{ effects, params }` (more
+ *    parameters) or `{ effects, like }` (another entry) when the effect placed is one of these (their ids in the items of the books).
  * A step: `{ file, scale (times the token's size), sound, delay, hue, facing }` — `facing`: this file looks along +y or -y (90 / -90),
  * turned toward the other end of the teleport.
  */
@@ -31,6 +32,9 @@ const DUST = { file: "blfx.spell.template.circle.explosion3.dust.smoke.puff.colo
 /** The entry whose macro plays on whoever gets an effect, for as long as it lasts, and writes nothing. */
 const ON_EFFECT = "spell.guidance.afterActiveEffects";
 const SILENT = Object.freeze({ kind: "silent" });
+const FLYING = Object.freeze({ kind: "like", needs: "flight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false } });
+/** Fount of Moonlight's Blinded effect in the Player's Handbook. */
+const BLINDED_BY_MOONLIGHT = "ZFQXpyq6qUlynwLq";
 
 export const BLFX_GUARDS = Object.freeze({
   "spell.misty-step": { name: "Misty Step", activities: ["Cast", "Use", "Teleport"], triggers: { afterItemUse: blink("color6") } },
@@ -65,6 +69,21 @@ export const BLFX_GUARDS = Object.freeze({
       ANIMATION3: "blfx.spell.melee.shield1.flame1.loop.orange", SCALE3: 5 },
     // Chill Shield: the Player's Handbook and the SRD 2024, then the SRD 2014.
     variants: [{ effects: ["CMEUOmIT16kjGT5J", "UUXwEKSPX4nYfDzo"], params: { COLORMATRIX_HUE1: 170, COLORMATRIX_HUE3: 170, MIRRORX3: true } }] } } },
+
+  // Two effects: the light that wreathes the caster, and Blinded on the attacker.
+  "spell.fount-of-moonlight": { name: "Fount of Moonlight", activities: ["Cast", "Blinding Reaction", "Use"], triggers: { afterActiveEffects: {
+    kind: "like", needs: "light", like: ON_EFFECT,
+    params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.magic_light1.2", ENABLED1: true, ANIMATION1: "blfx.spell.cast.circles1.energy1.blue",
+      WAIT_UNTIL_FINISHED1: -500, ANIMATION3: "blfx.spell.utility.moonlight.1.loop.color1", SCALE3: 4 },
+    variants: [{ effects: [BLINDED_BY_MOONLIGHT], like: "spell.blinding-smite.afterActiveEffects" }] } } },
+
+  // The flying mode, when the spell lands and when it ends: DAS · Core's rule "flight". The creature lifted is Levitate's image.
+  "spell.fly": { name: "Fly", activities: ["Cast", "Use"], triggers: { afterActiveEffects: FLYING } },
+  "feat.fly": { name: "Fly", activities: ["Use"], triggers: { afterActiveEffects: FLYING } },
+  "spell.gaseous-form": { name: "Gaseous Form", activities: ["Cast", "Use"], triggers: { afterActiveEffects: { kind: "like", needs: "flight", like: ON_EFFECT,
+    params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.prestidigitation.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.flash_rays1.color2",
+      WAIT_UNTIL_FINISHED1: -1500, SOUND_ENABLED3: true, SOUND3: "blfx.sound.spell.cast.generic.7",
+      ANIMATION3: "blfx.spell.template.circle.smoke2.mist2.storm2.color2", COLORMATRIX_HUE3: 90, BIND_ROTATION3: true } } } },
 
   // The duplicate hit: DAS · Core rolls and removes it. BLFX's own duplicates around the token are left to it, they only play.
   "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: SILENT } },

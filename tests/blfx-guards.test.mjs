@@ -123,7 +123,7 @@ describe("the names played exist in BLFX (prive/docs, skipped when absent)", () 
     for ( const [key, guard] of Object.entries(BLFX_GUARDS) ) {
       const [type, id] = key.split(".");
       expect(autorec[type]?.[id], key).toEqual(expect.arrayContaining(Object.keys(guard.triggers)));
-      for ( const { like } of Object.values(guard.triggers).filter(t => t.like) ) {
+      for ( const { like } of Object.values(guard.triggers).flatMap(t => [t, ...(t.variants ?? [])]).filter(t => t.like) ) {
         const [likeType, likeId, trigger] = like.split(".");
         expect(autorec[likeType]?.[likeId], like).toContain(trigger);
         expect(BLFX_GUARDS[`${likeType}.${likeId}`]?.triggers[trigger], `${like} must not act itself`).toBeUndefined();
@@ -291,6 +291,45 @@ describe("what BLFX did beside the image", () => {
     item.effects[0].id = "UUXwEKSPX4nYfDzo";   // the SRD 2014 spell
     await cast("Bouclier froid");
     expect(macros.effect.COLORMATRIX_HUE3).toBe(170);
+  });
+});
+
+describe("what DAS · Core learns to do later (`needs`)", () => {
+  const macros = {};
+  let rules, play;
+  beforeEach(async () => {
+    for ( const k of Object.keys(macros) ) delete macros[k];
+    const entry = name => ({ macro: async args => { macros[name] = args; }, defaultParams: { OWN: name } });
+    engine.map = { dnd5e: { spell: { guidance: { afterActiveEffects: entry("effect") }, levitate: { afterActiveEffects: entry("lift") }, "blinding-smite": { afterActiveEffects: entry("blinded") } } } };
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => engine.map }));
+    rules = {};
+    engine.api = { content: { of: () => ({ entry: rules }) } };
+    vi.resetModules();
+    play = (await import("../module/scripts/runtime/blfx-guards.mjs")).playGuarded;
+  });
+  const NEEDS = Object.entries(BLFX_GUARDS).flatMap(([key, g]) => Object.entries(g.triggers).filter(([, t]) => t.needs).map(([trigger, t]) => [key, trigger, t.needs]));
+  it("Fly, Gaseous Form and Fount of Moonlight", () => {
+    expect(NEEDS.map(n => n[0]).sort()).toEqual(["feat.fly", "spell.fly", "spell.fount-of-moonlight", "spell.gaseous-form"]);
+  });
+  it("no rule in the Core: BLFX's macro does it, as before; with the rule, only an image", async () => {
+    for ( const [key, trigger, rule] of NEEDS ) {
+      expect(await play({ key, trigger, sourceToken: "s", targetTokens: ["t"], item: {}, effect: { name: "x" } }), key).toBe(false);
+      expect(macros).toEqual({});
+      rules[rule] = {};
+      expect(await play({ key, trigger, sourceToken: "s", targetTokens: ["t"], item: {}, effect: { name: "x" } }), key).toBe(true);
+      expect(Object.keys(macros), key).toHaveLength(1);
+      delete rules[rule];
+      for ( const k of Object.keys(macros) ) delete macros[k];
+    }
+  });
+  it("Fount of Moonlight: moonlight on the caster, the blindness image on the attacker", async () => {
+    rules.light = {};
+    const item = { effects: [{ id: "BKn8O3YwoWfQLp8U", name: "Light" }, { id: "ZFQXpyq6qUlynwLq", name: "Aveuglé" }] };
+    const cast = name => play({ key: "spell.fount-of-moonlight", trigger: "afterActiveEffects", sourceToken: "s", targetTokens: ["t"], item, effect: { name } });
+    await cast("Light");
+    expect(Object.keys(macros)).toEqual(["effect"]);
+    await cast("Aveuglé");
+    expect(macros.blinded.OWN).toBe("blinded");
   });
 });
 

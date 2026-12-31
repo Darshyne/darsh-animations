@@ -67,6 +67,14 @@ export function engineAimsTeleport(item, activity) {
   } catch { return false; }
 }
 
+/**
+ * Does DAS · Core have a rule of this kind for this item (a key of its content: "light", "flight"…)? For what it learnt to do lately: an
+ * older Core does not, and nobody would do it.
+ */
+export function engineHasRule(item, rule) {
+  try { return !!game.modules.get(ENGINE_ID)?.api?.content?.of?.(item)?.entry?.[rule]; } catch { return false; }
+}
+
 /** The smite the engine noted on a damage card (`flags.dnd5e-combat.smite`: `{ item, target, name, … }`), or undefined. */
 export function smiteFlag(message) {
   return message.getFlag?.(ENGINE_ID, "smite");
