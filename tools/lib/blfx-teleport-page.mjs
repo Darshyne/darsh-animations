@@ -93,7 +93,12 @@ try {
       out.steps.push(aiming() ? "destination asked again" : "not asked again");
       await pause(900);
     }
-    if ( args.to ) { await click(args.to); out.steps.push("destination clicked"); }
+    if ( args.to ) {
+      await click(args.to);
+      out.steps.push("destination clicked");
+      // BLFX moves the token in the middle of its images, a few seconds after the click.
+      for ( const stop = Date.now() + 8000; !out.moves.length && !out.others?.length && (Date.now() < stop); ) await pause(150);
+    }
     else {
       if ( args.right ) {
         await rightClick(args.right);

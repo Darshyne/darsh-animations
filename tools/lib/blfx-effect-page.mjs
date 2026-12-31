@@ -5,8 +5,8 @@
  *
  * `args`: `scene`, `token` (who has the item), `item`, `target`, `step`: "effect" | "damage" (then hurts the bearer) | "roll" (three
  * effects, then the item's formula with a high die) | "attack" (an attack roll that hits); `effectId` (which effect of the item).
- * Also told: `mode` (the bearer's movement mode while the effect lasts, then put back), `picker` (BLFX's own, left open by an attack and
- * closed here), `awaited` (the jumps this module waits for).
+ * Also told: `mode` (the bearer's movement mode while the effect lasts, then put back), `picker` (BLFX's own, or the Sequencer crosshair it
+ * opens after Steel Wind Strike, left open by an attack and closed here), `awaited` (the jumps this module waits for).
  */
 export const PLACE = String.raw`
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -25,6 +25,12 @@ const mode = target.document._source.movementAction;
 // A picker of BLFX's own: its right click handler, put on the view itself.
 const view = canvas.app.view;
 const picker = () => (typeof view.oncontextmenu === "function") && !canvas.tokens._placementContext;
+// The crosshair of Sequencer, a placeable on the canvas: null when none is open.
+const crosshair = (node=canvas.stage) => {
+  if ( node?.crosshair && (typeof node.cancel === "function") && !node.destroyed ) return node;
+  for ( const child of node?.children ?? [] ) { const found = crosshair(child); if ( found ) return found; }
+  return null;
+};
 const moved = Hooks.on("moveToken", (doc, m) => { if ( doc.id === target.id ) out.moves.push((m.passed.waypoints.at(-1)?.action ?? "?") + " → " + doc._source.x + "," + doc._source.y); });
 const uniform = CONFIG.Dice.randomUniform;
 const own = item.effects.get(args.effectId) ?? item.effects.contents.find(e => e.type !== "enchantment") ?? null;
@@ -85,8 +91,10 @@ try {
     out.light.push(light());
   }
 } finally {
-  out.picker = picker();
-  if ( out.picker ) await Promise.race([Promise.resolve(view.oncontextmenu(new MouseEvent("contextmenu", { cancelable: true }))).catch(() => null), pause(1500)]);
+  const aim = crosshair();
+  out.picker = picker() || !!aim;
+  if ( aim ) { aim.cancel(); await pause(1000); }
+  if ( picker() ) await Promise.race([Promise.resolve(view.oncontextmenu(new MouseEvent("contextmenu", { cancelable: true }))).catch(() => null), pause(1500)]);
   CONFIG.Dice.randomUniform = uniform;
   Hooks.off("moveToken", moved);
   ui.notifications.warn = warn;

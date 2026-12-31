@@ -129,7 +129,8 @@ export default {
       ctx.expect(!!no.refusal?.window, `${who}: 8 squares away, out of range — refused by DAS · Core (« ${no.refusal?.window} »)`);
       ctx.expect(!no.moves.length && (no.after2 === no.from) && !no.picker, `${who} refused, given up, then a click there: the token stays where it is (${no.from} → ${no.after2}; ${no.moves.length} move(s))`);
       ctx.expect(!played(no, "blink.1") && !no.awaited?.length, `${who} refused: no image, nothing left waiting (${played(no, "blink.1")}, ${no.awaited?.length})`);
-      ctx.expect(!no.cards.length && (no.uses === no.usesAfter), `${who} refused, given up: the use is given back (cards ${no.cards.join(", ") || "none"}; uses ${no.uses} → ${no.usesAfter})`);
+      // The card of the use alone: DAS · Core may also whisper to the GM what it leaves to him (the mood of this spirit).
+      ctx.expect(!no.cards.includes("usage") && (no.uses === no.usesAfter), `${who} refused, given up: the use is given back (cards ${no.cards.join(", ") || "none"}; uses ${no.uses} → ${no.usesAfter})`);
       const yes = await act({ token: c.token, item: c.item, refused: far, to: at(5, -4), aimWait: 8000, click: at(12, -1) });
       const goal = `${home.x + (5 * g)},${home.y - (4 * g)}`;
       ctx.expect(!!yes.refusal?.window && (yes.moves?.length === 1) && (yes.after2 === goal), `${who} refused, then a space in range: one jump, there (${yes.moves?.length}, ${yes.after2} for ${goal})`);
@@ -155,7 +156,7 @@ export default {
     const balor = await bring(MM, ["Balor"], "teleport", 12);
     const friend = balor?.item ? await bring(MM, ["Quasit"], null, 11) : null;
     if ( friend?.token ) {
-      const r = await use({ token: balor.token, item: balor.item, watch: [friend.token], to: at(7, -3), aimWait: 12000 }, friend.name);
+      const r = await use({ token: balor.token, item: balor.item, watch: [friend.token], to: at(7, -3), aimWait: 12000, click: at(5, -4) }, friend.name);
       if ( !r.others?.length ) ctx.log("        DAS · Core sends nobody else yet: not applicable");
       else {
         ctx.expect(!r.moves.length && (r.others.length === 1), `Balor: the demon jumps once, the Balor stays (${r.others.join(" | ")}; ${r.moves.length})`);
