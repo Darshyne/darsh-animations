@@ -7,9 +7,11 @@ import { MODULE_ID, log } from "./shared.mjs";
 import { engineActive, engineAimsTeleport, engineHasRule } from "../adapter/engine.mjs";
 import { addSound, known, onTokenLevel } from "./sequencer.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
+import { guardKeyOf } from "../core/blfx-guards.mjs";
+import { itemFrom } from "./items.mjs";
 import { loadBlfxMap } from "./blfxmap.mjs";
 
-/** Teleports whose token has not moved yet: token uuid → `{ step, item, actor, message, blink, departed }`. */
+/** Teleports whose token has not moved yet: token uuid → `{ step, item, actor, message, blink, departed }`; `actor`: who uses the item. */
 const awaited = new Map();
 
 /** How long a teleport the engine aims may take: the aim has no limit of its own; its card gone (given up), or another teleport begun, it is forgotten at once. */
@@ -49,16 +51,21 @@ function addSteps(sequence, steps, doc, at, other, wait=0) {
   return files;
 }
 
+/** These steps where the token stands. */
+function playHere(steps, doc) {
+  const sequence = new Sequence({ moduleName: MODULE_ID });
+  addSteps(sequence, steps, doc, spotOf(doc, doc._source), null);
+  sequence.play();
+}
+
 /** A teleport begins: played once the token has moved (`onMoved`). Without the engine's aim, the departure plays at once. */
 function awaitTeleport(step, { sourceToken, item, blink }) {
   const doc = sourceToken.document;
   const pending = { step, item: item?.uuid ?? null, actor: doc.actor?.uuid ?? null, message: null, blink, departed: !blink };
   awaited.set(doc.uuid, pending);
-  setTimeout(() => { if ( awaited.get(doc.uuid) === pending ) awaited.delete(doc.uuid); }, blink ? AIM_MS : BY_HAND_MS);
+  setTimeout(() => { for ( const [uuid, p] of awaited ) if ( p === pending ) awaited.delete(uuid); }, blink ? AIM_MS : BY_HAND_MS);
   if ( blink ) return;
-  const sequence = new Sequence({ moduleName: MODULE_ID });
-  addSteps(sequence, step.depart, doc, spotOf(doc, doc._source), null);
-  sequence.play();
+  playHere(step.depart, doc);
   log(`${item?.name}: DAS · Core does not aim this teleport — departure played, the token is to be moved by hand`);
 }
 
@@ -103,7 +110,15 @@ export async function playGuarded({ key, trigger, sourceToken=null, targetTokens
   if ( !guard || !engineActive() || (guard.needs && !engineHasRule(item, guard.needs)) ) return false;
   if ( guard.kind === "silent" ) return true;
   if ( guard.kind === "like" ) { await playLike(guard, { sourceToken, targetTokens, item, activity, roll, effect, data }); return true; }
+  if ( guard.kind === "flight" ) {
+    // Fly gives a Speed, it lifts nobody: on the ground, only the spell; the creature is lifted when it takes off (`onMode`).
+    const doc = targetTokens?.[0]?.document;
+    if ( doc?.movementAction === "fly" ) await playLike(guard, { sourceToken, targetTokens, item, activity, effect });
+    else if ( doc ) playHere(guard.cast, doc);
+    return true;
+  }
   if ( !sourceToken?.document ) return true;
+  if ( guard.kind === "burst" ) { playHere(guard.steps, sourceToken.document); return true; }
   if ( guard.kind === "strike" ) {
     // BLFX gives the damage and attack rolls as they come: one, or the list of the message.
     const targets = attacked(Array.isArray(roll) ? roll[0] : roll, targetTokens);
@@ -132,6 +147,46 @@ function onMoved(doc, movement) {
   log(`teleport: ${doc.name} arrives`);
 }
 
+/**
+ * The destination is chosen, on this client: a feature that may send someone else (`mover`) is awaited on the token that will jump. The
+ * destination may still be refused, and asked again: nothing is played here.
+ */
+function onDestination(activity, plans) {
+  const item = activity?.item?.uuid;
+  const token = plans?.[0]?.token?.document;
+  if ( !item || !token || awaited.has(token.uuid) ) return;
+  for ( const [uuid, pending] of awaited ) if ( pending.blink && (pending.item === item) && (pending.step.mover === "any") ) {
+    awaited.delete(uuid);
+    awaited.set(token.uuid, pending);
+    return;
+  }
+}
+
+/** The spell a flight comes from, on this creature: `{ guard, effect, item }` for each effect of a guarded entry of kind "flight". */
+async function flightsOf(actor) {
+  const map = await loadBlfxMap();
+  return (actor?.effects?.filter(e => e.active) ?? []).flatMap(effect => {
+    const { activity, item: source } = effect.system?.origin ?? {};
+    const item = itemFrom(activity ?? source ?? effect.origin);
+    const key = item ? guardKeyOf({ type: item.type, name: item.name, identifier: item.system?.identifier }, BLFX_GUARDS, map) : null;
+    const guard = key ? BLFX_GUARDS[key].triggers.afterActiveEffects : null;
+    return ((guard?.kind === "flight") && engineHasRule(item, guard.needs)) ? [{ guard, effect, item }] : [];
+  });
+}
+
+/** A token takes off or lands, on the client that switched its movement mode: the creature is lifted while it flies. */
+async function onMode(doc, changes, _options, userId) {
+  if ( (userId !== game.user.id) || !("movementAction" in changes) || !engineActive() || (doc.parent !== canvas.scene) || !doc.object ) return;
+  const flying = changes.movementAction === "fly";
+  for ( const { guard, effect, item } of await flightsOf(doc.actor) ) {
+    // The name BLFX gives this image; tied to the effect, it also ends with it.
+    const lifted = { name: `${effect.name}-${effect.id}`, object: doc.object };
+    const there = Sequencer.EffectManager.getEffects(lifted).length > 0;
+    if ( flying && !there ) await playLike(guard, { sourceToken: doc.object, targetTokens: [doc.object], item, effect });
+    else if ( !flying && there ) await Sequencer.EffectManager.endEffects(lifted);
+  }
+}
+
 /** The card of the use, to know when the use is given up. Another teleport of the same creature: the former one will not come any more. */
 function onUsed(activity, _usage, results) {
   const item = activity?.item?.uuid;
@@ -152,7 +207,9 @@ function onCardGone(message) {
 export const awaitedTeleports = () => [...awaited].map(([token, p]) => ({ token, item: p.item, blink: p.blink }));
 
 export function registerBlfxGuards() {
+  Hooks.on("dnd5e.teleport", (activity, plans) => { onDestination(activity, plans); });
   Hooks.on("moveToken", onMoved);
+  Hooks.on("updateToken", (...args) => { onMode(...args).catch(err => log("take-off or landing: not animated", err)); });
   Hooks.on("dnd5e.postUseActivity", onUsed);
   Hooks.on("deleteChatMessage", onCardGone);
 }

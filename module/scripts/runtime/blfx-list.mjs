@@ -9,7 +9,7 @@
  */
 import { guardKeyOf, layGuards } from "../core/blfx-guards.mjs";
 import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
-import { engineActive } from "../adapter/engine.mjs";
+import { engineActive, engineResolves } from "../adapter/engine.mjs";
 import { loadBlfxMap } from "./blfxmap.mjs";
 import { BLFX, MODULE_ID, blfxActive, loc, log } from "./shared.mjs";
 
@@ -60,9 +60,25 @@ function lay(items=[]) {
   } catch(err) { failed("error", err); }
 }
 
+/** BLFX's setting: which areas it deletes after an animation (0 all, 1 the instantaneous ones, 2 none). */
+const DELETES_AREAS = "blfxDeleteTemplateAutoRec";
+const NO_AREA = 2;
+
+/**
+ * An instantaneous spell's area is removed by DAS · Core once resolved: BLFX's setting now starts at "None" while DAS · Core resolves the
+ * actions. Only its default, in memory: nothing is written, and a value the GM chose himself stays his.
+ */
+function leaveAreas() {
+  const setting = game.settings.settings.get(`${BLFX}.${DELETES_AREAS}`);
+  if ( !setting ) return log(`BLFX: its setting "${DELETES_AREAS}" is gone, areas left to it`);
+  const own = setting.default;
+  Object.defineProperty(setting, "default", { get: () => engineResolves() ? NO_AREA : own, set: () => {}, enumerable: true, configurable: true });
+}
+
 /** At `ready`, on every client. */
 export async function guardBlfx() {
   if ( !blfxActive() ) return;
+  leaveAreas();
   try { executor = (await import(foundry.utils.getRoute(`modules/${BLFX}/scripts/apps/BlfxMacroExecutor.js`))).BlfxMacroExecutor; }
   catch(err) { return failed("BLFX's Auto-Rec unreadable", err); }
   map = await loadBlfxMap();

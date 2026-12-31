@@ -381,7 +381,7 @@ describe("what DAS · Core learns to do later (`needs`)", () => {
       expect(macros).toEqual({});
       rules[rule] = {};
       expect(await play({ key, trigger, sourceToken: "s", targetTokens: ["t"], item: {}, effect: { name: "x" } }), key).toBe(true);
-      expect(Object.keys(macros), key).toHaveLength(1);
+      if ( BLFX_GUARDS[key].triggers[trigger].kind !== "flight" ) expect(Object.keys(macros), key).toHaveLength(1);
       delete rules[rule];
       for ( const k of Object.keys(macros) ) delete macros[k];
     }
@@ -401,6 +401,89 @@ describe("what DAS · Core learns to do later (`needs`)", () => {
   });
 });
 
+describe("Fly: the creature is lifted while it flies, not when the spell lands", () => {
+  let play, lifted, ended, spell, effect;
+  const flier = (action="walk") => {
+    const token = tokenAt({ movementAction: action, actor: { uuid: "Actor.f", effects: [effect] } });
+    token.document.object = token;
+    return token;
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  beforeEach(async () => {
+    lifted = []; ended = [];
+    const map = { dnd5e: { spell: { fly: { afterActiveEffects: {} }, levitate: { afterActiveEffects: { macro: async a => lifted.push(a), defaultParams: { playIntro: true } } } } } };
+    vi.doMock("../module/scripts/runtime/blfxmap.mjs", () => ({ loadBlfxMap: async () => map }));
+    engine.api = { content: { of: () => ({ entry: { takesFlight: {} } }) } };
+    spell = { documentName: "Item", type: "spell", name: "Vol", system: { identifier: "fly" } };
+    effect = { id: "e1", name: "Vol", active: true, system: { origin: { item: spell } } };
+    game.user = { id: "me" };
+    vi.stubGlobal("Sequencer", { Database: { entryExists: () => true }, EffectManager: { getEffects: () => lifted.length > ended.length ? [1] : [], endEffects: async f => ended.push(f) } });
+    vi.resetModules();
+    const guards = await import("../module/scripts/runtime/blfx-guards.mjs");
+    play = guards.playGuarded;
+    for ( const k of Object.keys(hooks) ) delete hooks[k];
+    guards.registerBlfxGuards();
+  });
+  const cast = token => play({ key: "spell.fly", trigger: "afterActiveEffects", sourceToken: token, targetTokens: [token], item: spell, effect });
+  it("cast on the ground: the spell's wind, nobody lifted; lifted at take-off, once; put down at landing; lifted again", async () => {
+    const token = flier();
+    await cast(token);
+    expect([effects().length, lifted.length]).toEqual([1, 0]);
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "me"); await settle();
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "me"); await settle();
+    expect(lifted.length).toBe(1);
+    expect(lifted[0]).toMatchObject({ playIntro: false, effect });
+    call("updateToken", token.document, { movementAction: "walk" }, {}, "me"); await settle();
+    expect(ended).toEqual([{ name: "Vol-e1", object: token }]);
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "me"); await settle();
+    expect(lifted.length).toBe(2);
+  });
+  it("cast on a creature already flying: lifted at once", async () => {
+    await cast(flier("fly"));
+    expect(lifted.length).toBe(1);
+  });
+  it("another client's switch, an effect that ended, a Core without the rule: nothing here", async () => {
+    const token = flier();
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "other"); await settle();
+    effect.active = false;
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "me"); await settle();
+    effect.active = true; engine.api = { content: { of: () => ({ entry: {} }) } };
+    call("updateToken", token.document, { movementAction: "fly" }, {}, "me"); await settle();
+    expect(lifted).toEqual([]);
+  });
+});
+
+describe("a creature sent by another (Balor), a demon that is no longer hidden", () => {
+  const send = (user, item) => playGuarded({ key: "feat.teleport", trigger: "afterItemUse", sourceToken: user, item, activity: { type: "teleport", range: { units: "self" } } });
+  it("the images follow the one that jumps, refused destinations included", async () => {
+    const [user, friend] = [tokenAt({ uuid: "Token.balor" }), tokenAt({ uuid: "Token.friend" })];
+    const item = { uuid: "Item.tp", name: "Teleport" };
+    await send(user, item);
+    for ( let n = 0; n < 2; n++ ) call("dnd5e.teleport", { item }, [{ token: friend }]);
+    expect(plays).toEqual([]);
+    expect(awaitedTeleports().map(a => a.token)).toEqual(["Token.friend"]);
+    move(user.document, "blink");
+    expect(plays).toEqual([]);
+    move(friend.document, "blink");
+    expect([plays.length, awaitedTeleports().length]).toEqual([1, 0]);
+  });
+  it("a passenger of Dimension Door does not take the caster's images", async () => {
+    const [user, friend] = [tokenAt({ uuid: "Token.mage" }), tokenAt({ uuid: "Token.friend" })];
+    const item = { uuid: "Item.dd", name: "Dimension Door" };
+    await playGuarded({ key: "spell.dimension-door", trigger: "afterItemUse", sourceToken: user, item, activity: { type: "teleport", range: { units: "self" } } });
+    call("dnd5e.teleport", { item }, [{ token: friend }]);
+    expect(awaitedTeleports().map(a => a.token)).toEqual(["Token.mage"]);
+    move(user.document, "blink");
+  });
+  it("Demonic and Diabolical Restoration: the image alone", async () => {
+    for ( const key of ["feat.demonic-restoration", "feat.diabolical-restoration"] ) {
+      plays.length = 0;
+      expect(await playGuarded({ key, trigger: "afterItemUse", sourceToken: tokenAt(), item: { name: "x" } })).toBe(true);
+      expect(effects().length).toBe(1);
+    }
+  });
+});
+
 describe("Steel Wind Strike", () => {
   it("each attack on the creature of its own card, then the teleport when the token blinks", async () => {
     const token = tokenAt();
@@ -416,7 +499,7 @@ describe("Steel Wind Strike", () => {
 
 describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
   const EXECUTOR = "modules/boss-loot-assets-premium/scripts/apps/BlfxMacroExecutor.js";
-  let list, executor, warned, runtime, world;
+  let list, executor, warned, runtime, world, level, areas;
   const thing = (name, identifier, activity="Cast") => ({ type: "spell", name, system: { identifier, activities: { contents: [{ name: activity, type: "utility", _source: { name: activity } }] } } });
   beforeEach(async () => {
     list = {}; warned = []; world = [];
@@ -428,7 +511,10 @@ describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
     Object.assign(game, { system: { id: "dnd5e" }, user: { isGM: true }, i18n: { localize: k => k }, actors: [], scenes: [], items: world,
       modules: { get: id => (id === "dnd5e-combat") ? engine : { active: true, version: "1" } } });
     // Never read: BLFX's setting « Custom Auto-Rec Updates » does not matter, nor who is the active GM.
-    game.settings = { get: () => { throw new Error("no setting is read"); } };
+    level = "full";
+    areas = { default: 1 };
+    game.settings = { get: (_m, key) => { if ( key === "automationLevel" ) return level; throw new Error("no setting is read"); },
+      settings: new Map([["boss-loot-assets-premium.blfxDeleteTemplateAutoRec", areas]]) };
     vi.resetModules();
     runtime = await import("../module/scripts/runtime/blfx-list.mjs");
     runtime.registerBlfxList();
@@ -449,6 +535,14 @@ describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
     call("dnd5e.preUseActivity", { item: thing("Trois", "misty-step") });
     call("createItem", thing("Bless", "bless"));
     expect(["un", "deux", "trois", "bless"].map(has)).toEqual([true, true, true, false]);
+  });
+  it("BLFX's deletion of areas starts at \"None\" while DAS · Core resolves the actions, at its own default otherwise", async () => {
+    await runtime.guardBlfx();
+    expect(areas.default).toBe(2);
+    level = "essentials";
+    expect(areas.default).toBe(1);
+    level = "full"; engine.active = false;
+    expect(areas.default).toBe(1);
   });
   it("BLFX starts a new list: laid again before it plays", async () => {
     world.push(thing("Brume", "misty-step"));

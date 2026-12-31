@@ -8,12 +8,16 @@
  *
  * `triggers`: BLFX trigger → `{ kind, … }`:
  *  - "teleport": `depart` where the token leaves, `arrive` where it lands, both once it has really moved.
+ *    `mover: "any"`: the feature may send another creature than its user (Balor).
  *  - "strike": `line` from the caster to each creature attacked, `impact` on it; then `teleport`, as above, for the move that follows.
  * `needs`: the rule DAS · Core must have for the item (a key of its content); without it BLFX's own macro runs, which does the mechanic.
  *  - "silent": BLFX's macro only acts, there is nothing to see: nothing is played.
  *  - "like": another entry of BLFX plays ("type.key.trigger", one that does not act: prive/docs/blfx-actions.md), with its own
  *    parameters, or with `params` in place of them; `variants`: `{ effects, params }` (more
  *    parameters) or `{ effects, like }` (another entry) when the effect placed is one of these (their ids in the items of the books).
+ *  - "burst": `steps`, once, on the token that uses the item.
+ *  - "flight": `cast` when the spell lands on a creature still on the ground; `like` + `params`, as above, from the moment its token flies
+ *    (movement mode "fly", whoever switched it) to its landing.
  * A step: `{ file, scale (times the token's size), sound, delay, hue, facing }` — `facing`: this file looks along +y or -y (90 / -90),
  * turned toward the other end of the teleport.
  */
@@ -32,7 +36,8 @@ const DUST = { file: "blfx.spell.template.circle.explosion3.dust.smoke.puff.colo
 /** The entry whose macro plays on whoever gets an effect, for as long as it lasts, and writes nothing. */
 const ON_EFFECT = "spell.guidance.afterActiveEffects";
 const SILENT = Object.freeze({ kind: "silent" });
-const FLYING = Object.freeze({ kind: "like", needs: "takesFlight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false } });
+const FLYING = Object.freeze({ kind: "flight", needs: "takesFlight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false },
+  cast: [{ file: "blfx.spell.template.circle.emanating.aura9.loop.air_wind2.color1", scale: 1.85, sound: "blfx.sound.spell.cast.fly.1" }] });
 /** Fount of Moonlight's Blinded effect in the Player's Handbook. */
 const BLINDED_BY_MOONLIGHT = "ZFQXpyq6qUlynwLq";
 
@@ -41,7 +46,7 @@ export const BLFX_GUARDS = Object.freeze({
   // The steed and the spirit of the Player's Handbook.
   "feat.fey-step": { name: "Fey Step", activities: ["Teleport", "Use", "Expend Use"], triggers: { afterItemUse: blink("color8") } },
   // The monsters' feature (Balor, Marilith, Blink Dog…), not the level 7 spell of the same name (data/animations.mjs).
-  "feat.teleport": { name: "Teleport", activities: ["Expend Use", "Use", "Teleport"], triggers: { afterItemUse: { kind: "teleport",
+  "feat.teleport": { name: "Teleport", activities: ["Expend Use", "Use", "Teleport"], triggers: { afterItemUse: { kind: "teleport", mover: "any",
     depart: [{ file: "blfx.spell.template.circle.emanating.aura2.loop.radial.color4", scale: 2.5, sound: `${CONJURE}5` }],
     arrive: [{ file: `${BLINK}color6`, scale: 4, hue: 25, sound: "blfx.sound.spell.cast.buff.1" }] } } },
   "spell.dimension-door": { name: "Dimension Door", activities: ["Cast", "Damage", "Teleport", "Use"], triggers: { afterItemUse: { kind: "teleport",
@@ -77,13 +82,20 @@ export const BLFX_GUARDS = Object.freeze({
       WAIT_UNTIL_FINISHED1: -500, ANIMATION3: "blfx.spell.utility.moonlight.1.loop.color1", SCALE3: 4 },
     variants: [{ effects: [BLINDED_BY_MOONLIGHT], like: "spell.blinding-smite.afterActiveEffects" }] } } },
 
-  // The flying mode, when the spell lands and when it ends: DAS · Core's rule "takesFlight". The creature lifted is Levitate's image.
+  // The flying mode, when the spell lands and when it ends: DAS · Core's rule "takesFlight". The creature lifted is Levitate's image; Fly
+  // gives a Speed and its bearer takes off when it wants, so the image waits for it.
   "spell.fly": { name: "Fly", activities: ["Cast", "Use"], triggers: { afterActiveEffects: FLYING } },
   "feat.fly": { name: "Fly", activities: ["Use"], triggers: { afterActiveEffects: FLYING } },
   "spell.gaseous-form": { name: "Gaseous Form", activities: ["Cast", "Use"], triggers: { afterActiveEffects: { kind: "like", needs: "takesFlight", like: ON_EFFECT,
     params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.prestidigitation.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.flash_rays1.color2",
       WAIT_UNTIL_FINISHED1: -1500, SOUND_ENABLED3: true, SOUND3: "blfx.sound.spell.cast.generic.7",
       ANIMATION3: "blfx.spell.template.circle.smoke2.mist2.storm2.color2", COLORMATRIX_HUE3: 90, BIND_ROTATION3: true } } } },
+
+  // The demon or the devil is no longer hidden from the players: the GM does it, if it leaves (owner's decision of 2026-12-31).
+  "feat.demonic-restoration": { name: "Demonic Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", steps: [
+    { file: "blfx.spell.template.circle.emanating.impact.liquid.splatter.ink1.color1", scale: 1.5, sound: "blfx.sound.misc.impact.liquid1.4" }] } } },
+  "feat.diabolical-restoration": { name: "Diabolical Restoration", activities: ["Use", "Expend Use"], triggers: { afterItemUse: { kind: "burst", steps: [
+    { file: "blfx.spell.template.circle.smoke1.mist1.storm1.color1", scale: 2, sound: "blfx.sound.misc.spray1.1" }] } } },
 
   // The duplicate hit: DAS · Core rolls and removes it. BLFX's own duplicates around the token are left to it, they only play.
   "spell.mirror-image": { name: "Mirror Image", activities: ["Cast", "Use", "Roll"], triggers: { afterRollFormula: SILENT } },
