@@ -1,8 +1,10 @@
 /**
- * Area effects in Token Magic FX (SPEC §15) — to be played **without BLFX** (or with the "renderer" setting on Token Magic FX):
+ * Area effects in Token Magic FX (SPEC §15). BLFX keeps every area its Auto-Rec recognizes, even when it is unchecked in our sources
+ * (owner's decision, 2026-12-07): with BLFX active, its « BLFX Auto Recognition » setting is switched off for the time of the scenario.
  *  - the Sorcerer's Burning Hands on the Zombie (instantaneous): a companion region « Zone : Fire » appears, with its Token Magic
  *    filters; it disappears after the area, not before 3 s;
  *  - the Wizard's Moonbeam (which lasts): its companion follows the moved area and leaves with it.
+ *  - BLFX's Auto-Rec back on: the same area is left to BLFX.
  * The engine's area is never touched. Without Token Magic FX: not applicable.
  *
  * Run with the engine's launcher: `node tools/scenario.mjs "../Foundry dnd5e animations/tools/scenarios/zones.mjs"`.
@@ -15,6 +17,10 @@ export default {
 
   async run(ctx) {
     const api = async (fn, args={}) => (await ctx.call("call-module-api", { moduleId: MODULE, fn, args, waitMs: 8000 })).result;
+    /** BLFX's « Auto Recognition » world setting: read, or written when a value is given. */
+    const blfxAutoRec = async value => (await ctx.call("run-script", { code: (value === undefined)
+      ? `return game.settings.get("boss-loot-assets-premium", "blfxAutoRecognition");`
+      : `await game.settings.set("boss-loot-assets-premium", "blfxAutoRecognition", ${value}); return true;` }))?.result;
     const { tokens } = await ctx.scene();
     if ( !["Ensorceleur", "Magicien", "Zombi"].every(n => tokens.some(t => t.name === n)) ) { ctx.log("Ensorceleur, Magicien ou Zombi absent : non applicable"); return; }
     const backend = await api("renderer");
@@ -23,7 +29,10 @@ export default {
       const before = await api("rendererSetting");
       ctx.restore(() => api("rendererSetting", { value: before }));
       await api("rendererSetting", { value: "tokenmagic" });
-      ctx.log("BLFX actif : rendu forcé sur Token Magic FX le temps du test");
+      const auto = await blfxAutoRec();
+      ctx.restore(() => blfxAutoRec(auto));
+      await blfxAutoRec(false);
+      ctx.log("BLFX active: its Auto-Rec off and the renderer forced to Token Magic FX for the time of the test");
     }
     const sorc = await ctx.token("Ensorceleur");
     const mage = await ctx.token("Magicien");
@@ -72,6 +81,12 @@ export default {
     let moon = null;
     for ( let i = 0; (i < 10) && !moon?.fx; i++ ) { await pause(300); moon = await api("areaState", { regionId: beam.regionId }).catch(() => null); }
     ctx.expect(moon?.plan?.key === "moonbeam" && !!moon?.fx, `Rayon de lune : compagne « ${moon?.plan?.preset} » (${moon?.fx?.filters?.join(", ")})`);
+    if ( backend === "blfx" ) {
+      await blfxAutoRec(true);
+      const left = await api("areaState", { regionId: beam.regionId });
+      ctx.expect(left?.plan?.skipped === "played by BLFX", `BLFX's Auto-Rec on: the area is left to BLFX (${JSON.stringify(left?.plan)})`);
+      await blfxAutoRec(false);
+    }
     // Move the area: the companion follows.
     const zone = await ctx.call("get-scene-object", { type: "Region", objectId: beam.regionId });
     const shapes = (zone.data?.shapes ?? []).map(s => ({ ...s, x: (s.x ?? 0) + 280 }));

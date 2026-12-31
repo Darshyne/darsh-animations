@@ -7,7 +7,8 @@
  *  3. Second summon → the last appearance is set by default.
  *  4. The engine still drives the weapon: movement, then the weapon attacks the Target (the second weapon: concentration spell).
  *  5. World setting off → the compendium image stays. 6. JB2A removed from the "Summons" sources → same.
- *  7. Flaming Sphere, Bigby's Hand, Dancing Lights, Mage Hand, Mordenkainen's Sword → each takes its video.
+ *  7. Flaming Sphere, Bigby's Hand, Dancing Lights, Mage Hand, Mordenkainen's Sword → each takes its video. Bigby's Hand: BLFX's
+ *     "After Summon" puts its own hand on the token, and keeps it (owner's decision, 2026-12-31); ours with BLFX's Auto-Rec off.
  *  8. The token deleted while its window is open → the window closes by itself.
  * Without JB2A: not applicable.
  */
@@ -134,6 +135,23 @@ export default {
     // Mage Hand first, 10 ft away: DAS · Core makes one placed beyond its 30 ft range vanish at once.
     const others = [["phbsplMageHand00", "Arcane_Hand"], ["phbsplFlamingSph", "Flaming_Sphere"], ["phbsplBigbysHand", "Arcane_Hand"],
       ["phbsplDancingLig", "Dancing_Lights"], ["phbswdMordenkain", "Spiritual_Weapon"]];
+    const BLFX = "boss-loot-assets-premium";
+    const autoRec = await script(`return game.modules.get("${BLFX}")?.active ? game.settings.get("${BLFX}", "blfxAutoRecognition") : null;`);
+    const setAutoRec = value => script(`await game.settings.set("${BLFX}", "blfxAutoRecognition", ${value}); return true;`);
+    if ( typeof autoRec === "boolean" ) {
+      ctx.restore(() => setAutoRec(autoRec));
+      await setAutoRec(true);
+      const [hand] = await summon(PHB("phbsplBigbysHand"), { x: p.x + grid, y: p.y + 4 * grid });
+      let shown = null;
+      for ( const until = Date.now() + 8000; hand && (Date.now() < until); await pause(300) ) {
+        shown = await tokenState(hand.id);
+        if ( /^modules\/blfx-assets/.test(shown?.src ?? "") ) break;
+      }
+      ctx.expect(/^modules\/blfx-assets.*\/Arcane_Hand[^/]*\.webm$/.test(shown?.src ?? ""), `Bigby's Hand, BLFX's Auto-Rec on: BLFX's own hand (${shown?.src})`);
+      await closeDialogs();
+      if ( hand ) await ctx.call("delete-scene-object", { type: "Token", objectId: hand.id }).catch(() => {});
+      await setAutoRec(false);
+    }
     let row = 1;
     for ( const [id, folder] of others ) {
       const placed = await summon(PHB(id), { x: p.x + grid, y: p.y + (2 * row++) * grid });
