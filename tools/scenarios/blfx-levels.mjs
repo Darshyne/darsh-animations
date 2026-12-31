@@ -10,7 +10,7 @@
  *  3. Strike (Steel Wind Strike): BLFX's slash, then the crosshair it opens for the arrival; closed here, nobody moves.
  *  4. Push (Thunderwave): BLFX moves the creature, once, 10 feet. Light (Shining Smite): BLFX writes the token's light, and puts it back.
  *  5. Duplicates (Mirror Image): a high die removes one of the three. Restoration (a demon): BLFX hides the token.
- *  6. BLFX's deletion of areas: « None », the Core removes them from Assisted.
+ *  6. BLFX's deletion of areas: « None » by default, the Core removes them from Assisted; a value saved in the world stays.
  * What each must do is read in BLFX 3.6.3's macros. Not played: Dimension Door, Fey Step, Teleport, Thunderous Smite, Gust of Wind, Thorn Whip, the
  * vine, Fire Shield, Fount of Moonlight, Fly, Gaseous Form, Warding Bond — the same kinds, by the tests.
  * Run on the bench: `npm run banc:passe -- --niveau assisted "<this repository>/tools/scenarios/blfx-levels.mjs"`; not applicable at another level.
@@ -139,6 +139,6 @@ export default {
     }
 
     const areas = await gm(`return { own: game.settings.storage.get("world").getSetting("${BLFX}.blfxDeleteTemplateAutoRec")?.value ?? null, read: game.settings.get("${BLFX}", "blfxDeleteTemplateAutoRec") };`);
-    ctx.expect(areas.read === (areas.own ?? 2), `BLFX's deletion of areas: « None », the Core removes them from Assisted (${JSON.stringify(areas)})`);
+    ctx.expect(areas.read === (areas.own ?? 2), `BLFX's deletion of areas: ${(areas.own === null) ? "« None » by default, the Core removes them from Assisted" : "the value saved in this world stays; the default is not seen here"} (${JSON.stringify(areas)})`);
   }
 };
