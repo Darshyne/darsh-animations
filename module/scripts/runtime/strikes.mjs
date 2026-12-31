@@ -377,7 +377,8 @@ function onRiders(message) {
 function awaitPortalArrival(message) {
   if ( message.type !== "usage" ) return;
   const item = message.getAssociatedActivity?.()?.item ?? message.getAssociatedItem?.() ?? null;
-  if ( !PORTAL_ARRIVAL.spells.includes(item?.system?.identifier) || !blfxPlays(item) ) return;
+  // The spells only: the monsters' feature "Teleport" has its own arrival (runtime/blfx-guards.mjs).
+  if ( (item?.type !== "spell") || !PORTAL_ARRIVAL.spells.includes(item.system?.identifier) || !blfxPlays(item) ) return;
   const source = sourceTokenOf(item.actor, message.speaker);
   const arrive = firstKnown(PORTAL_ARRIVAL.files);
   if ( !source || !arrive ) return;

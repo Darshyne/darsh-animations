@@ -1,0 +1,83 @@
+/**
+ * Page-side code of the scenarios on the BLFX macros that act on the game: one use of an item on the client that runs it (the GM's
+ * through `run-script`, a player's through `ctx.asPlayer`), its destination given up or clicked with real key and pointer events, then
+ * a plain left click on the scene — the click that made a picker left armed move the caster.
+ *
+ * `args`: `scene`, `token`, `item`, `slot` ("spell2"…, or null), `to` (where to click while a destination is asked, null: Escape),
+ * `aim` (false: no destination is expected, nothing is waited for), `click` (the plain click), `targets`, `settle` (ms after it).
+ * Returns the moves of the caster, its slots, what Sequencer created on this client, and what was left open.
+ */
+export const USE = String.raw`
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const anim = game.modules.get("darsh-animations").api;
+if ( canvas.scene?.id !== args.scene ) { await game.scenes.get(args.scene)?.view(); await pause(4000); }
+const tok = canvas.tokens.get(args.token);
+const actor = tok?.actor;
+if ( !actor?.isOwner ) return { error: "token not owned by this client" };
+for ( let i = 0; (i < 20) && !actor.items.get(args.item); i++ ) await pause(250);
+const item = actor.items.get(args.item);
+if ( !item ) return { error: "item missing" };
+const view = canvas.app.view;
+const send = (type, at, o={}) => view.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y,
+  pointerId: 1, pointerType: "mouse", isPrimary: true, button: -1, buttons: 0, ...o }));
+const click = async p => {
+  const at = canvas.clientCoordinatesFromCanvas(p);
+  send("pointermove", { x: 5, y: 5 }); await pause(120);
+  send("pointermove", at); await pause(250);
+  send("pointermove", { x: at.x + 1, y: at.y }); await pause(300);
+  send("pointerdown", at, { button: 0, buttons: 1 }); await pause(60);
+  send("pointerup", at, { button: 0, buttons: 0 }); await pause(500);
+};
+const press = async key => {
+  for ( const type of ["keydown", "keyup"] ) { document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true })); await pause(80); }
+  await pause(400);
+};
+// A picker of BLFX's own: its right click handler, put on the view itself.
+const picker = () => (typeof view.oncontextmenu === "function") && !canvas.tokens._placementContext;
+const disarm = async () => { if ( picker() ) await Promise.race([Promise.resolve(view.oncontextmenu(new MouseEvent("contextmenu", { cancelable: true }))).catch(() => null), pause(1500)]); };
+const slots = () => Object.fromEntries(Object.entries(actor.system.spells ?? {}).filter(([, s]) => s?.max).map(([k, s]) => [k, s.value]));
+await disarm();
+canvas.tokens._cancelMovementPlanning?.();
+tok.control({ releaseOthers: true });
+canvas.tokens.setTargets(args.targets ?? []);
+await canvas.animatePan({ x: tok.center.x + (4 * canvas.grid.size), y: tok.center.y, scale: 0.4, duration: 0 });
+await pause(300);
+const known = new Set(game.messages.contents.map(m => m.id));
+const place = () => tok.document._source.x + "," + tok.document._source.y;
+const out = { user: game.user.name, gm: game.user.isGM, from: place(), slots: slots(), moves: [], steps: [] };
+const moved = Hooks.on("moveToken", (doc, movement, _op, user) => { if ( doc.id === tok.id ) out.moves.push({ to: doc._source.x + "," + doc._source.y,
+  action: movement.passed.waypoints.at(-1)?.action ?? null, by: user?.name ?? null }); });
+anim.startRecording();
+try {
+  const activity = item.system.activities.contents[0];
+  out.activity = activity.name + " (" + activity.type + ")";
+  Promise.resolve(activity.use({ event: new MouseEvent("click"), ...(args.slot ? { spell: { slot: args.slot } } : {}), "dnd5e-combat": { confirmed: true } }, { configure: false }))
+    .then(r => { out.returned = r ? "used" : "nothing"; }, err => { out.returned = "error: " + String(err?.message ?? err).slice(0, 200); });
+  if ( args.aim !== false ) {
+    const aiming = () => !!canvas.tokens._movementPlanningContext;
+    for ( const stop = Date.now() + 12000; !aiming() && (Date.now() < stop); ) await pause(150);
+    out.steps.push(aiming() ? "destination asked" : "no destination asked");
+    await pause(900);
+    if ( args.to ) { await click(args.to); out.steps.push("destination clicked"); }
+    else {
+      await press("Escape");
+      if ( aiming() ) { canvas.tokens._cancelMovementPlanning(); out.steps.push("Escape played as the end of the planning"); }
+      out.steps.push("given up");
+    }
+  } else await pause(args.wait ?? 4000);
+  await pause(2500);
+  out.after1 = place();
+  out.picker = picker();
+  out.awaited = anim.awaitedTeleports?.() ?? null;
+  if ( args.click ) { await click(args.click); out.steps.push("plain click"); await pause(args.settle ?? 4000); }
+} finally { Hooks.off("moveToken", moved); }
+const played = anim.stopRecording();
+out.effects = played.effects; out.sounds = played.sounds; out.places = played.places;
+out.after2 = place();
+out.slotsAfter = slots();
+out.cards = game.messages.contents.filter(m => !known.has(m.id)).map(m => m.type);
+out.crosshair = !!globalThis.Sequencer?.Crosshair && !!canvas.controls?.children?.some?.(c => /crosshair/i.test(c?.constructor?.name ?? ""));
+await disarm();
+canvas.tokens._cancelMovementPlanning?.();
+canvas.tokens.setTargets([]);
+return out;`;

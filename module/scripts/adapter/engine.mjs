@@ -49,6 +49,24 @@ export function engineResolves() {
   return level !== "essentials";
 }
 
+/** Is DAS · Core there (whatever its automation level)? */
+export const engineActive = () => !!game.modules.get(ENGINE_ID)?.active;
+
+/**
+ * Will DAS · Core ask for the destination of this teleport and move the token itself (its setting "teleportPlanning" on this client; the
+ * item's native "teleport" activity, or a teleport its content declares, `api.content.of(item).entry.teleport`)?
+ */
+export function engineAimsTeleport(item, activity) {
+  const engine = game.modules.get(ENGINE_ID);
+  if ( !engine?.active || !item ) return false;
+  try {
+    if ( !game.settings.get(ENGINE_ID, "teleportPlanning") ) return false;
+    if ( (activity?.type === "teleport") && (activity.range?.units === "self") ) return true;
+    const rule = engine.api?.content?.of?.(item)?.entry?.teleport;
+    return !!rule && (!rule.activity || (rule.activity === activity?.id));
+  } catch { return false; }
+}
+
 /** The smite the engine noted on a damage card (`flags.dnd5e-combat.smite`: `{ item, target, name, … }`), or undefined. */
 export function smiteFlag(message) {
   return message.getFlag?.(ENGINE_ID, "smite");

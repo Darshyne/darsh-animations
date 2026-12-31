@@ -1,0 +1,138 @@
+/**
+ * What this module plays in place of the BLFX macros that act on the game (data/blfx-guards.mjs): called by the entries
+ * core/blfx-guards.mjs files in BLFX's custom Auto-Rec, on the client BLFX plays on (the one that uses the item). Nothing here moves,
+ * rolls or writes: DAS · Core does the mechanic, and a teleport is played when its token has really moved — given up, it plays nothing.
+ */
+import { MODULE_ID, log } from "./shared.mjs";
+import { engineActive, engineAimsTeleport } from "../adapter/engine.mjs";
+import { addSound, known, onTokenLevel } from "./sequencer.mjs";
+import { BLFX_GUARDS } from "../data/blfx-guards.mjs";
+
+/** Teleports whose token has not moved yet: token uuid → `{ step, item, message, blink, departed, until }`. */
+const awaited = new Map();
+
+/** How long a teleport the engine aims may take: the aim has no limit of its own; its card gone (given up), it is forgotten at once. */
+const AIM_MS = 180000;
+/** Without the engine's aim, the token is moved by hand: its next move within this delay is taken for the teleport. */
+const BY_HAND_MS = 60000;
+/** The arrival follows the departure. */
+const ARRIVAL_MS = 300;
+
+/** The centre of a token at this position, in pixels, and its width. */
+function spotOf(doc, at) {
+  const size = canvas.grid.size;
+  const width = at.width ?? doc._source.width;
+  const height = at.height ?? doc._source.height;
+  return { x: at.x + (width * size / 2), y: at.y + (height * size / 2), width: width * size, level: at.level ?? doc._source.level ?? null };
+}
+
+/** A hidden creature gives its place away to nobody: only the GMs see and hear it. */
+const audience = doc => doc.hidden ? game.users.filter(u => u.isGM).map(u => u.id) : null;
+
+/** The steps of one end of a teleport, at `at`, turned toward `other` when the file has a direction. */
+function addSteps(sequence, steps, doc, at, other, wait=0) {
+  const users = audience(doc);
+  const files = [];
+  for ( const step of steps ) {
+    const delay = wait + (step.delay ?? 0);
+    if ( known(step.file) ) {
+      const effect = onTokenLevel(sequence.effect().file(step.file).atLocation({ x: at.x, y: at.y }).size(at.width * step.scale), at.level, doc.parent);
+      if ( delay ) effect.delay(delay);
+      if ( step.facing && other ) effect.rotateTowards({ x: other.x, y: other.y }).spriteRotation(step.facing);
+      if ( step.hue ) effect.filter("ColorMatrix", { hue: step.hue });
+      if ( users ) effect.forUsers(users);
+      files.push(step.file);
+    }
+    addSound(sequence, step.sound, { delay, users });
+  }
+  return files;
+}
+
+/** A teleport begins: played once the token has moved (`onMoved`). Without the engine's aim, the departure plays at once. */
+function awaitTeleport(step, { sourceToken, item, blink }) {
+  const doc = sourceToken.document;
+  awaited.set(doc.uuid, { step, item: item?.uuid ?? null, message: null, blink, departed: !blink, until: Date.now() + (blink ? AIM_MS : BY_HAND_MS) });
+  if ( blink ) return;
+  const sequence = new Sequence({ moduleName: MODULE_ID });
+  addSteps(sequence, step.depart, doc, spotOf(doc, doc._source), null);
+  sequence.play();
+  log(`${item?.name}: DAS · Core does not aim this teleport — departure played, the token is to be moved by hand`);
+}
+
+/** The creatures of this attack: those noted on its card (one per attack for a spell with several), else those BLFX gives. */
+function attacked(roll, targetTokens) {
+  const noted = (roll?.parent?.system?.targets ?? []).map(t => fromUuidSync(t.token ?? "", { strict: false })?.object).filter(Boolean);
+  return noted.length ? noted : Array.from(targetTokens ?? []);
+}
+
+function playStrike(guard, { sourceToken, targets, item }) {
+  const users = audience(sourceToken.document);
+  const { line, impact } = guard;
+  const sequence = new Sequence({ moduleName: MODULE_ID });
+  for ( const target of targets ) {
+    if ( known(line.file) ) { const effect = sequence.effect().file(line.file).atLocation(sourceToken).stretchTo(target); if ( users ) effect.forUsers(users); }
+    addSound(sequence, line.sound, { users });
+    if ( known(impact.file) ) sequence.effect().file(impact.file).atLocation(target).scaleToObject(impact.scale).randomRotation().delay(impact.delay);
+    addSound(sequence, impact.sound, { delay: impact.delay });
+  }
+  sequence.play();
+  log(`${item?.name}: ${targets.map(t => t.name).join(", ")}`);
+}
+
+/**
+ * The entry of BLFX's custom Auto-Rec for a guarded trigger. False: BLFX's own macro is to run (DAS · Core is not there to do the
+ * mechanic, or this module no longer guards the entry).
+ */
+export async function playGuarded({ key, trigger, sourceToken=null, targetTokens=[], item=null, activity=null, roll=null }={}) {
+  const guard = BLFX_GUARDS[key]?.triggers[trigger];
+  if ( !guard || !engineActive() ) return false;
+  if ( !sourceToken?.document ) return true;
+  if ( guard.kind === "strike" ) {
+    // BLFX gives the damage and attack rolls as they come: one, or the list of the message.
+    const targets = attacked(Array.isArray(roll) ? roll[0] : roll, targetTokens);
+    if ( targets.length ) playStrike(guard, { sourceToken, targets, item });
+    awaitTeleport(guard.teleport, { sourceToken, item, blink: true });
+  }
+  // A "cast" activity uses the spell itself, which has its own turn here.
+  else if ( activity?.type !== "cast" ) awaitTeleport(guard, { sourceToken, item, blink: engineAimsTeleport(item, activity) });
+  return true;
+}
+
+/** The token moved: the teleport is played where it left and where it landed. */
+function onMoved(doc, movement) {
+  const pending = awaited.get(doc.uuid);
+  if ( !pending ) return;
+  if ( Date.now() > pending.until ) return void awaited.delete(doc.uuid);
+  const passed = movement?.passed?.waypoints ?? [];
+  if ( pending.blink && !passed.some(w => w.action === "blink") ) return;
+  awaited.delete(doc.uuid);
+  if ( doc.parent !== canvas.scene ) return;
+  const from = spotOf(doc, movement.origin ?? doc._source);
+  const to = spotOf(doc, passed.at(-1) ?? movement.destination ?? doc._source);
+  const sequence = new Sequence({ moduleName: MODULE_ID });
+  if ( !pending.departed ) addSteps(sequence, pending.step.depart, doc, from, to);
+  addSteps(sequence, pending.step.arrive, doc, to, from, pending.departed ? 0 : ARRIVAL_MS);
+  sequence.play();
+  log(`teleport: ${doc.name} arrives`);
+}
+
+/** The card of the use, to know when the use is given up. */
+function onUsed(activity, _usage, results) {
+  const item = activity?.item?.uuid;
+  if ( !item || !results?.message?.id ) return;
+  for ( const pending of awaited.values() ) if ( (pending.item === item) && !pending.message ) pending.message = results.message.id;
+}
+
+/** The use is erased (given up): nothing will move. */
+function onCardGone(message) {
+  for ( const [uuid, pending] of awaited ) if ( pending.message === message.id ) awaited.delete(uuid);
+}
+
+/** For the scenarios: the teleports this client still waits for. */
+export const awaitedTeleports = () => [...awaited].map(([token, p]) => ({ token, item: p.item, blink: p.blink }));
+
+export function registerBlfxGuards() {
+  Hooks.on("moveToken", onMoved);
+  Hooks.on("dnd5e.postUseActivity", onUsed);
+  Hooks.on("deleteChatMessage", onCardGone);
+}

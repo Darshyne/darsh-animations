@@ -185,7 +185,8 @@ describe.skipIf(!catalogue)("noms BLFX au catalogue (prive/docs)", () => {
 
 describe.skipIf(!autorec)("ce que BLFX joue déjà (prive/docs/blfx-autorec.json)", () => {
   it("BLFX_BUILTIN = la section consumable de son Auto-Rec intégrée", () => {
-    expect([...BLFX_BUILTIN].sort()).toEqual(Object.keys(autorec.consumable).sort());
+    // The lanterns left BLFX's table (seen in 3.6.3): kept in ours for the worlds whose BLFX still plays them.
+    expect(BLFX_BUILTIN).toEqual(expect.arrayContaining(Object.keys(autorec.consumable)));
   });
 });
 
