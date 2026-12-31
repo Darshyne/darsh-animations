@@ -32,7 +32,7 @@ const DUST = { file: "blfx.spell.template.circle.explosion3.dust.smoke.puff.colo
 /** The entry whose macro plays on whoever gets an effect, for as long as it lasts, and writes nothing. */
 const ON_EFFECT = "spell.guidance.afterActiveEffects";
 const SILENT = Object.freeze({ kind: "silent" });
-const FLYING = Object.freeze({ kind: "like", needs: "flight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false } });
+const FLYING = Object.freeze({ kind: "like", needs: "takesFlight", like: "spell.levitate.afterActiveEffects", params: { playIntro: false } });
 /** Fount of Moonlight's Blinded effect in the Player's Handbook. */
 const BLINDED_BY_MOONLIGHT = "ZFQXpyq6qUlynwLq";
 
@@ -77,10 +77,10 @@ export const BLFX_GUARDS = Object.freeze({
       WAIT_UNTIL_FINISHED1: -500, ANIMATION3: "blfx.spell.utility.moonlight.1.loop.color1", SCALE3: 4 },
     variants: [{ effects: [BLINDED_BY_MOONLIGHT], like: "spell.blinding-smite.afterActiveEffects" }] } } },
 
-  // The flying mode, when the spell lands and when it ends: DAS · Core's rule "flight". The creature lifted is Levitate's image.
+  // The flying mode, when the spell lands and when it ends: DAS · Core's rule "takesFlight". The creature lifted is Levitate's image.
   "spell.fly": { name: "Fly", activities: ["Cast", "Use"], triggers: { afterActiveEffects: FLYING } },
   "feat.fly": { name: "Fly", activities: ["Use"], triggers: { afterActiveEffects: FLYING } },
-  "spell.gaseous-form": { name: "Gaseous Form", activities: ["Cast", "Use"], triggers: { afterActiveEffects: { kind: "like", needs: "flight", like: ON_EFFECT,
+  "spell.gaseous-form": { name: "Gaseous Form", activities: ["Cast", "Use"], triggers: { afterActiveEffects: { kind: "like", needs: "takesFlight", like: ON_EFFECT,
     params: { SOUND_ENABLED1: true, SOUND1: "blfx.sound.spell.prestidigitation.1", ENABLED1: true, ANIMATION1: "blfx.spell.cast.flash_rays1.color2",
       WAIT_UNTIL_FINISHED1: -1500, SOUND_ENABLED3: true, SOUND3: "blfx.sound.spell.cast.generic.7",
       ANIMATION3: "blfx.spell.template.circle.smoke2.mist2.storm2.color2", COLORMATRIX_HUE3: 90, BIND_ROTATION3: true } } } },

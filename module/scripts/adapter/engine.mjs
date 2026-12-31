@@ -68,7 +68,7 @@ export function engineAimsTeleport(item, activity) {
 }
 
 /**
- * Does DAS · Core have a rule of this kind for this item (a key of its content: "light", "flight"…)? For what it learnt to do lately: an
+ * Does DAS · Core have a rule of this kind for this item (a key of its content: "light", "takesFlight"…)? For what it learnt to do lately: an
  * older Core does not, and nobody would do it.
  */
 export function engineHasRule(item, rule) {
