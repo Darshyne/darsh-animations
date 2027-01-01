@@ -666,6 +666,28 @@ describe("BLFX's list on this client (runtime/blfx-list.mjs)", () => {
     expect(runtime.laidGuards()).toContain("brume.cast.afterItemUse");
     expect(warned).toEqual([]);
   });
+  it("the actor of an unlinked token is built only when the token has a guarded item of its own", async () => {
+    const built = [];
+    const token = (id, items, { actorLink=false, own=items.map(i => ({ type: i.type, name: i.name, system: { identifier: i.system.identifier } })) }={}) => ({
+      actorLink, _source: { delta: own && { items: own } },
+      get delta() { built.push(id); return { _source: this._source.delta }; },
+      get actor() { built.push(id); return { items }; } });
+    game.scenes = [{ tokens: [
+      token("untouched", [thing("Un", "misty-step")], { own: null }),
+      token("other item", [thing("Bless", "bless")]),
+      token("item removed", [], { own: [{ _id: "x", _tombstone: true }] }),
+      token("linked", [thing("Deux", "misty-step")], { actorLink: true }),
+      token("guarded", [thing("Brume", "misty-step")])
+    ] }];
+    await runtime.guardBlfx();
+    expect([...new Set(built)]).toEqual(["guarded"]);
+    expect(has("brume")).toBe(true);
+    built.length = 0;
+    call("createToken", token("placed", [thing("Bless", "bless")]));
+    call("createToken", token("placed guarded", [thing("Trois", "misty-step")]));
+    expect([...new Set(built)]).toEqual(["placed guarded"]);
+    expect(has("trois")).toBe(true);
+  });
   it("an item created, renamed or merely used under a new name is covered at once", async () => {
     await runtime.guardBlfx();
     call("createItem", thing("Un", "misty-step"));

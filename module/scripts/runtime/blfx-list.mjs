@@ -26,13 +26,24 @@ function summaryOf(item) {
   return { ...summary, activities: (item.system.activities?.contents ?? []).map(a => ({ name: a.name, type: a.type, ownName: a._source?.name || null })) };
 }
 
+/**
+ * The items of an unlinked token that has a guarded item of its own; none for any other token. Foundry builds the actor of an unlinked
+ * token the first time `token.actor` or `token.delta` is read, some ten milliseconds each: over every token of a world, it froze a
+ * player's page as it loaded. So what is stored is read first (an item changed on a token is stored whole there), and the actor is
+ * built only for a guarded item.
+ */
+function itemsOfToken(token) {
+  if ( token.actorLink ) return [];
+  const own = token._source.delta?.items ?? [];
+  const guarded = own.some(i => guardKeyOf({ type: i.type, name: i.name ?? "", identifier: i.system?.identifier ?? null }, BLFX_GUARDS, map));
+  return guarded ? (token.actor?.items ?? []) : [];
+}
+
 /** Every item of the world: the directory, the actors, the tokens changed on their scene. */
 function* everyItem() {
   yield* game.items;
   for ( const actor of game.actors ) yield* actor.items;
-  for ( const scene of game.scenes ) for ( const token of scene.tokens ) {
-    if ( !token.actorLink && token.delta?._source?.items?.length ) yield* token.actor?.items ?? [];
-  }
+  for ( const scene of game.scenes ) for ( const token of scene.tokens ) yield* itemsOfToken(token);
 }
 
 /** The guards could not be laid: BLFX would act on the game beside DAS · Core. Said once, to the GMs. */
@@ -97,7 +108,7 @@ export function registerBlfxList() {
   Hooks.on("createItem", item => lay([item]));
   Hooks.on("updateItem", item => lay([item]));
   Hooks.on("createActor", actor => lay(actor.items));
-  Hooks.on("createToken", token => { if ( !token.actorLink && token.delta?._source?.items?.length ) lay(token.actor?.items ?? []); });
+  Hooks.on("createToken", token => lay(itemsOfToken(token)));
 }
 
 /** For the scenarios: the guards of this client's list, "item.activity.trigger". */
