@@ -10,6 +10,7 @@
  *   (full impact), on its author. Never both paths for the same action.
  * - We stay silent when BLFX plays the object (its Auto-Rec), or when Automated Animations plays it (lot 5: only its custom
  *   animations). World setting `strikes`. A player turns effects off on their end through Sequencer's setting.
+ * - A trap that strikes is played by runtime/traps.mjs, on its own hook: its use is left alone here (core/trap-uses.mjs).
  * - Sequencer hides an effect according to the viewer's vision: in the dark, they only see what their tokens see (intended).
  */
 import { MODULE_ID, jb2aActive, log } from "./shared.mjs";
@@ -21,6 +22,7 @@ import { aaPlays, englishKeysOf } from "./aa.mjs";
 import { identifiersOf, strikes as registeredStrikes, silenced } from "./registry.mjs";
 import { PORTAL_ARRIVAL } from "../data/animations.mjs";
 import { chain, domainOn, yieldBlfx } from "./sources.mjs";
+import { trapsPlayed } from "./traps.mjs";
 import { CRITICAL_SCALE, SAVED_IMPACT, applyAliases, carriesActivity, chooseAction, chooseRider, hitDelay, judgeAgainstAc, resolutionMoment, spellTimeline,
   strikeTimeline } from "../core/strikes.mjs";
 
@@ -259,6 +261,7 @@ async function onResolution(resolution, event) {
   const moment = resolutionMoment(resolution, event);
   const opening = (event?.type === "opened") && usage && !casts.has(usage);
   if ( !moment && !opening ) return;
+  if ( trapsPlayed.has(usage, resolution.activity) ) return;
   if ( opening ) casts.add(usage);
   const activity = await fromUuid(resolution.activity).catch(() => null);
   const item = activity?.item ?? null;
@@ -303,6 +306,8 @@ function onMessage(message) {
   if ( !message.isAuthor || played.has(message.id) ) return;
   if ( message.type === "damage" ) return onRiders(message);
   if ( !carriesActivity(message) ) return;   // turn card, rest card…: no activity to read (and dnd5e 6.1 throws on a turn card)
+  const usageId = (message.type === "usage") ? message.id : (message.system?.origin ?? null);
+  if ( trapsPlayed.has(usageId, message.getAssociatedActivity?.()?.uuid) ) return;
   awaitPortalArrival(message);
   // DAS · Core does not resolve a utility without a target: the card plays it, unless Core did it meanwhile.
   if ( engineResolves() ) {

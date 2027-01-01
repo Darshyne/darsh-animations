@@ -25,6 +25,21 @@ export function trapParts(trap, table, byDamage) {
   return [];
 }
 
+const chosen = choice => (choice?.mode === "pick") && !!String(choice.src ?? "").trim();
+
+/**
+ * What is left for us to play, by what the GM chose for this trap. The module that places the trap plays the files chosen; a choice is
+ * `{ mode: "auto" | "none" | "pick", src }`, absent or « pick » with no file yet: ours plays.
+ *   `animation`, `sound`   in the zone it strikes, where ours plays too: a file there, or « none », replaces ours
+ *   `onTrap`               on the trap's own token: its image is added to ours, which is elsewhere; its sound replaces ours, or two would be
+ *                          heard at once. Without a token (a chest, a door), nothing of it is played
+ * @returns {{ visual: boolean, sound: boolean }}
+ */
+export function trapLeft({ animation=null, sound=null, onTrap=null, token=null }={}) {
+  const taken = choice => (choice?.mode === "none") || chosen(choice);
+  return { visual: !taken(animation), sound: !taken(sound) && !(token && chosen(onTrap?.sound)) };
+}
+
 /** The prefixes of the Sequencer names of each renderer: BLFX (`blfx.*`), or free JB2A and PSFX (data/jb2a.mjs). */
 const LIBRARIES = Object.freeze({
   blfx: { animation: ["blfx."], sound: ["blfx.sound."], label: "BLFX" },

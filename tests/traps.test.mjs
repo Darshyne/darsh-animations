@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkTrapPart, trapKeys, trapParts } from "../module/scripts/core/traps.mjs";
+import { checkTrapPart, trapKeys, trapLeft, trapParts } from "../module/scripts/core/traps.mjs";
+import { trapUses } from "../module/scripts/core/trap-uses.mjs";
 import { BY_DAMAGE, TRAPS } from "../module/scripts/data/traps.mjs";
 
 const file = path.resolve(import.meta.dirname, "../prive/docs/catalogue-blfx.json");
@@ -68,5 +69,40 @@ describe("choix des animations d'un piège", () => {
   });
   it("refuse une partie mal formée", () => {
     expect(checkTrapPart({ at: "sky", animation: "x", delay: -1 }, "p")).toHaveLength(3);
+  });
+});
+
+describe("what the GM chose for a trap", () => {
+  const pick = src => ({ mode: "pick", src }), auto = { mode: "auto", src: "" }, none = { mode: "none", src: "" }, token = {};
+  it.each([
+    ["nothing said, an older emitter: both ours", {}, true, true],
+    ["« default » everywhere: both ours", { animation: auto, sound: auto, onTrap: { animation: auto, sound: auto }, token }, true, true],
+    ["an image in the zone: ours is not played, our sound is", { animation: pick("a.webm"), sound: auto }, false, true],
+    ["a sound in the zone: our image alone", { sound: pick("a.ogg") }, true, false],
+    ["« none », twice: nothing", { animation: none, sound: none }, false, false],
+    ["an image on the trap: added to ours", { onTrap: { animation: pick("a.webm") }, token }, true, true],
+    ["a sound on the trap: in place of ours", { onTrap: { sound: pick("a.ogg") }, token }, true, false],
+    ["a sound on the trap that a chest does not play: ours", { onTrap: { sound: pick("a.ogg") } }, true, true],
+    ["« choose a file » with no file yet: ours", { animation: pick(" "), sound: pick("") }, true, true]
+  ])("%s", (_, payload, visual, sound) => expect(trapLeft(payload)).toEqual({ visual, sound }));
+});
+
+describe("the use of a trap's activity, already played as a trap", () => {
+  const make = () => { let t = 0; return { uses: trapUses({ now: () => t, delay: 100 }), wait: ms => { t += ms; } }; };
+  it("its card, as often as it is asked; the same activity used by hand later is not a trap's", () => {
+    const { uses } = make();
+    uses.announce("act");
+    expect([uses.has("card1", "other"), uses.has("card1", "act"), uses.has("card1", "act"), uses.has("card2", "act")]).toEqual([false, true, true, false]);
+  });
+  it("struck twice: both cards", () => {
+    const { uses } = make();
+    uses.announce("act"); expect(uses.has("card1", "act")).toBe(true);
+    uses.announce("act"); expect(uses.has("card2", "act")).toBe(true);
+    expect(uses.has("card1", "act")).toBe(true);
+  });
+  it("a trap that struck nobody opened no card: forgotten", () => {
+    const { uses, wait } = make();
+    uses.announce("act"); wait(101);
+    expect(uses.has("card1", "act")).toBe(false);
   });
 });

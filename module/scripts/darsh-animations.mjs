@@ -57,7 +57,8 @@ Hooks.once("init", () => {
     // (runtime/blfx-list.mjs); `awaitedTeleports()` and `laidGuards()` for the scenarios.
     playGuarded, awaitedTeleports, laidGuards,
     // Traps: played by us on the `darsh-loot.trapFired` hook; `previewTrap({ actor, regionId, targets })` to check.
-    playTrap, previewTrap,
+    // `trapChoices`: this version follows what the GM chose for a trap (an image, a sound, « none »), for the module that offers it.
+    playTrap, previewTrap, trapChoices: true,
     // Spell walls placed by points (Wall of Fire): played by us as long as their region is there; `drawWall(regionId)` to check.
     drawWall: args => drawWall(canvas.scene?.regions.get(args?.regionId ?? args)),
     // Potions and consumables: played by us on the usage card ("renderer" setting: BLFX > Token Magic FX > standalone).
